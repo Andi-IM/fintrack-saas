@@ -24,7 +24,8 @@
         "cli": "tsx src/cli.ts",
         "dev": "tsx src/worker.ts",
         "start": "node dist/worker.js",
-        "test": "tsx --test tests/*.test.ts"
+        "test": "tsx --test tests/*.test.ts",
+        "test:coverage": "node scripts/coverage.mjs"
     },
     "type": "module",
     "version": "0.1.0"

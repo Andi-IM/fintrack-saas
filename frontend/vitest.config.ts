@@ -40,6 +40,9 @@ export default defineConfig({
         'features/**/*.ts',
         'features/**/*.tsx',
         'lib/utils/**/*.ts',
+        // ADR-094 pilot helpers live here; OCR extraction/parsing code is
+        // critical-path logic and belongs in coverage like features/**.
+        'lib/ocr/**/*.ts',
       ],
       exclude: [
         '**/__tests__/**',

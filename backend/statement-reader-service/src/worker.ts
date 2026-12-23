@@ -32,7 +32,7 @@ const EXTENSION_BY_MIME: Record<string, string> = {
   'image/webp': 'webp',
 }
 
-interface WorkerState {
+export interface WorkerState {
   startedAt: string
   lastPollAt: string | null
   lastErrorCode: string | null
@@ -43,7 +43,7 @@ function log(event: string, fields: Record<string, string | number | null>): voi
   console.log(JSON.stringify({ event, ...fields }))
 }
 
-async function claimNextJob(
+export async function claimNextJob(
   config: WorkerConfig,
   client: ReturnType<typeof createWorkerClient>
 ): Promise<ClaimedJob | null> {
@@ -57,7 +57,7 @@ async function claimNextJob(
   return rows[0] ?? null
 }
 
-async function failJob(
+export async function failJob(
   client: ReturnType<typeof createWorkerClient>,
   config: WorkerConfig,
   jobId: string,
@@ -71,7 +71,7 @@ async function failJob(
   if (error) log('statement_reader_fail_rpc_failed', { jobId, code: 'fail_rpc_failed' })
 }
 
-async function materializeJob(
+export async function materializeJob(
   config: WorkerConfig,
   client: ReturnType<typeof createWorkerClient>,
   job: ClaimedJob
@@ -114,7 +114,7 @@ async function materializeJob(
 }
 
 /** Retry storage deletion for jobs whose terminal cleanup was interrupted. */
-async function sweepCleanup(
+export async function sweepCleanup(
   config: WorkerConfig,
   client: ReturnType<typeof createWorkerClient>
 ): Promise<void> {
@@ -131,7 +131,7 @@ async function sweepCleanup(
   }
 }
 
-async function pollOnce(
+export async function pollOnce(
   config: WorkerConfig,
   client: ReturnType<typeof createWorkerClient>,
   state: WorkerState
@@ -151,9 +151,16 @@ async function pollOnce(
   state.readyJobs = markers.filter((marker) => marker.status === 'ready').length
 }
 
-export async function startWorker(config: WorkerConfig): Promise<void> {
+export interface RunningWorker {
+  close: () => Promise<void>
+  port: number | null
+}
+
+export async function startWorker(
+  config: WorkerConfig,
+  client: ReturnType<typeof createWorkerClient> = createWorkerClient(config)
+): Promise<RunningWorker> {
   await ensureWorkDir(config.workDir)
-  const client = createWorkerClient(config)
   const state: WorkerState = {
     startedAt: new Date().toISOString(),
     lastPollAt: null,
@@ -182,16 +189,23 @@ export async function startWorker(config: WorkerConfig): Promise<void> {
       polling = false
     }
   }
-  await tick()
   const timer = setInterval(() => void tick(), config.pollIntervalMs)
+  // Do not block startup (or the health endpoint) on the first poll: a hung
+  // claim RPC must not prevent supervision from seeing the worker.
+  void tick()
 
-  const shutdown = async () => {
+  const close = async () => {
     clearInterval(timer)
     await app.close()
+  }
+  const shutdown = async () => {
+    await close()
     process.exit(0)
   }
   process.on('SIGTERM', () => void shutdown())
   process.on('SIGINT', () => void shutdown())
+  const bound = app.server.address()
+  return { close, port: bound && typeof bound === 'object' ? bound.port : null }
 }
 
 const isMain = process.argv[1]?.endsWith('worker.js') || process.argv[1]?.endsWith('worker.ts')

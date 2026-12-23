@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { loadConfig } from './config.js'
+import { loadConfig, type WorkerConfig } from './config.js'
 import { normalizeErrorCode } from './jobs.js'
 import { jobDir, listMarkers, readMarker, removeJobDir, writeMarker } from './markers.js'
 import { validateResult } from './result.js'
@@ -19,13 +19,20 @@ import { createWorkerClient } from './supabase.js'
  * cleanup_pending and the worker sweep retries it.
  */
 
-function print(value: unknown): void {
-  console.log(JSON.stringify(value, null, 2))
+export interface CliDeps {
+  config?: WorkerConfig
+  createClient?: typeof createWorkerClient
+  print?: (value: unknown) => void
+  printError?: (message: string) => void
 }
 
-async function main(argv: string[]): Promise<number> {
+export async function main(argv: string[], deps: CliDeps = {}): Promise<number> {
   const [command, ...args] = argv
-  const config = loadConfig()
+  const config = deps.config ?? loadConfig()
+  const print =
+    deps.print ?? ((value: unknown) => console.log(JSON.stringify(value, null, 2)))
+  const printError = deps.printError ?? ((message: string) => console.error(message))
+  const makeClient = deps.createClient ?? createWorkerClient
 
   if (command === 'list') {
     const markers = await listMarkers(config.workDir)
@@ -46,12 +53,12 @@ async function main(argv: string[]): Promise<number> {
   if (command === 'complete') {
     const [jobId, resultPath, ...flags] = args
     if (!jobId || !resultPath) {
-      console.error('usage: statement-reader complete <jobId> <result.json> [--allow-balance-mismatch]')
+      printError('usage: statement-reader complete <jobId> <result.json> [--allow-balance-mismatch]')
       return 2
     }
     const marker = await readMarker(config.workDir, jobId)
     if (!marker || marker.status !== 'ready') {
-      console.error(JSON.stringify({ error: 'job_not_ready', jobId }))
+      printError(JSON.stringify({ error: 'job_not_ready', jobId }))
       return 1
     }
 
@@ -59,7 +66,7 @@ async function main(argv: string[]): Promise<number> {
     try {
       raw = JSON.parse(await readFile(resultPath, 'utf8'))
     } catch {
-      console.error(JSON.stringify({ error: 'invalid_result_json', jobId }))
+      printError(JSON.stringify({ error: 'invalid_result_json', jobId }))
       return 1
     }
 
@@ -67,18 +74,18 @@ async function main(argv: string[]): Promise<number> {
       allowBalanceMismatch: flags.includes('--allow-balance-mismatch'),
     })
     if (!validated.ok) {
-      console.error(JSON.stringify({ error: 'result_validation_failed', jobId, details: validated.errors }))
+      printError(JSON.stringify({ error: 'result_validation_failed', jobId, details: validated.errors }))
       return 1
     }
 
-    const client = createWorkerClient(config)
+    const client = makeClient(config)
     const { data, error } = await client.rpc('complete_statement_reader_job', {
       p_job_id: jobId,
       p_worker_id: marker.workerId,
       p_result: validated.result,
     })
     if (error || data !== true) {
-      console.error(JSON.stringify({ error: 'complete_rejected', jobId }))
+      printError(JSON.stringify({ error: 'complete_rejected', jobId }))
       return 1
     }
 
@@ -96,23 +103,23 @@ async function main(argv: string[]): Promise<number> {
   if (command === 'fail') {
     const [jobId, rawErrorCode] = args
     if (!jobId) {
-      console.error('usage: statement-reader fail <jobId> <error_code>')
+      printError('usage: statement-reader fail <jobId> <error_code>')
       return 2
     }
     const marker = await readMarker(config.workDir, jobId)
     if (!marker || marker.status !== 'ready') {
-      console.error(JSON.stringify({ error: 'job_not_ready', jobId }))
+      printError(JSON.stringify({ error: 'job_not_ready', jobId }))
       return 1
     }
     const errorCode = normalizeErrorCode(rawErrorCode)
-    const client = createWorkerClient(config)
+    const client = makeClient(config)
     const { data, error } = await client.rpc('fail_statement_reader_job', {
       p_job_id: jobId,
       p_worker_id: marker.workerId,
       p_error_code: errorCode,
     })
     if (error || data !== true) {
-      console.error(JSON.stringify({ error: 'fail_rejected', jobId }))
+      printError(JSON.stringify({ error: 'fail_rejected', jobId }))
       return 1
     }
 
@@ -127,13 +134,16 @@ async function main(argv: string[]): Promise<number> {
     return 0
   }
 
-  console.error('usage: statement-reader <list|complete|fail> ...')
+  printError('usage: statement-reader <list|complete|fail> ...')
   return 2
 }
 
-main(process.argv.slice(2))
-  .then((code) => process.exit(code))
-  .catch(() => {
-    console.error(JSON.stringify({ error: 'cli_failed' }))
-    process.exit(1)
-  })
+const isMain = process.argv[1]?.endsWith('cli.js') || process.argv[1]?.endsWith('cli.ts')
+if (isMain) {
+  main(process.argv.slice(2))
+    .then((code) => process.exit(code))
+    .catch(() => {
+      console.error(JSON.stringify({ error: 'cli_failed' }))
+      process.exit(1)
+    })
+}

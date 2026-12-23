@@ -125,3 +125,8 @@ Add an asynchronous, pull-based pilot:
   and recovery instructions)
 - Fallback preserved: `backend/document-reader-service/`,
   `frontend/lib/ocr/doctr.ts`, `frontend/lib/ocr/processor.ts`
+- Coverage: CI runs the backend suite with Node V8 coverage and uploads it
+  to Codecov under the `backend` flag alongside the frontend report;
+  `codecov.yml` ignores only non-code artefacts (docs, SQL migrations,
+  lockfiles, env examples, container/systemd definitions), never
+  application TypeScript.

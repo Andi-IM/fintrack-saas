@@ -3,6 +3,10 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { ScanDialog } from '@/features/receipts/components/ScanDialog'
 import { useScanStore } from '@/features/receipts/hooks/use-scan-store'
 import { ScanProgressIndicator } from '@/features/receipts/components/ScanProgressIndicator'
+import {
+  createStatementReaderJob,
+  isStatementReaderPilotAvailable,
+} from '@/features/receipts/actions/statement-reader'
 
 
 // Mock next router
@@ -400,5 +404,91 @@ describe('ScanProgressIndicator Component', () => {
     )
     expect(screen.getByRole('alert')).toBeInTheDocument()
     expect(screen.getByText('Test error message')).toBeInTheDocument()
+  })
+})
+
+describe('ScanDialog statement reader pilot (ADR-094)', () => {
+  const pilotStore = {
+    fileToScan: new File(['%PDF-1.7'], 'statement.pdf', { type: 'application/pdf' }),
+    scanStatus: 'idle',
+    scanProgress: 0,
+    scanResult: null,
+    scanToken: null,
+    pilotJobId: null,
+    errorMessage: '',
+    setFileToScan: vi.fn(),
+    setScanStatus: vi.fn(),
+    setScanProgress: vi.fn(),
+    setScanResult: vi.fn(),
+    setScanToken: vi.fn(),
+    setPilotJobId: vi.fn(),
+    setErrorMessage: vi.fn(),
+    resetScan: vi.fn(),
+    updateScanResultItem: vi.fn(),
+    deleteScanResultItem: vi.fn(),
+    addScanResultItem: vi.fn(),
+    updateScanResultField: vi.fn(),
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(useScanStore).mockReturnValue(pilotStore as any)
+  })
+
+  it('offers the pilot button only when the server says the account is allowlisted', async () => {
+    vi.mocked(isStatementReaderPilotAvailable).mockResolvedValue({
+      success: true,
+      data: { available: true },
+    } as any)
+    vi.mocked(createStatementReaderJob).mockResolvedValue({
+      success: false,
+      error: 'nope',
+    } as any)
+
+    render(<ScanDialog scanContext="BankStatement" />)
+
+    const button = await screen.findByRole('button', {
+      name: /Baca via Statement Reader/i,
+    })
+    fireEvent.click(button)
+    await waitFor(() => expect(createStatementReaderJob).toHaveBeenCalled())
+  })
+
+  it('hides the pilot button when the pilot is unavailable or the check fails', async () => {
+    vi.mocked(isStatementReaderPilotAvailable).mockResolvedValue({
+      success: true,
+      data: { available: false },
+    } as any)
+    const first = render(<ScanDialog scanContext="BankStatement" />)
+    await waitFor(() => expect(isStatementReaderPilotAvailable).toHaveBeenCalled())
+    expect(screen.queryByRole('button', { name: /Baca via Statement Reader/i })).toBeNull()
+    first.unmount()
+
+    vi.mocked(isStatementReaderPilotAvailable).mockRejectedValue(new Error('offline'))
+    render(<ScanDialog scanContext="BankStatement" />)
+    await waitFor(() => expect(isStatementReaderPilotAvailable).toHaveBeenCalledTimes(2))
+    expect(screen.queryByRole('button', { name: /Baca via Statement Reader/i })).toBeNull()
+  })
+
+  it('does not check pilot availability for receipts', async () => {
+    render(<ScanDialog scanContext="Receipt" />)
+    expect(isStatementReaderPilotAvailable).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: /Baca via Statement Reader/i })).toBeNull()
+  })
+
+  it('shows the waiting state while the pilot job runs', async () => {
+    vi.mocked(useScanStore).mockReturnValue({
+      ...pilotStore,
+      scanStatus: 'waiting',
+    } as any)
+    vi.mocked(isStatementReaderPilotAvailable).mockResolvedValue({
+      success: true,
+      data: { available: true },
+    } as any)
+
+    render(<ScanDialog scanContext="BankStatement" />)
+
+    expect(await screen.findByLabelText('Waiting for statement reader')).toBeInTheDocument()
+    expect(screen.getByText(/Menunggu Statement Reader/i)).toBeInTheDocument()
   })
 })

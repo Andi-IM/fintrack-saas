@@ -27,6 +27,18 @@ describe('useScanStore', () => {
     expect(useScanStore.getState().scanStatus).toBe('scanning')
   })
 
+  it('tracks the pilot job id and clears it on reset (ADR-094)', () => {
+    expect(useScanStore.getState().pilotJobId).toBeNull()
+    useScanStore.getState().setScanStatus('waiting')
+    useScanStore.getState().setPilotJobId('550e8400-e29b-41d4-a716-446655440002')
+    expect(useScanStore.getState().scanStatus).toBe('waiting')
+    expect(useScanStore.getState().pilotJobId).toBe('550e8400-e29b-41d4-a716-446655440002')
+
+    useScanStore.getState().resetScan()
+    expect(useScanStore.getState().pilotJobId).toBeNull()
+    expect(useScanStore.getState().scanStatus).toBe('idle')
+  })
+
   it('sets scanProgress with value and updater function', () => {
     useScanStore.getState().setScanProgress(50)
     expect(useScanStore.getState().scanProgress).toBe(50)
