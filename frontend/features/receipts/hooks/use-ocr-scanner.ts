@@ -18,6 +18,8 @@ export function useOcrScanner(scanContext: 'Receipt' | 'BankStatement') {
     setScanToken,
     setErrorMessage,
     setPilotJobId,
+    setPilotJobPhase,
+    setPilotStartedAt,
   } = useScanStore()
 
   const handleProcessScan = async () => {
@@ -81,6 +83,8 @@ export function useOcrScanner(scanContext: 'Receipt' | 'BankStatement') {
     setScanProgress(0)
     setScanToken(null)
     setPilotJobId(null)
+    setPilotJobPhase('queued')
+    setPilotStartedAt(Date.now())
     setErrorMessage(null)
 
     try {
@@ -116,6 +120,7 @@ export function useOcrScanner(scanContext: 'Receipt' | 'BankStatement') {
               : null
           )
           setScanProgress(100)
+          setPilotJobPhase(null)
           setScanStatus('success')
           return
         }
@@ -127,7 +132,9 @@ export function useOcrScanner(scanContext: 'Receipt' | 'BankStatement') {
           )
           return
         }
-        // pending / processing: keep waiting
+        // Surface the phase so the user can tell a queued job from one the
+        // worker has claimed and is actively reading.
+        setPilotJobPhase(polled.data.status === 'processing' ? 'reading' : 'queued')
       }
 
       setScanStatus('error')
