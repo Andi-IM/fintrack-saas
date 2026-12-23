@@ -28,7 +28,7 @@ import ItemEditDialog from '@/components/statements/ItemEditDialog'
 import type { ItemFormData } from '@/components/statements/ItemEditDialog'
 import { BankStatementListSkeleton } from '@/components/ui/statements-skeleton'
 import { formatDateForInput } from '@/lib/utils/date'
-import { formatStatementPeriodLabel } from '@/lib/utils/statement-period'
+import { formatStatementPeriodLabel, getStatementYearKey, groupStatementsByYear } from '@/lib/utils/statement-period'
 import { cn } from '@/lib/utils'
 
 export function BankStatementListView({
@@ -36,6 +36,7 @@ export function BankStatementListView({
   loading,
   expandedBanks,
   expandedPeriods,
+  expandedYears,
   editingItem,
   addingToStatement,
   activeMobileItem,
@@ -45,6 +46,7 @@ export function BankStatementListView({
   addItemMutation,
   toggleBank,
   togglePeriod,
+  toggleYear,
   setEditingItem,
   setAddingToStatement,
   setActiveMobileItem,
@@ -94,9 +96,27 @@ export function BankStatementListView({
             </button>
 
             {/* Periods List */}
-            {expandedBanks.includes(bank) && (
+            {expandedBanks.includes(bank) && groupStatementsByYear(statements).map(({ year, statements: yearStatements }) => {
+              const yearKey = getStatementYearKey(bank, year)
+              const yearExpanded = expandedYears.includes(yearKey)
+              return (
+              <div key={yearKey} className="border-t border-slate-100 first:border-t-0">
+                <button
+                  type="button"
+                  onClick={() => toggleYear(yearKey)}
+                  aria-expanded={yearExpanded}
+                  className="w-full flex items-center justify-between px-6 py-3 hover:bg-slate-50 transition-colors"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="text-sm font-bold text-slate-800">{year ?? 'Unknown year'}</span>
+                    <span className="text-xs font-medium text-slate-500">{yearStatements.length} Statements</span>
+                  </div>
+                  {yearExpanded ? <ChevronDown className="w-4 h-4 text-slate-400" /> : <ChevronRight className="w-4 h-4 text-slate-400" />}
+                </button>
+
+                {yearExpanded && (
               <div className="divide-y divide-slate-100">
-                {statements.map((statement) => {
+                {yearStatements.map((statement) => {
                   const statementPeriodLabel = formatStatementPeriodLabel(statement.statement_period)
 
                   return (
@@ -328,7 +348,10 @@ export function BankStatementListView({
                   )
                 })}
               </div>
-            )}
+                )}
+              </div>
+              )
+            })}
           </section>
         ))}
       </div>
