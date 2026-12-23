@@ -1,3 +1,12 @@
+## [1.33.7](https://github.com/Andi-IM/fintrack-saas/compare/v1.33.6...v1.33.7) (2026-12-23)
+
+
+### Bug Fixes
+
+* **auth:** bind bearer membership check to the verified principal ([57b0109](https://github.com/Andi-IM/fintrack-saas/commit/57b01098506475589b578e4f6ca0139f14fb6f0a))
+* **ci:** support custom SSH port in MCP deploy workflow ([0f97b1c](https://github.com/Andi-IM/fintrack-saas/commit/0f97b1c4ef5982f1644941fdf7bef377972c5363))
+* **security:** remediate security rescan findings and ADR-091 trust boundaries ([2183247](https://github.com/Andi-IM/fintrack-saas/commit/2183247aaf708c03408d612884584acc7b12432d))
+
 ## [1.33.6](https://github.com/Andi-IM/fintrack-saas/compare/v1.33.5...v1.33.6) (2026-12-23)
 
 
