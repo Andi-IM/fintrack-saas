@@ -39,6 +39,23 @@ describe('useScanStore', () => {
     expect(useScanStore.getState().scanStatus).toBe('idle')
   })
 
+  it('tracks the pilot phase and start time, clearing both on reset', () => {
+    expect(useScanStore.getState().pilotJobPhase).toBeNull()
+    expect(useScanStore.getState().pilotStartedAt).toBeNull()
+
+    useScanStore.getState().setPilotJobPhase('queued')
+    useScanStore.getState().setPilotStartedAt(1_700_000_000_000)
+    expect(useScanStore.getState().pilotJobPhase).toBe('queued')
+    expect(useScanStore.getState().pilotStartedAt).toBe(1_700_000_000_000)
+
+    useScanStore.getState().setPilotJobPhase('reading')
+    expect(useScanStore.getState().pilotJobPhase).toBe('reading')
+
+    useScanStore.getState().resetScan()
+    expect(useScanStore.getState().pilotJobPhase).toBeNull()
+    expect(useScanStore.getState().pilotStartedAt).toBeNull()
+  })
+
   it('sets scanProgress with value and updater function', () => {
     useScanStore.getState().setScanProgress(50)
     expect(useScanStore.getState().scanProgress).toBe(50)
