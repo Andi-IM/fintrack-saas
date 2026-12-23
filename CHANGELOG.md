@@ -1,3 +1,10 @@
+# [1.35.0](https://github.com/Andi-IM/fintrack-saas/compare/v1.34.1...v1.35.0) (2026-12-23)
+
+
+### Features
+
+* **statement-reader:** show queued vs reading phase with elapsed time ([e05dbf5](https://github.com/Andi-IM/fintrack-saas/commit/e05dbf5641faa5bf22e9858b818a5fd3d30c9973))
+
 ## [1.34.1](https://github.com/Andi-IM/fintrack-saas/compare/v1.34.0...v1.34.1) (2026-12-23)
 
 
