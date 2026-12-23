@@ -1,7 +1,21 @@
 import OpenAI from 'openai'
-import { IBankParser, IReceiptParser } from './interfaces'
+import { IBankParser, IReceiptParser, OcrRequestOptions } from './interfaces'
 import { OCRResult } from './types'
 import { formatStatementPeriodInputDate } from '@/lib/utils/statement-period'
+import { OcrProcessingError, logOcrError, ocrErrorCode } from './observability'
+import { MAX_OCR_PROVIDER_PROMPT_LENGTH, MAX_OCR_PROVIDER_TIMEOUT_MS } from './request-guards'
+
+function assertPromptWithinLimit(prompt: string, operation: string, options?: OcrRequestOptions): void {
+  if (prompt.length > MAX_OCR_PROVIDER_PROMPT_LENGTH) {
+    logOcrError('[OCR] prompt rejected', {
+      operation,
+      provider: 'llm',
+      code: 'prompt_too_large',
+      requestId: options?.requestId,
+    })
+    throw new OcrProcessingError('prompt_too_large', 'OCR prompt exceeds maximum length.')
+  }
+}
 
 type LlmProvider = {
   name: string
@@ -34,11 +48,14 @@ const getConfiguredProviders = (): LlmProvider[] => [
 const getProviderClient = (provider: LlmProvider) => new OpenAI({
   apiKey: provider.apiKey,
   baseURL: provider.baseURL,
+  timeout: MAX_OCR_PROVIDER_TIMEOUT_MS,
+  maxRetries: 0,
 })
 
 async function withLlmProviderFallback<T>(
   context: string,
-  operation: (provider: LlmProvider, client: OpenAI) => Promise<T>
+  options: OcrRequestOptions | undefined,
+  operation: (provider: LlmProvider, client: OpenAI, options: OcrRequestOptions | undefined) => Promise<T>
 ): Promise<T> {
   const providers = getConfiguredProviders()
 
@@ -57,7 +74,7 @@ async function withLlmProviderFallback<T>(
         model: provider.model,
       })
 
-      const result = await operation(provider, getProviderClient(provider))
+      const result = await operation(provider, getProviderClient(provider), options)
 
       console.info(`[OCR] External LLM provider ${provider.name} succeeded for ${context}.`, {
         attempt: index + 1,
@@ -68,9 +85,17 @@ async function withLlmProviderFallback<T>(
 
       return result
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      failures.push(`${provider.name}: ${message}`)
-      console.error(`[OCR] ${provider.name} failed during ${context}.`, error)
+      if (options?.signal?.aborted) {
+        throw new OcrProcessingError('provider_timeout', 'OCR provider request timed out.')
+      }
+      const code = ocrErrorCode(error)
+      failures.push(`${provider.name}: ${code}`)
+      logOcrError('[OCR] LLM provider failed.', {
+        operation: context,
+        provider: provider.name,
+        code,
+        requestId: options?.requestId,
+      })
 
       if (index < providers.length - 1) {
         console.info(`[OCR] Falling back to the next external LLM provider after ${provider.name} failed during ${context}.`)
@@ -78,7 +103,10 @@ async function withLlmProviderFallback<T>(
     }
   }
 
-  throw new Error(`All LLM providers failed during ${context}. Detail: ${failures.join('; ')}`)
+  throw new OcrProcessingError(
+    'all_providers_failed',
+    `All LLM providers failed during ${context}. Detail: ${failures.join('; ')}`
+  )
 }
 
 function formatWithTimezone(dateStr: string, defaultTime = '12:00:00', timezoneOffset = '+07:00'): string {
@@ -128,8 +156,7 @@ function formatWithTimezone(dateStr: string, defaultTime = '12:00:00', timezoneO
     }
 
     return `${datePart}T${time}${timezoneOffset}`
-  } catch (err) {
-    console.error('Error in formatWithTimezone:', dateStr, err)
+  } catch {
     const today = new Date().toISOString().split('T')[0]
     return `${today}T${defaultTime}${timezoneOffset}`
   }
@@ -217,7 +244,7 @@ export class OpenAIReceiptParser implements IReceiptParser {
     return true
   }
 
-  async parse(text: string, timezoneOffset?: string, filename?: string): Promise<OCRResult> {
+  async parse(text: string, timezoneOffset?: string, filename?: string, options?: OcrRequestOptions): Promise<OCRResult> {
     const currentDate = new Date().toISOString().split('T')[0]
     const prompt = `
       Extract structured receipt data from the following raw OCR text.
@@ -235,7 +262,8 @@ export class OpenAIReceiptParser implements IReceiptParser {
       Raw OCR Text:
       ${text}
     `
-    return withLlmProviderFallback('receipt parsing', async (provider, client) => {
+    assertPromptWithinLimit(prompt, 'receipt_parsing', options)
+    return withLlmProviderFallback('receipt parsing', options, async (provider, client, requestOptions) => {
       const response = await client.chat.completions.create({
         model: provider.model,
         messages: [
@@ -250,11 +278,11 @@ export class OpenAIReceiptParser implements IReceiptParser {
         ],
         response_format: { type: 'json_object' },
         temperature: 0.1,
-      })
+      }, { signal: requestOptions?.signal })
 
       const content = response.choices[0]?.message?.content
       if (!content) {
-        throw new Error(`${provider.name} failed to extract data from the receipt.`)
+        throw new OcrProcessingError('empty_content', `${provider.name} failed to extract data from the receipt.`)
       }
 
       try {
@@ -286,9 +314,14 @@ export class OpenAIReceiptParser implements IReceiptParser {
         }
 
         return parsedData
-      } catch (error) {
-        console.error('Failed to parse OpenAI JSON response. Content:', content, error)
-        throw new Error('Failed to parse OpenAI JSON response.')
+      } catch {
+        logOcrError('[OCR] provider response invalid', {
+          operation: 'receipt_parsing',
+          provider: provider.name,
+          code: 'invalid_json',
+          requestId: options?.requestId,
+        })
+        throw new OcrProcessingError('invalid_json', 'Failed to parse OpenAI JSON response.')
       }
     })
   }
@@ -324,8 +357,9 @@ export class OpenAIBankStatementParser implements IBankParser {
     return parsedData
   }
 
-  private async parsePrompt(prompt: string, timezoneOffset?: string): Promise<OCRResult> {
-    return withLlmProviderFallback('bank statement parsing', async (provider, client) => {
+  private async parsePrompt(prompt: string, timezoneOffset?: string, options?: OcrRequestOptions): Promise<OCRResult> {
+    assertPromptWithinLimit(prompt, 'bank_statement_parsing', options)
+    return withLlmProviderFallback('bank statement parsing', options, async (provider, client, requestOptions) => {
       const response = await client.chat.completions.create({
         model: provider.model,
         messages: [
@@ -340,24 +374,29 @@ export class OpenAIBankStatementParser implements IBankParser {
         ],
         response_format: { type: 'json_object' },
         temperature: 0.1,
-      })
+      }, { signal: requestOptions?.signal })
 
       const content = response.choices[0]?.message?.content
       if (!content) {
-        throw new Error(`${provider.name} failed to extract data from the bank statement.`)
+        throw new OcrProcessingError('empty_content', `${provider.name} failed to extract data from the bank statement.`)
       }
 
       try {
         const parsedData = JSON.parse(content) as OCRResult
         return this.normalizeBankStatementResult(parsedData, timezoneOffset)
-      } catch (error) {
-        console.error('Failed to parse OpenAI JSON response. Content:', content, error)
-        throw new Error('Failed to parse OpenAI JSON response.')
+      } catch {
+        logOcrError('[OCR] provider response invalid', {
+          operation: 'bank_statement_parsing',
+          provider: provider.name,
+          code: 'invalid_json',
+          requestId: options?.requestId,
+        })
+        throw new OcrProcessingError('invalid_json', 'Failed to parse OpenAI JSON response.')
       }
     })
   }
 
-  async parse(text: string, timezoneOffset?: string, filename?: string): Promise<OCRResult> {
+  async parse(text: string, timezoneOffset?: string, filename?: string, options?: OcrRequestOptions): Promise<OCRResult> {
     const currentDate = new Date().toISOString().split('T')[0]
     const prompt = `
       Extract structured bank statement data from the following raw OCR text.
@@ -375,10 +414,10 @@ export class OpenAIBankStatementParser implements IBankParser {
       ${text}
     `
 
-    return this.parsePrompt(prompt, timezoneOffset)
+    return this.parsePrompt(prompt, timezoneOffset, options)
   }
 
-  async reparse(text: string, currentResult: OCRResult, timezoneOffset?: string, filename?: string): Promise<OCRResult> {
+  async reparse(text: string, currentResult: OCRResult, timezoneOffset?: string, filename?: string, options?: OcrRequestOptions): Promise<OCRResult> {
     const currentDate = new Date().toISOString().split('T')[0]
     const { rawText: _rawText, ...draftResult } = currentResult
     const prompt = `
@@ -401,6 +440,6 @@ export class OpenAIBankStatementParser implements IBankParser {
       ${text}
     `
 
-    return this.parsePrompt(prompt, timezoneOffset)
+    return this.parsePrompt(prompt, timezoneOffset, options)
   }
 }

@@ -75,3 +75,24 @@ Setiap keputusan desain yang signifikan dan berpengaruh besar terhadap struktur 
 - [ADR-067](067-scoped-ci-triggers-and-vps-deployment-script.md) - Scoped CI Path Triggers and VPS SSH Deployment Script
 - [ADR-068](068-mcp-server-reliability-and-statement-import.md) - MCP Server Reliability, SQL Aggregation, and Bank Statement Import
 - [ADR-069](069-cash-flow-time-precision-and-mcp-tooling.md) - Cash Flow Time Precision and MCP Tooling
+- [ADR-074](074-investment-portfolio-and-browser-extension.md) - Investment Portfolio Tracking & Browser Extension
+- [ADR-075](075-independent-investment-feature-and-extension-launcher.md) - Independent Investment Feature and Direct Extension Launcher
+- [ADR-076](076-bibit-portfolio-sync-via-extension.md) - Bibit Portfolio Sync via Browser Extension
+- [ADR-077](077-harden-bibit-extension-capture-security.md) - Harden Bibit Extension Data Capture Security
+- [ADR-078](078-cors-for-bibit-extension-sync-endpoint.md) - CORS Support for the Bibit Extension Sync Endpoint
+- [ADR-079](079-extension-auth-via-supabase-session-cookie.md) - Extension Auth via Supabase Session Cookie
+- [ADR-080](080-remove-dead-extension-portfolio-code.md) - Remove Dead Portfolio Popup and Background Code from the Extension
+- [ADR-081](081-supabase-ssr-base64url-cookie-decoding-and-extension-logging.md) - Supabase SSR Base64URL Cookie Decoding and Extension Logging
+- [ADR-082](082-resilient-extension-sync-via-refresh-token.md) - Resilient Extension Sync via Refresh Token
+- [ADR-083](083-api-key-authentication-for-extension-sync.md) - API Key Authentication for Extension Sync
+- [ADR-084](084-supabase-advisor-security-and-rls-performance-hardening.md) - Supabase Advisor Security and RLS Performance Hardening
+- [ADR-085](085-client-timezone-receipt-entry-and-quantity-parsing.md) - Client-Timezone Receipt Entry Normalization and Robust Quantity Parsing
+- [ADR-086](086-container-image-path-mapping-for-agent-files.md) - Container Image Path Mapping for Agent-Supplied Receipt Files
+- [ADR-087](087-cash-wallet-tracking.md) - Manual Cash Wallet Tracking
+- [ADR-088](088-bibit-portfolio-api-v4-schema-migration.md) - Bibit Portfolio API v4 Schema Migration
+- [ADR-089](089-add-cash-wallet-tools-to-mcp-server.md) - Add Cash Wallet Tools to MCP Server
+- [ADR-090](090-link-cash-flow-to-wallet-id.md) - Link Cash Flow Entries to Wallets via wallet_id Foreign Key
+- [ADR-091](091-security-trust-boundaries.md) - Security Trust Boundaries for Tenant Data, Paid Jobs, OCR and MCP
+- [ADR-092](092-security-rescan-remediation.md) - Harden CI Supply Chain, Deployment Config, Price Snapshot Reads, Modal OCR Gate and Trusted Principal
+
+- [ADR-093](093-trusted-oauth-redirect-origin.md) - Use Trusted Origins for OAuth Initiation Redirects

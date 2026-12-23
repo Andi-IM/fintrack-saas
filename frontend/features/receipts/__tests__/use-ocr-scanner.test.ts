@@ -18,6 +18,7 @@ describe('useOcrScanner', () => {
     setScanStatus: vi.fn(),
     setScanProgress: vi.fn(),
     setScanResult: vi.fn(),
+    setScanToken: vi.fn(),
     setErrorMessage: vi.fn(),
   }
 
@@ -118,5 +119,25 @@ describe('useOcrScanner', () => {
 
     expect(mockStore.setScanStatus).toHaveBeenCalledWith('error')
     expect(mockStore.setErrorMessage).toHaveBeenCalledWith('Network error')
+  })
+
+  it('stores the scan token separately from the OCR result', async () => {
+    vi.mocked(scanDocumentWithAI).mockResolvedValue({
+      success: true,
+      data: { bank: 'Bank Jago', items: [], rawText: 'raw statement text', scanToken: 'signed-scan-token' },
+    })
+
+    const { result } = renderHook(() => useOcrScanner('BankStatement'))
+
+    await act(async () => {
+      await result.current.handleProcessScan()
+    })
+
+    expect(mockStore.setScanResult).toHaveBeenCalledWith({
+      bank: 'Bank Jago',
+      items: [],
+      rawText: 'raw statement text',
+    })
+    expect(mockStore.setScanToken).toHaveBeenCalledWith('signed-scan-token')
   })
 })

@@ -7,6 +7,7 @@ export interface MockDatabase {
   statements: Tables<'bank_statements'>[]
   statementItems: Tables<'bank_statement_items'>[]
   receipts: Tables<'receipts'>[]
+  cashWallets: Tables<'cash_wallets'>[]
 }
 
 const DB_PATH = path.join(process.cwd(), '.e2e-db.json')
@@ -18,6 +19,7 @@ export const DEFAULT_MOCK_DATA: MockDatabase = {
       id: 'cf-e2e-1',
       created_at: '2026-06-01T08:00:00Z',
       date: '2026-06-01T08:00:00Z',
+      transaction_time: '2026-06-01T08:00:00Z',
       income: 5000000,
       expense: 0,
       main_category: 'Pendapatan (Income)',
@@ -32,6 +34,7 @@ export const DEFAULT_MOCK_DATA: MockDatabase = {
       id: 'cf-e2e-2',
       created_at: '2026-06-10T12:00:00Z',
       date: '2026-06-10T12:00:00Z',
+      transaction_time: '2026-06-10T12:00:00Z',
       income: 0,
       expense: 150000,
       main_category: 'Kebutuhan (Needs)',
@@ -46,6 +49,7 @@ export const DEFAULT_MOCK_DATA: MockDatabase = {
       id: 'cf-e2e-3',
       created_at: '2026-06-15T19:00:00Z',
       date: '2026-06-15T19:00:00Z',
+      transaction_time: '2026-06-15T19:00:00Z',
       income: 0,
       expense: 500000,
       main_category: 'Keinginan (Wants)',
@@ -96,7 +100,8 @@ export const DEFAULT_MOCK_DATA: MockDatabase = {
       file_path: null,
       user_id: MOCK_USER_ID,
     }
-  ]
+  ],
+  cashWallets: []
 }
 
 export function readDB(): MockDatabase {

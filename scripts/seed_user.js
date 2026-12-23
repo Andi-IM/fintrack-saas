@@ -1,81 +1,77 @@
-const fs = require('fs');
-const path = require('path');
+const LOOPBACK_HOSTS = { localhost: true, '127.0.0.1': true, '[::1]': true }
 
-const supabaseUrl = 'http://localhost:8000';
-const supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzgyNDQ1NTMyLCJleHAiOjE5NDAxMjU1MzJ9.d2Bbg1nPSX6VBxYdRBMn55ClVuzmkhSd7vxGWtglN-0';
-
-// Try to read AUTHORIZED_EMAIL from env files
-let authorizedEmail = '';
-try {
-  const envPath = path.join(__dirname, '../frontend/.env.local');
-  if (fs.existsSync(envPath)) {
-    const envContent = fs.readFileSync(envPath, 'utf8');
-    const match = envContent.match(/^AUTHORIZED_EMAIL=(.*)$/m);
-    if (match && match[1]) {
-      authorizedEmail = match[1].trim();
-    }
+function requireEnv(name) {
+  const value = process.env[name]
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw new Error(`Missing required environment variable: ${name}`)
   }
-  if (!authorizedEmail) {
-    const envDefaultPath = path.join(__dirname, '../frontend/.env');
-    if (fs.existsSync(envDefaultPath)) {
-      const envContent = fs.readFileSync(envDefaultPath, 'utf8');
-      const match = envContent.match(/^AUTHORIZED_EMAIL=(.*)$/m);
-      if (match && match[1]) {
-        authorizedEmail = match[1].trim();
-      }
-    }
-  }
-} catch (e) {
-  console.warn('Could not read environment files:', e.message);
+  return value.trim()
 }
 
-const email = authorizedEmail || 'user@example.com';
-const password = 'password123';
-
 async function run() {
-  console.log(`Checking if user ${email} already exists...`);
+  const supabaseUrl = requireEnv('SUPABASE_URL')
+  const serviceRoleKey = requireEnv('SUPABASE_SERVICE_ROLE_KEY')
+  const email = requireEnv('AUTHORIZED_EMAIL')
+  const password = process.env.FINTRACK_SEED_PASSWORD || ''
 
-  // Check login
-  const loginRes = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=password`, {
+  let parsedUrl
+  try {
+    parsedUrl = new URL(supabaseUrl)
+  } catch {
+    throw new Error('SUPABASE_URL must be a valid URL')
+  }
+  if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+    throw new Error('SUPABASE_URL must use http or https')
+  }
+  if (LOOPBACK_HOSTS[parsedUrl.hostname] !== true) {
+    throw new Error('SUPABASE_URL must point at localhost, 127.0.0.1, or [::1]')
+  }
+  if (!email.includes('@')) {
+    throw new Error('AUTHORIZED_EMAIL must be a valid email address')
+  }
+  if (password.length < 12 || password === email) {
+    throw new Error('FINTRACK_SEED_PASSWORD must be set to a strong local password (12+ characters)')
+  }
+
+  const baseUrl = parsedUrl.origin
+  const authHeaders = {
+    apikey: serviceRoleKey,
+    Authorization: `Bearer ${serviceRoleKey}`,
+    'Content-Type': 'application/json',
+  }
+
+  // Verify existing credentials first; never overwrite an existing user.
+  const loginRes = await fetch(`${baseUrl}/auth/v1/token?grant_type=password`, {
     method: 'POST',
-    headers: {
-      'apikey': supabaseAnonKey,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({ email, password })
-  });
+    headers: authHeaders,
+    body: JSON.stringify({ email, password }),
+  })
 
   if (loginRes.ok) {
-    console.log(`User ${email} already exists and can log in successfully!`);
-    process.exit(0);
+    console.log(`Existing local user ${email} can sign in with the supplied password.`)
+    return
   }
 
-  const loginErrData = await loginRes.json().catch(() => ({}));
-  console.log(`Login failed (as expected if user doesn't exist yet):`, loginErrData);
-
-  console.log(`Attempting to sign up user ${email}...`);
-
-  const signUpRes = await fetch(`${supabaseUrl}/auth/v1/signup`, {
+  const createRes = await fetch(`${baseUrl}/auth/v1/admin/users`, {
     method: 'POST',
-    headers: {
-      'apikey': supabaseAnonKey,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({ email, password })
-  });
+    headers: authHeaders,
+    body: JSON.stringify({ email, password, email_confirm: true }),
+  })
 
-  const signUpData = await signUpRes.json().catch(() => ({}));
-
-  if (!signUpRes.ok) {
-    console.error(`Sign up failed:`, signUpData);
-    process.exit(1);
+  if (!createRes.ok) {
+    const status = createRes.status
+    if (status === 422 || status === 400) {
+      throw new Error(
+        `Local user ${email} already exists but the supplied password does not work. Refusing to overwrite; reset the password out of band.`
+      )
+    }
+    throw new Error(`Failed to create local user ${email} (status ${status})`)
   }
 
-  console.log(`Successfully registered and seeded user ${email}!`);
-  process.exit(0);
+  console.log(`Created verified local user ${email}.`)
 }
 
 run().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+  console.error(err instanceof Error ? err.message : 'Seed failed')
+  process.exit(1)
+})
