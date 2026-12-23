@@ -1,12 +1,20 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import fs from 'node:fs';
-import path from 'node:path';
-import crypto from 'node:crypto';
 import { ServerConfig } from '../config.js';
 import { getSupabaseClient, ensureUserFilter, resolveTargetUserId } from '../db/client.js';
 import { formatSuccessResponse, formatErrorResponse } from '../utils/errors.js';
-import { resolveFileOnDisk } from '../utils/image-path.js';
+import {
+  decodeBase64Attachment,
+  readConfinedFile,
+  requireMediaKind,
+} from '../utils/image-path.js';
+import {
+  assertOwnedStorageObject,
+  buildStorageObjectPath,
+  removeOwnedStorageObject,
+  removeUploadedObject,
+  resolveOwnedRecordFilePath,
+} from '../utils/storage-ownership.js';
 
 function normalizeStatementPeriod(input: string): string {
   const trimmed = input.trim();
@@ -25,13 +33,6 @@ function normalizeStatementPeriod(input: string): string {
   return `${new Date().toISOString().slice(0, 7)}-01`;
 }
 
-function buildStatementStoragePath(userId: string, bankName: string, originalName?: string): string {
-  const ext = originalName ? originalName.toLowerCase().split('.').pop() || 'pdf' : 'pdf';
-  const folder = bankName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'bank';
-  const uniqueName = `${Date.now()}-${crypto.randomBytes(4).toString('hex')}.${ext}`;
-  return `${userId}/${folder}/${uniqueName}`;
-}
-
 export function registerStatementTools(server: McpServer, config: ServerConfig) {
   server.tool(
     'list_bank_statements',
@@ -39,7 +40,7 @@ export function registerStatementTools(server: McpServer, config: ServerConfig) 
     {
       bank_name: z.string().optional().describe('Filter by bank name (e.g. Bank Jago, BNI, BCA, BSI)'),
       limit: z.number().int().min(1).max(100).default(20).describe('Max results to return'),
-      user_id: z.string().optional().describe('Optional user_id override'),
+      user_id: z.string().optional().describe('Optional assertion; must match the configured FINTRACK_USER_ID'),
     },
     async (args) => {
       try {
@@ -75,10 +76,24 @@ export function registerStatementTools(server: McpServer, config: ServerConfig) 
       type: z.enum(['CR', 'DB', 'income', 'expense']).optional().describe('Filter by CR/income or DB/expense'),
       search: z.string().optional().describe('Search keyword in mutation description'),
       limit: z.number().int().min(1).max(200).default(50).describe('Max items to fetch'),
+      user_id: z.string().optional().describe('Optional assertion; must match the configured FINTRACK_USER_ID'),
     },
     async (args) => {
       try {
         const client = getSupabaseClient(config);
+        const targetUserId = resolveTargetUserId(config, args.user_id);
+
+        const { data: parentStatement, error: parentErr } = await client
+          .from('bank_statements')
+          .select('id')
+          .eq('id', args.statement_id)
+          .eq('user_id', targetUserId)
+          .single();
+
+        if (parentErr || !parentStatement) {
+          throw new Error(`Bank statement not found or not owned by user: ${args.statement_id}`);
+        }
+
         let query = client
           .from('bank_statement_items')
           .select('*')
@@ -123,12 +138,12 @@ export function registerStatementTools(server: McpServer, config: ServerConfig) 
       opening_balance: z.number().default(0).describe('Opening / initial balance in IDR'),
       closing_balance: z.number().default(0).describe('Closing / final balance in IDR'),
       total_items: z.number().int().optional().describe('Total transaction items in the statement'),
-      pdf_base64: z.string().optional().describe('Base64-encoded PDF document string to upload directly to Supabase Storage'),
+      pdf_base64: z.string().optional().describe('Base64-encoded PDF document (max 10 MiB, validated by content) to upload to Supabase Storage'),
       file_base64: z.string().optional().describe('Alias for pdf_base64'),
-      local_file_path: z.string().optional().describe('Local file path on disk to upload to Supabase Storage'),
-      file_path: z.string().optional().describe('Local file path to upload, OR existing Supabase Storage path'),
-      file_name: z.string().optional().describe('Original filename hint (e.g. statement_bni_juli.pdf)'),
-      storage_path: z.string().optional().describe('Existing Supabase Storage path if PDF already uploaded'),
+      local_file_path: z.string().optional().describe('Local PDF path on disk to upload (confined to the configured image directory)'),
+      file_path: z.string().optional().describe('Local PDF path on disk to upload (confined to the configured image directory). Use storage_path for an object already in Supabase Storage.'),
+      file_name: z.string().optional().describe('Original filename hint (the stored extension is derived from the validated file content)'),
+      storage_path: z.string().optional().describe('Existing Supabase Storage object key under the configured user folder (must already exist in the statements bucket)'),
       items: z
         .array(
           z.object({
@@ -145,22 +160,23 @@ export function registerStatementTools(server: McpServer, config: ServerConfig) 
         .optional()
         .default([])
         .describe('List of mutation items parsed from the bank statement'),
-      user_id: z.string().optional().describe('Target user_id (required if using service_role mode)'),
+      user_id: z.string().optional().describe('Optional assertion; must match the configured FINTRACK_USER_ID'),
     },
     async (args) => {
+      const client = getSupabaseClient(config);
+      let uploadedKey: string | null = null;
+      let persisted = false;
       try {
-        const client = getSupabaseClient(config);
         const targetUserId = resolveTargetUserId(config, args.user_id);
         const normalizedPeriod = normalizeStatementPeriod(args.statement_period);
-        const sanitizedBank = args.bank_name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
         const totalItemsCount = args.total_items ?? (args.items || []).length;
 
         let supabaseStoragePath: string | null = null;
         let signedFileUrl: string | null = null;
-        let uploadedToStorage = false;
 
-        // 1. Existing storage path
+        // 1. Existing storage path must be canonical and present in the bucket
         if (args.storage_path) {
+          await assertOwnedStorageObject(client, 'statements', targetUserId, args.storage_path);
           supabaseStoragePath = args.storage_path;
         }
 
@@ -169,21 +185,14 @@ export function registerStatementTools(server: McpServer, config: ServerConfig) 
 
         // 2. Upload PDF file if Base64 is provided
         if (!supabaseStoragePath && base64Input && base64Input.trim().length > 0) {
-          const rawBase64 = base64Input.replace(/^data:[^;]+;base64,/, '').replace(/\s+/g, '');
-          const fileBuffer = Buffer.from(rawBase64, 'base64');
-          if (fileBuffer.length === 0) {
-            throw new Error('Provided pdf_base64 contains no valid file data or is empty.');
-          }
-
-          const filename =
-            args.file_name ||
-            (candidateLocalPath ? path.basename(candidateLocalPath) : `${sanitizedBank}_statement.pdf`);
-          const storagePath = buildStatementStoragePath(targetUserId, args.bank_name, filename);
+          const fileBuffer = decodeBase64Attachment(base64Input, 'pdf_base64');
+          const media = requireMediaKind(fileBuffer, ['pdf'], 'Bank statement attachment');
+          const storagePath = buildStorageObjectPath(targetUserId, args.bank_name, media);
 
           const { error: uploadError } = await client.storage
             .from('statements')
             .upload(storagePath, fileBuffer, {
-              contentType: 'application/pdf',
+              contentType: media.mime,
               upsert: false,
             });
 
@@ -191,42 +200,30 @@ export function registerStatementTools(server: McpServer, config: ServerConfig) 
             throw new Error(`Failed to upload bank statement PDF to Supabase Storage: ${uploadError.message}`);
           }
 
+          uploadedKey = storagePath;
           supabaseStoragePath = storagePath;
-          uploadedToStorage = true;
         } else if (!supabaseStoragePath && candidateLocalPath) {
-          const resolvedPath = resolveFileOnDisk(candidateLocalPath);
-          if (resolvedPath) {
-            // Local file exists on disk -> upload to Supabase Storage
-            const fileBuffer = await fs.promises.readFile(resolvedPath);
-            const filename = path.basename(resolvedPath);
-            const storagePath = buildStatementStoragePath(targetUserId, args.bank_name, filename);
+          const fileBuffer = readConfinedFile(candidateLocalPath);
+          const media = requireMediaKind(fileBuffer, ['pdf'], 'Bank statement attachment');
+          const storagePath = buildStorageObjectPath(targetUserId, args.bank_name, media);
 
-            const { error: uploadError } = await client.storage
-              .from('statements')
-              .upload(storagePath, fileBuffer, {
-                contentType: 'application/pdf',
-                upsert: false,
-              });
+          const { error: uploadError } = await client.storage
+            .from('statements')
+            .upload(storagePath, fileBuffer, {
+              contentType: media.mime,
+              upsert: false,
+            });
 
-            if (uploadError) {
-              throw new Error(`Failed to upload bank statement file to Supabase Storage: ${uploadError.message}`);
-            }
-
-            supabaseStoragePath = storagePath;
-            uploadedToStorage = true;
-          } else if (candidateLocalPath.startsWith(`${targetUserId}/`) || candidateLocalPath.startsWith('statements/')) {
-            supabaseStoragePath = candidateLocalPath;
-          } else {
-            supabaseStoragePath = `statements/${targetUserId}/${sanitizedBank}_${normalizedPeriod}.pdf`;
+          if (uploadError) {
+            throw new Error(`Failed to upload bank statement file to Supabase Storage: ${uploadError.message}`);
           }
+
+          uploadedKey = storagePath;
+          supabaseStoragePath = storagePath;
         }
 
-        if (!supabaseStoragePath) {
-          supabaseStoragePath = `statements/${targetUserId}/${sanitizedBank}_${normalizedPeriod}.pdf`;
-        }
-
-        // Generate signed URL if file was stored in Supabase Storage
-        if (uploadedToStorage || (supabaseStoragePath && supabaseStoragePath.startsWith(`${targetUserId}/`))) {
+        // Generate signed URL only for an owned, existing storage path
+        if (supabaseStoragePath) {
           try {
             const { data: signedData } = await client.storage
               .from('statements')
@@ -256,6 +253,7 @@ export function registerStatementTools(server: McpServer, config: ServerConfig) 
           });
 
           if (!rpcErr && rpcData && rpcData.statement_id) {
+            persisted = true;
             return formatSuccessResponse({
               message: 'Bank statement and mutation items imported successfully via RPC',
               statement_id: rpcData.statement_id,
@@ -284,14 +282,8 @@ export function registerStatementTools(server: McpServer, config: ServerConfig) 
           .select()
           .single();
 
-        if (statementErr) {
-          if (uploadedToStorage && supabaseStoragePath) {
-            try {
-              await client.storage.from('statements').remove([supabaseStoragePath]);
-            } catch {}
-          }
-          throw statementErr;
-        }
+        if (statementErr) throw statementErr;
+        persisted = true;
 
         const insertedItems: any[] = [];
         if (preparedItems.length > 0) {
@@ -319,13 +311,13 @@ export function registerStatementTools(server: McpServer, config: ServerConfig) 
 
             if (itemsErr) {
               try {
-                await client.from('bank_statements').delete().eq('id', statement.id);
+                await client
+                  .from('bank_statements')
+                  .delete()
+                  .eq('id', statement.id)
+                  .eq('user_id', targetUserId);
               } catch {}
-              if (uploadedToStorage && supabaseStoragePath) {
-                try {
-                  await client.storage.from('statements').remove([supabaseStoragePath]);
-                } catch {}
-              }
+              persisted = false;
               throw new Error(`Failed inserting mutation items chunk [${i}..${i + chunk.length}]: ${itemsErr.message}`);
             }
             if (chunkData) insertedItems.push(...chunkData);
@@ -342,6 +334,9 @@ export function registerStatementTools(server: McpServer, config: ServerConfig) 
           items: insertedItems.map((item) => ({ ...item, transaction_time: item.date })),
         });
       } catch (err) {
+        if (uploadedKey && !persisted) {
+          await removeUploadedObject(client, 'statements', uploadedKey);
+        }
         return formatErrorResponse(err);
       }
     }
@@ -367,7 +362,7 @@ export function registerStatementTools(server: McpServer, config: ServerConfig) 
         )
         .min(1)
         .describe('List of mutation items to add'),
-      user_id: z.string().optional().describe('Target user_id (required if using service_role mode)'),
+      user_id: z.string().optional().describe('Optional assertion; must match the configured FINTRACK_USER_ID'),
     },
     async (args) => {
       try {
@@ -412,7 +407,8 @@ export function registerStatementTools(server: McpServer, config: ServerConfig) 
         await client
           .from('bank_statements')
           .update({ total_items: newTotal })
-          .eq('id', args.statement_id);
+          .eq('id', args.statement_id)
+          .eq('user_id', targetUserId);
 
         return formatSuccessResponse({
           message: 'Bank statement mutation items added successfully',
@@ -433,7 +429,7 @@ export function registerStatementTools(server: McpServer, config: ServerConfig) 
       statement_id: z.string().uuid().optional().describe('UUID of the bank statement'),
       file_path: z.string().optional().describe('Storage file_path of the statement (if known)'),
       expires_in: z.number().int().min(60).max(86400).default(3600).describe('URL expiry time in seconds (default 3600 / 1 hour)'),
-      user_id: z.string().optional().describe('Optional user_id override'),
+      user_id: z.string().optional().describe('Optional assertion; must match the configured FINTRACK_USER_ID'),
     },
     async (args) => {
       try {
@@ -442,22 +438,18 @@ export function registerStatementTools(server: McpServer, config: ServerConfig) 
         }
 
         const client = getSupabaseClient(config);
-        let targetFilePath = args.file_path;
-
-        if (!targetFilePath && args.statement_id) {
-          let query = client.from('bank_statements').select('file_path').eq('id', args.statement_id);
-          query = ensureUserFilter(query, config, args.user_id);
-          const { data, error } = await query.single();
-          if (error) throw error;
-          if (!data?.file_path) {
-            throw new Error(`Bank statement ${args.statement_id} does not have an attached file.`);
-          }
-          targetFilePath = data.file_path;
-        }
+        const targetUserId = resolveTargetUserId(config, args.user_id);
+        const targetFilePath = await resolveOwnedRecordFilePath(client, {
+          table: 'bank_statements',
+          userId: targetUserId,
+          label: 'Bank statement',
+          id: args.statement_id,
+          filePath: args.file_path,
+        });
 
         const { data: signedData, error: signError } = await client.storage
           .from('statements')
-          .createSignedUrl(targetFilePath!, args.expires_in);
+          .createSignedUrl(targetFilePath, args.expires_in);
 
         if (signError) throw signError;
 
@@ -482,7 +474,7 @@ export function registerStatementTools(server: McpServer, config: ServerConfig) 
       statement_period: z.string().optional().describe('New statement period (YYYY-MM-DD or YYYY-MM)'),
       opening_balance: z.number().optional().describe('New opening balance'),
       closing_balance: z.number().optional().describe('New closing balance'),
-      user_id: z.string().optional().describe('Target user_id override if in service role mode'),
+      user_id: z.string().optional().describe('Optional assertion; must match the configured FINTRACK_USER_ID'),
     },
     async (args) => {
       try {
@@ -538,7 +530,7 @@ export function registerStatementTools(server: McpServer, config: ServerConfig) 
     {
       id: z.string().uuid().describe('UUID of the bank statement to delete'),
       delete_file: z.boolean().default(true).describe('Also remove statement PDF file from Supabase Storage (default: true)'),
-      user_id: z.string().optional().describe('Target user_id override if in service role mode'),
+      user_id: z.string().optional().describe('Optional assertion; must match the configured FINTRACK_USER_ID'),
     },
     async (args) => {
       try {
@@ -576,13 +568,18 @@ export function registerStatementTools(server: McpServer, config: ServerConfig) 
 
         if (stmtDelErr) throw stmtDelErr;
 
-        // 4. Optionally remove PDF from storage
+        // 4. Optionally remove PDF from storage (owned, non-shared objects only)
         let fileRemoved = false;
+        let storageWarning: string | undefined;
         if (args.delete_file !== false && statement.file_path) {
-          try {
-            await client.storage.from('statements').remove([statement.file_path]);
-            fileRemoved = true;
-          } catch {}
+          const removal = await removeOwnedStorageObject(client, {
+            bucket: 'statements',
+            table: 'bank_statements',
+            userId: targetUserId,
+            filePath: statement.file_path,
+          });
+          fileRemoved = removal.removed;
+          storageWarning = removal.warning;
         }
 
         return formatSuccessResponse({
@@ -592,6 +589,7 @@ export function registerStatementTools(server: McpServer, config: ServerConfig) 
           statement_period: statement.statement_period,
           mutations_deleted_count: (deletedItems || []).length,
           file_removed_from_storage: fileRemoved,
+          ...(storageWarning ? { storage_warning: storageWarning } : {}),
         });
       } catch (err) {
         return formatErrorResponse(err);
@@ -612,7 +610,7 @@ export function registerStatementTools(server: McpServer, config: ServerConfig) 
       category: z.string().optional().describe('New category classification'),
       balance: z.number().optional().describe('New running balance after transaction'),
       metadata: z.record(z.any()).optional().describe('New JSON metadata'),
-      user_id: z.string().optional().describe('Target user_id override if in service role mode'),
+      user_id: z.string().optional().describe('Optional assertion; must match the configured FINTRACK_USER_ID'),
     },
     async (args) => {
       try {
@@ -677,7 +675,7 @@ export function registerStatementTools(server: McpServer, config: ServerConfig) 
     'Delete a specific bank statement mutation item. Associated cash flow record is automatically cleaned up and statement item count decremented.',
     {
       id: z.string().uuid().describe('UUID of the bank_statement_item to delete'),
-      user_id: z.string().optional().describe('Target user_id override if in service role mode'),
+      user_id: z.string().optional().describe('Optional assertion; must match the configured FINTRACK_USER_ID'),
     },
     async (args) => {
       try {
@@ -712,7 +710,8 @@ export function registerStatementTools(server: McpServer, config: ServerConfig) 
           await client
             .from('bank_statements')
             .update({ total_items: newTotal })
-            .eq('id', parentStmt.id);
+            .eq('id', parentStmt.id)
+            .eq('user_id', targetUserId);
         }
 
         return formatSuccessResponse({

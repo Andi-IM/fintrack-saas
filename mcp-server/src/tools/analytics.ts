@@ -13,7 +13,7 @@ export function registerAnalyticsTools(server: McpServer, config: ServerConfig) 
         .enum(['TODAY', 'MTD', 'YTD', '1W', '1M', '3M', '1Y', 'ALL'])
         .default('1M')
         .describe('Time window for aggregation'),
-      user_id: z.string().optional().describe('Optional user_id override'),
+      user_id: z.string().optional().describe('Optional assertion; must match the configured FINTRACK_USER_ID'),
     },
     async (args) => {
       try {

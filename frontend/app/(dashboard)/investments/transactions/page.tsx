@@ -143,8 +143,8 @@ async function updateTransaction(id: string, data: Partial<TransactionFormData>)
   if (!result.success) throw new Error(result.error)
 }
 
-async function deleteTransaction(id: string, holdingId: string): Promise<void> {
-  const response = await fetch(`/api/investments/transactions/${id}?holdingId=${holdingId}`, {
+async function deleteTransaction(id: string): Promise<void> {
+  const response = await fetch(`/api/investments/transactions/${id}`, {
     method: 'DELETE',
   })
   const result = await response.json()
@@ -197,7 +197,7 @@ export default function InvestmentsTransactionsPage() {
   })
 
   const deleteMutation = useMutation({
-    mutationFn: ({ id, holdingId }: { id: string; holdingId: string }) => deleteTransaction(id, holdingId),
+    mutationFn: ({ id }: { id: string }) => deleteTransaction(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['investment-transactions'] })
       queryClient.invalidateQueries({ queryKey: ['investment-holdings-all'] })
@@ -218,9 +218,9 @@ export default function InvestmentsTransactionsPage() {
     }
   }
 
-  const handleDelete = (id: string, holdingId: string) => {
+  const handleDelete = (id: string) => {
     if (confirm('Are you sure you want to delete this transaction?')) {
-      deleteMutation.mutate({ id, holdingId })
+      deleteMutation.mutate({ id })
     }
   }
 
@@ -369,7 +369,7 @@ export default function InvestmentsTransactionsPage() {
                     transaction={transaction}
                     rank={index + 1}
                     onEdit={() => setEditingTransaction(transaction)}
-                    onDelete={() => handleDelete(transaction.id, transaction.holding_id)}
+                    onDelete={() => handleDelete(transaction.id)}
                     isDeleting={deleteMutation.isPending}
                     typeColors={TYPE_COLORS}
                   />

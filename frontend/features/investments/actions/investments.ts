@@ -3,12 +3,14 @@
 import { z } from 'zod'
 import { invalidateCache } from '@/lib/cache'
 import { getInvestmentRepository } from '@/lib/repositories/investments'
-import { createClient } from '@/lib/supabase/server'
+import { requireVaultSession } from '@/lib/auth/vault-guard'
+import { isBibitSymbol, valueHolding } from '@/lib/investments/valuation'
 import { ActionResponse } from '@/lib/actions/types'
 import type {
   InvestmentOverview,
   InvestmentAccountSummary,
   HoldingWithValue,
+  InvestmentRepository,
 } from '@/lib/repositories/types'
 import type { Json } from '@/lib/database.types'
 
@@ -57,21 +59,46 @@ const investmentTransactionSchema = z.object({
   externalId: z.string().max(100).optional(),
 })
 
+// ─── Authorization helper ───
+
+type AuthorizedRepo =
+  | { ok: true; repo: InvestmentRepository; userId: string }
+  | { ok: false; response: ActionResponse<never> }
+
+async function authorizeRepo(): Promise<AuthorizedRepo> {
+  const guard = await requireVaultSession()
+  if (!guard.ok) {
+    return { ok: false, response: { success: false, error: guard.error } }
+  }
+  return {
+    ok: true,
+    userId: guard.userId,
+    repo: getInvestmentRepository({ userId: guard.userId }),
+  }
+}
+
+function failure(error: unknown, fallback: string): ActionResponse<never> {
+  return { success: false, error: error instanceof Error ? error.message : fallback }
+}
+
 // ─── Analytics ───
 
 export async function getInvestmentOverview(): Promise<ActionResponse<InvestmentOverviewResponse>> {
-  const repo = getInvestmentRepository()
+  const auth = await authorizeRepo()
+  if (!auth.ok) return auth.response
   try {
-    const overview = await repo.getInvestmentOverview()
+    const overview = await auth.repo.getInvestmentOverview()
     return { success: true, data: overview }
-  } catch (error: any) {
-    console.error('Error fetching investment overview:', error)
+  } catch (error: unknown) {
+    console.error('Error fetching investment overview')
     return { success: false, error: 'Failed to fetch investment overview' }
   }
 }
 
 export async function getAccountWithHoldings(accountId: string): Promise<ActionResponse<AccountWithHoldings>> {
-  const repo = getInvestmentRepository()
+  const auth = await authorizeRepo()
+  if (!auth.ok) return auth.response
+  const repo = auth.repo
   try {
     const [account, holdings] = await Promise.all([
       repo.findAccountById(accountId),
@@ -82,15 +109,12 @@ export async function getAccountWithHoldings(accountId: string): Promise<ActionR
       return { success: false, error: 'Account not found' }
     }
 
-    // Enrich holdings with latest prices
     const enrichedHoldings: HoldingWithValue[] = []
     for (const holding of holdings) {
-      const latestPrice = await repo.findLatestPrice(holding.symbol, holding.asset_class)
-      const currentPrice = latestPrice?.price ?? null
-      const marketValue = holding.quantity * (currentPrice ?? holding.avg_buy_price ?? 0)
-      const costBasis = holding.quantity * (holding.avg_buy_price ?? 0)
-      const gainLoss = marketValue - costBasis
-      const gainLossPct = costBasis > 0 ? (gainLoss / costBasis) * 100 : 0
+      const sharedPrice = isBibitSymbol(holding.symbol)
+        ? null
+        : (await repo.findLatestPrice(holding.symbol, holding.asset_class))?.price ?? null
+      const valuation = valueHolding(holding, sharedPrice)
 
       enrichedHoldings.push({
         id: holding.id,
@@ -101,12 +125,12 @@ export async function getAccountWithHoldings(accountId: string): Promise<ActionR
         assetClass: holding.asset_class,
         quantity: holding.quantity,
         avgBuyPrice: holding.avg_buy_price,
-        currentPrice,
+        currentPrice: valuation.currentPrice,
         currency: holding.currency,
-        marketValue,
-        costBasis,
-        gainLoss,
-        gainLossPct,
+        marketValue: valuation.marketValue,
+        costBasis: valuation.costBasis,
+        gainLoss: valuation.gainLoss,
+        gainLossPct: valuation.gainLossPct,
       })
     }
 
@@ -131,8 +155,8 @@ export async function getAccountWithHoldings(accountId: string): Promise<ActionR
         holdings: enrichedHoldings,
       },
     }
-  } catch (error: any) {
-    console.error('Error fetching account with holdings:', error)
+  } catch (error: unknown) {
+    console.error('Error fetching account with holdings')
     return { success: false, error: 'Failed to fetch account details' }
   }
 }
@@ -142,6 +166,9 @@ export async function getAccountWithHoldings(accountId: string): Promise<ActionR
 export async function createInvestmentAccount(
   input: z.input<typeof investmentAccountSchema>
 ): Promise<ActionResponse<{ accountId: string }>> {
+  const auth = await authorizeRepo()
+  if (!auth.ok) return auth.response
+
   const parsed = investmentAccountSchema.safeParse(input)
   if (!parsed.success) {
     return {
@@ -151,17 +178,16 @@ export async function createInvestmentAccount(
     }
   }
 
-  const repo = getInvestmentRepository()
   try {
-    const account = await repo.createAccount({
+    const account = await auth.repo.createAccount({
       ...parsed.data,
       broker: parsed.data.broker ?? null,
     })
     invalidateCache(['/investments'])
     return { success: true, data: { accountId: account.id } }
-  } catch (error: any) {
-    console.error('Error creating investment account:', error)
-    return { success: false, error: error.message || 'Failed to create investment account' }
+  } catch (error: unknown) {
+    console.error('Error creating investment account')
+    return failure(error, 'Failed to create investment account')
   }
 }
 
@@ -169,6 +195,9 @@ export async function updateInvestmentAccount(
   id: string,
   input: z.input<typeof investmentAccountSchema>
 ): Promise<ActionResponse<void>> {
+  const auth = await authorizeRepo()
+  if (!auth.ok) return auth.response
+
   const parsed = investmentAccountSchema.safeParse(input)
   if (!parsed.success) {
     return {
@@ -178,28 +207,28 @@ export async function updateInvestmentAccount(
     }
   }
 
-  const repo = getInvestmentRepository()
   try {
-    await repo.updateAccount(id, {
+    await auth.repo.updateAccount(id, {
       ...parsed.data,
       broker: parsed.data.broker ?? null,
     })
     invalidateCache(['/investments'])
     return { success: true }
-  } catch (error: any) {
-    console.error('Error updating investment account:', error)
+  } catch (error: unknown) {
+    console.error('Error updating investment account')
     return { success: false, error: 'Failed to update investment account' }
   }
 }
 
 export async function deleteInvestmentAccount(id: string): Promise<ActionResponse<void>> {
-  const repo = getInvestmentRepository()
+  const auth = await authorizeRepo()
+  if (!auth.ok) return auth.response
   try {
-    await repo.deleteAccount(id)
+    await auth.repo.deleteAccount(id)
     invalidateCache(['/investments'])
     return { success: true }
-  } catch (error: any) {
-    console.error('Error deleting investment account:', error)
+  } catch (error: unknown) {
+    console.error('Error deleting investment account')
     return { success: false, error: 'Failed to delete investment account' }
   }
 }
@@ -209,6 +238,9 @@ export async function deleteInvestmentAccount(id: string): Promise<ActionRespons
 export async function createHolding(
   input: z.input<typeof investmentHoldingSchema>
 ): Promise<ActionResponse<{ holdingId: string }>> {
+  const auth = await authorizeRepo()
+  if (!auth.ok) return auth.response
+
   const parsed = investmentHoldingSchema.safeParse(input)
   if (!parsed.success) {
     return {
@@ -218,9 +250,13 @@ export async function createHolding(
     }
   }
 
-  const repo = getInvestmentRepository()
+  const account = await auth.repo.findAccountById(parsed.data.accountId)
+  if (!account) {
+    return { success: false, error: 'Account not found' }
+  }
+
   try {
-    const holding = await repo.createHolding({
+    const holding = await auth.repo.createHolding({
       account_id: parsed.data.accountId,
       symbol: parsed.data.symbol,
       name: parsed.data.name,
@@ -232,9 +268,9 @@ export async function createHolding(
     })
     invalidateCache(['/investments'])
     return { success: true, data: { holdingId: holding.id } }
-  } catch (error: any) {
-    console.error('Error creating holding:', error)
-    return { success: false, error: error.message || 'Failed to create holding' }
+  } catch (error: unknown) {
+    console.error('Error creating holding')
+    return failure(error, 'Failed to create holding')
   }
 }
 
@@ -242,6 +278,9 @@ export async function updateHolding(
   id: string,
   input: z.input<typeof investmentHoldingSchema>
 ): Promise<ActionResponse<void>> {
+  const auth = await authorizeRepo()
+  if (!auth.ok) return auth.response
+
   const parsed = investmentHoldingSchema.safeParse(input)
   if (!parsed.success) {
     return {
@@ -251,9 +290,15 @@ export async function updateHolding(
     }
   }
 
-  const repo = getInvestmentRepository()
+  const [existing, account] = await Promise.all([
+    auth.repo.findHoldingById(id),
+    auth.repo.findAccountById(parsed.data.accountId),
+  ])
+  if (!existing) return { success: false, error: 'Holding not found' }
+  if (!account) return { success: false, error: 'Account not found' }
+
   try {
-    await repo.updateHolding(id, {
+    await auth.repo.updateHolding(id, {
       account_id: parsed.data.accountId,
       symbol: parsed.data.symbol,
       name: parsed.data.name,
@@ -265,32 +310,38 @@ export async function updateHolding(
     })
     invalidateCache(['/investments'])
     return { success: true }
-  } catch (error: any) {
-    console.error('Error updating holding:', error)
+  } catch (error: unknown) {
+    console.error('Error updating holding')
     return { success: false, error: 'Failed to update holding' }
   }
 }
 
 export async function deleteHolding(id: string): Promise<ActionResponse<void>> {
-  const repo = getInvestmentRepository()
+  const auth = await authorizeRepo()
+  if (!auth.ok) return auth.response
   try {
-    await repo.deleteHolding(id)
+    await auth.repo.deleteHolding(id)
     invalidateCache(['/investments'])
     return { success: true }
-  } catch (error: any) {
-    console.error('Error deleting holding:', error)
+  } catch (error: unknown) {
+    console.error('Error deleting holding')
     return { success: false, error: 'Failed to delete holding' }
   }
 }
 
 export async function recalculateHoldingAvgPrice(holdingId: string): Promise<ActionResponse<number>> {
-  const repo = getInvestmentRepository()
+  const auth = await authorizeRepo()
+  if (!auth.ok) return auth.response
+  const holding = await auth.repo.findHoldingById(holdingId)
+  if (!holding) {
+    return { success: false, error: 'Holding not found' }
+  }
   try {
-    const avgPrice = await repo.recalculateHoldingAvgPrice(holdingId)
+    const avgPrice = await auth.repo.recalculateHoldingAvgPrice(holdingId)
     invalidateCache(['/investments'])
     return { success: true, data: avgPrice }
-  } catch (error: any) {
-    console.error('Error recalculating avg price:', error)
+  } catch (error: unknown) {
+    console.error('Error recalculating avg price')
     return { success: false, error: 'Failed to recalculate average price' }
   }
 }
@@ -300,6 +351,9 @@ export async function recalculateHoldingAvgPrice(holdingId: string): Promise<Act
 export async function createTransaction(
   input: z.input<typeof investmentTransactionSchema>
 ): Promise<ActionResponse<{ transactionId: string }>> {
+  const auth = await authorizeRepo()
+  if (!auth.ok) return auth.response
+
   const parsed = investmentTransactionSchema.safeParse(input)
   if (!parsed.success) {
     return {
@@ -309,9 +363,13 @@ export async function createTransaction(
     }
   }
 
-  const repo = getInvestmentRepository()
+  const holding = await auth.repo.findHoldingById(parsed.data.holdingId)
+  if (!holding) {
+    return { success: false, error: 'Holding not found' }
+  }
+
   try {
-    const transaction = await repo.createTransaction({
+    const transaction = await auth.repo.createTransaction({
       holding_id: parsed.data.holdingId,
       type: parsed.data.type,
       quantity: parsed.data.quantity,
@@ -326,14 +384,14 @@ export async function createTransaction(
 
     // Recalculate holding avg price after buy/transfer_in
     if (parsed.data.type === 'buy' || parsed.data.type === 'transfer_in') {
-      await repo.recalculateHoldingAvgPrice(parsed.data.holdingId)
+      await auth.repo.recalculateHoldingAvgPrice(parsed.data.holdingId)
     }
 
     invalidateCache(['/investments'])
     return { success: true, data: { transactionId: transaction.id } }
-  } catch (error: any) {
-    console.error('Error creating transaction:', error)
-    return { success: false, error: error.message || 'Failed to create transaction' }
+  } catch (error: unknown) {
+    console.error('Error creating transaction')
+    return failure(error, 'Failed to create transaction')
   }
 }
 
@@ -341,6 +399,9 @@ export async function updateTransaction(
   id: string,
   input: z.input<typeof investmentTransactionSchema>
 ): Promise<ActionResponse<void>> {
+  const auth = await authorizeRepo()
+  if (!auth.ok) return auth.response
+
   const parsed = investmentTransactionSchema.safeParse(input)
   if (!parsed.success) {
     return {
@@ -350,9 +411,18 @@ export async function updateTransaction(
     }
   }
 
-  const repo = getInvestmentRepository()
+  const existing = await auth.repo.findTransactionById(id)
+  if (!existing) {
+    return { success: false, error: 'Transaction not found' }
+  }
+
+  const destination = await auth.repo.findHoldingById(parsed.data.holdingId)
+  if (!destination) {
+    return { success: false, error: 'Holding not found' }
+  }
+
   try {
-    await repo.updateTransaction(id, {
+    const updated = await auth.repo.updateTransaction(id, {
       holding_id: parsed.data.holdingId,
       type: parsed.data.type,
       quantity: parsed.data.quantity,
@@ -364,30 +434,44 @@ export async function updateTransaction(
       notes: parsed.data.notes ?? null,
       external_id: parsed.data.externalId ?? null,
     })
+    if (!updated) {
+      return { success: false, error: 'Transaction not found' }
+    }
 
-    // Recalculate holding avg price
-    await repo.recalculateHoldingAvgPrice(parsed.data.holdingId)
+    await auth.repo.recalculateHoldingAvgPrice(existing.holding_id)
+    if (updated.holding_id !== existing.holding_id) {
+      await auth.repo.recalculateHoldingAvgPrice(updated.holding_id)
+    }
 
     invalidateCache(['/investments'])
     return { success: true }
-  } catch (error: any) {
-    console.error('Error updating transaction:', error)
+  } catch (error: unknown) {
+    console.error('Error updating transaction')
     return { success: false, error: 'Failed to update transaction' }
   }
 }
 
 export async function deleteTransaction(
-  id: string,
-  holdingId: string
+  id: string
 ): Promise<ActionResponse<void>> {
-  const repo = getInvestmentRepository()
+  const auth = await authorizeRepo()
+  if (!auth.ok) return auth.response
+
+  const existing = await auth.repo.findTransactionById(id)
+  if (!existing) {
+    return { success: false, error: 'Transaction not found' }
+  }
+
   try {
-    await repo.deleteTransaction(id)
-    await repo.recalculateHoldingAvgPrice(holdingId)
+    const deleted = await auth.repo.deleteTransaction(id)
+    if (!deleted) {
+      return { success: false, error: 'Transaction not found' }
+    }
+    await auth.repo.recalculateHoldingAvgPrice(existing.holding_id)
     invalidateCache(['/investments'])
     return { success: true }
-  } catch (error: any) {
-    console.error('Error deleting transaction:', error)
+  } catch (error: unknown) {
+    console.error('Error deleting transaction')
     return { success: false, error: 'Failed to delete transaction' }
   }
 }
@@ -395,16 +479,14 @@ export async function deleteTransaction(
 // ─── Portfolio Snapshot ───
 
 export async function refreshPortfolioSnapshot(): Promise<ActionResponse<{ snapshotDate: string }>> {
-  const repo = getInvestmentRepository()
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) throw new Error('Unauthorized')
+  const auth = await authorizeRepo()
+  if (!auth.ok) return auth.response
   try {
-    const snapshot = await repo.refreshPortfolioSnapshot(user.id)
+    const snapshot = await auth.repo.refreshPortfolioSnapshot(auth.userId)
     invalidateCache(['/investments'])
     return { success: true, data: { snapshotDate: snapshot.snapshot_date } }
-  } catch (error: any) {
-    console.error('Error refreshing portfolio snapshot:', error)
+  } catch (error: unknown) {
+    console.error('Error refreshing portfolio snapshot')
     return { success: false, error: 'Failed to refresh portfolio snapshot' }
   }
 }
@@ -421,9 +503,13 @@ export async function upsertPriceSnapshot(
     timestamp?: string
   }
 ): Promise<ActionResponse<void>> {
-  const repo = getInvestmentRepository()
+  const auth = await authorizeRepo()
+  if (!auth.ok) return auth.response
+  if (isBibitSymbol(input.symbol) || input.source.toLowerCase() === 'bibit') {
+    return { success: false, error: 'Bibit positions are valued from owner-scoped metadata, not shared price snapshots' }
+  }
   try {
-    await repo.upsertPriceSnapshot({
+    await auth.repo.upsertPriceSnapshot({
       symbol: input.symbol,
       asset_class: input.assetClass,
       price: input.price,
@@ -432,8 +518,8 @@ export async function upsertPriceSnapshot(
       timestamp: input.timestamp ?? new Date().toISOString(),
     })
     return { success: true }
-  } catch (error: any) {
-    console.error('Error upserting price snapshot:', error)
+  } catch (error: unknown) {
+    console.error('Error upserting price snapshot')
     return { success: false, error: 'Failed to save price snapshot' }
   }
 }

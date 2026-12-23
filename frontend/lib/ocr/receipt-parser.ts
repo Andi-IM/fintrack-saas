@@ -1,5 +1,5 @@
 import { OCRResult } from './types'
-import { IParser, IReceiptParser } from './interfaces'
+import { IParser, IReceiptParser, OcrRequestOptions } from './interfaces'
 import { OpenAIReceiptParser } from './openai-parser'
 
 export class ReceiptParser implements IParser {
@@ -12,10 +12,10 @@ export class ReceiptParser implements IParser {
     ]
   }
 
-  async parse(text: string, timezoneOffset?: string, filename?: string): Promise<OCRResult> {
+  async parse(text: string, timezoneOffset?: string, filename?: string, options?: OcrRequestOptions): Promise<OCRResult> {
     for (const receiptParser of this.receiptParsers) {
       if (receiptParser.identify(text)) {
-        return await receiptParser.parse(text, timezoneOffset, filename)
+        return await receiptParser.parse(text, timezoneOffset, filename, options)
       }
     }
 

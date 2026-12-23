@@ -1,41 +1,20 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import fs from 'node:fs';
-import path from 'node:path';
-import crypto from 'node:crypto';
 import { ServerConfig } from '../config.js';
-import { getSupabaseClient, ensureUserFilter, isValidUuid, resolveTargetUserId } from '../db/client.js';
+import { getSupabaseClient, ensureUserFilter, resolveTargetUserId } from '../db/client.js';
 import { formatSuccessResponse, formatErrorResponse } from '../utils/errors.js';
-import { resolveFileOnDisk } from '../utils/image-path.js';
-
-function getMimeType(filePathOrExt: string): string {
-  const ext = filePathOrExt.toLowerCase().split('.').pop() || '';
-  switch (ext) {
-    case 'png':
-      return 'image/png';
-    case 'jpg':
-    case 'jpeg':
-      return 'image/jpeg';
-    case 'webp':
-      return 'image/webp';
-    case 'gif':
-      return 'image/gif';
-    case 'pdf':
-      return 'application/pdf';
-    default:
-      return 'image/jpeg';
-  }
-}
-
-function buildStoragePath(userId: string, storeName: string, originalName: string): string {
-  const ext = originalName.toLowerCase().split('.').pop() || 'jpg';
-  const folder = storeName
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '') || 'receipt';
-  const uniqueName = `${Date.now()}-${crypto.randomBytes(4).toString('hex')}.${ext}`;
-  return `${userId}/${folder}/${uniqueName}`;
-}
+import {
+  decodeBase64Attachment,
+  readConfinedFile,
+  requireMediaKind,
+} from '../utils/image-path.js';
+import {
+  assertOwnedStorageObject,
+  buildStorageObjectPath,
+  removeOwnedStorageObject,
+  removeUploadedObject,
+  resolveOwnedRecordFilePath,
+} from '../utils/storage-ownership.js';
 
 /**
  * Returns true when the string carries an explicit timezone designator
@@ -115,7 +94,7 @@ export function registerReceiptTools(server: McpServer, config: ServerConfig) {
       date_from: z.string().optional().describe('Start date YYYY-MM-DD or ISO timestamp'),
       date_to: z.string().optional().describe('End date YYYY-MM-DD or ISO timestamp'),
       limit: z.number().int().min(1).max(100).default(20).describe('Max receipts to return'),
-      user_id: z.string().optional().describe('Optional user_id override'),
+      user_id: z.string().optional().describe('Optional assertion; must match the configured FINTRACK_USER_ID'),
     },
     async (args) => {
       try {
@@ -160,7 +139,7 @@ export function registerReceiptTools(server: McpServer, config: ServerConfig) {
     'Get full receipt details including exact transaction time and line items (product name, quantity, unit price).',
     {
       receipt_id: z.string().uuid().describe('The UUID of the receipt'),
-      user_id: z.string().optional().describe('Optional user_id override'),
+      user_id: z.string().optional().describe('Optional assertion; must match the configured FINTRACK_USER_ID'),
     },
     async (args) => {
       try {
@@ -217,11 +196,11 @@ export function registerReceiptTools(server: McpServer, config: ServerConfig) {
       amount_paid: z.number().nonnegative().optional().describe('Amount handed over by customer'),
       change: z.number().nonnegative().optional().describe('Change returned to customer'),
       fee: z.number().nonnegative().optional().describe('Transaction fee if applicable'),
-      file_path: z.string().optional().describe('Local file path on disk to upload, OR existing Supabase Storage path. When the MCP server runs in a container, a host path from the mounted agent cache is mapped automatically via MCP_HOST_IMAGE_DIR/MCP_CONTAINER_IMAGE_DIR; otherwise use image_base64.'),
-      local_file_path: z.string().optional().describe('Explicit local filesystem path to upload to Supabase Storage. Host paths under MCP_HOST_IMAGE_DIR are mapped to MCP_CONTAINER_IMAGE_DIR automatically; use image_base64 for fully remote deployments.'),
-      storage_path: z.string().optional().describe('Existing Supabase Storage path (e.g. 5c64ceab-.../store/image.jpg) if already in storage'),
-      image_base64: z.string().optional().describe('Base64-encoded image data string to upload to Supabase Storage. PREFERRED when running via container/remote agent where host paths are inaccessible. Accepts raw base64 or a data: URL.'),
-      image_filename: z.string().optional().describe('Filename hint when using image_base64 (e.g. slip_gaji.jpg)'),
+      file_path: z.string().optional().describe('Local file path on disk to upload (confined to the configured image directory). Use storage_path for an object already in Supabase Storage.'),
+      local_file_path: z.string().optional().describe('Explicit local filesystem path to upload to Supabase Storage (confined to the configured image directory root).'),
+      storage_path: z.string().optional().describe('Existing Supabase Storage object key under the configured user folder (e.g. <user-uuid>/store/image.jpg); must already exist in the receipts bucket'),
+      image_base64: z.string().optional().describe('Base64-encoded PDF/JPEG/PNG/WebP attachment to upload to Supabase Storage (max 10 MiB). PREFERRED when running via container/remote agent where host paths are inaccessible. Accepts raw base64 or a data: URL.'),
+      image_filename: z.string().optional().describe('Original filename hint when using image_base64 (the stored extension is derived from the validated file content)'),
       items: z
         .array(
           z.object({
@@ -244,41 +223,35 @@ export function registerReceiptTools(server: McpServer, config: ServerConfig) {
         .boolean()
         .optional()
         .describe('Explicitly specify if this transaction is income (true) or expense (false). Defaults to true if type is salary, false otherwise.'),
-      user_id: z.string().optional().describe('Target user ID override if using service role credentials'),
+      user_id: z.string().optional().describe('Optional assertion; must match the configured FINTRACK_USER_ID'),
     },
     async (args) => {
+      const client = getSupabaseClient(config);
+      let uploadedKey: string | null = null;
+      let persisted = false;
       try {
-        const client = getSupabaseClient(config);
         const targetUserId = resolveTargetUserId(config, args.user_id);
 
         let supabaseStoragePath: string | null = null;
         let signedImageUrl: string | null = null;
 
-        // Check if an existing Supabase Storage path was passed directly
         if (args.storage_path) {
+          await assertOwnedStorageObject(client, 'receipts', targetUserId, args.storage_path);
           supabaseStoragePath = args.storage_path;
         }
 
         const candidateLocalPath = args.local_file_path || args.file_path;
+        const base64Input = args.image_base64;
 
-        // 1. Process image upload: prioritize image_base64 for remote agents / containers
-        if (args.image_base64 && args.image_base64.trim().length > 0) {
-          const rawBase64 = args.image_base64.replace(/^data:[^;]+;base64,/, '').replace(/\s+/g, '');
-          const fileBuffer = Buffer.from(rawBase64, 'base64');
-          if (fileBuffer.length === 0) {
-            throw new Error('Provided image_base64 contains no valid image data or is empty.');
-          }
-
-          const filename =
-            args.image_filename ||
-            (candidateLocalPath ? path.basename(candidateLocalPath) : 'receipt.jpg');
-          const mimeType = getMimeType(filename);
-          const storagePath = buildStoragePath(targetUserId, args.store_name, filename);
+        if (!supabaseStoragePath && base64Input && base64Input.trim().length > 0) {
+          const fileBuffer = decodeBase64Attachment(base64Input, 'image_base64');
+          const media = requireMediaKind(fileBuffer, ['jpeg', 'png', 'webp', 'pdf'], 'Receipt attachment');
+          const storagePath = buildStorageObjectPath(targetUserId, args.store_name, media);
 
           const { error: uploadError } = await client.storage
             .from('receipts')
             .upload(storagePath, fileBuffer, {
-              contentType: mimeType,
+              contentType: media.mime,
               upsert: false,
             });
 
@@ -291,48 +264,34 @@ export function registerReceiptTools(server: McpServer, config: ServerConfig) {
             throw new Error(`Failed to upload receipt image to Supabase Storage: ${uploadError.message}`);
           }
 
+          uploadedKey = storagePath;
           supabaseStoragePath = storagePath;
         } else if (!supabaseStoragePath && candidateLocalPath) {
-          const resolvedPath = resolveFileOnDisk(candidateLocalPath);
-          if (resolvedPath) {
-            // Local file exists on disk -> upload to Supabase Storage
-            const fileBuffer = await fs.promises.readFile(resolvedPath);
-            const filename = path.basename(resolvedPath);
-            const mimeType = getMimeType(filename);
-            const storagePath = buildStoragePath(targetUserId, args.store_name, filename);
+          const fileBuffer = readConfinedFile(candidateLocalPath);
+          const media = requireMediaKind(fileBuffer, ['jpeg', 'png', 'webp', 'pdf'], 'Receipt attachment');
+          const storagePath = buildStorageObjectPath(targetUserId, args.store_name, media);
 
-            const { error: uploadError } = await client.storage
-              .from('receipts')
-              .upload(storagePath, fileBuffer, {
-                contentType: mimeType,
-                upsert: false,
-              });
+          const { error: uploadError } = await client.storage
+            .from('receipts')
+            .upload(storagePath, fileBuffer, {
+              contentType: media.mime,
+              upsert: false,
+            });
 
-            if (uploadError) {
-              if (uploadError.message.includes('row-level security') || (uploadError as any).statusCode === '403') {
-                throw new Error(
-                  `Upload failed: Supabase Storage Row-Level Security policy violation. The MCP server requires a true 'service_role' key in SUPABASE_SERVICE_ROLE_KEY to upload files without user JWT session.`
-                );
-              }
-              throw new Error(`Failed to upload receipt image to Supabase Storage: ${uploadError.message}`);
+          if (uploadError) {
+            if (uploadError.message.includes('row-level security') || (uploadError as any).statusCode === '403') {
+              throw new Error(
+                `Upload failed: Supabase Storage Row-Level Security policy violation. The MCP server requires a true 'service_role' key in SUPABASE_SERVICE_ROLE_KEY to upload files without user JWT session.`
+              );
             }
-
-            supabaseStoragePath = storagePath;
-          } else if (candidateLocalPath.startsWith(`${targetUserId}/`) || candidateLocalPath.startsWith('receipts/')) {
-            // Already an existing storage path in the user's bucket folder
-            supabaseStoragePath = candidateLocalPath;
-          } else {
-            const looksLikeHostPath = /^\/|^[A-Za-z]:\\/.test(candidateLocalPath);
-            const containerHint = looksLikeHostPath
-              ? ` This looks like a host filesystem path (${candidateLocalPath}), which the containerized MCP server cannot read directly. Mount the host image directory and set MCP_HOST_IMAGE_DIR/MCP_CONTAINER_IMAGE_DIR so the path is mapped automatically, copy the file into the container, or send the image as "image_base64".`
-              : ' Provide image data via "image_base64" or an existing Supabase "storage_path".';
-            throw new Error(
-              `Receipt image file "${candidateLocalPath}" was not found on local disk.${containerHint}`
-            );
+            throw new Error(`Failed to upload receipt image to Supabase Storage: ${uploadError.message}`);
           }
+
+          uploadedKey = storagePath;
+          supabaseStoragePath = storagePath;
         }
 
-        // Generate signed URL if we have a Supabase Storage path
+        // Generate signed URL if we have an owned Supabase Storage path
         if (supabaseStoragePath) {
           const { data: signedData } = await client.storage
             .from('receipts')
@@ -369,15 +328,8 @@ export function registerReceiptTools(server: McpServer, config: ServerConfig) {
           .select()
           .single();
 
-        if (receiptError) {
-          // Cleanup storage object if database insert fails
-          if (supabaseStoragePath && !args.storage_path) {
-            try {
-              await client.storage.from('receipts').remove([supabaseStoragePath]);
-            } catch {}
-          }
-          throw receiptError;
-        }
+        if (receiptError) throw receiptError;
+        persisted = true;
 
         // 3. Insert receipt items if provided
         let insertedItems: any[] = [];
@@ -451,6 +403,9 @@ export function registerReceiptTools(server: McpServer, config: ServerConfig) {
           signed_image_url: signedImageUrl,
         });
       } catch (err) {
+        if (uploadedKey && !persisted) {
+          await removeUploadedObject(client, 'receipts', uploadedKey);
+        }
         return formatErrorResponse(err);
       }
     }
@@ -463,7 +418,7 @@ export function registerReceiptTools(server: McpServer, config: ServerConfig) {
       receipt_id: z.string().uuid().optional().describe('UUID of the receipt in the database'),
       file_path: z.string().optional().describe('Storage file_path of the receipt (if known)'),
       expires_in: z.number().int().min(60).max(86400).default(3600).describe('URL expiry time in seconds (default 3600 / 1 hour)'),
-      user_id: z.string().optional().describe('Optional user_id override'),
+      user_id: z.string().optional().describe('Optional assertion; must match the configured FINTRACK_USER_ID'),
     },
     async (args) => {
       try {
@@ -472,22 +427,18 @@ export function registerReceiptTools(server: McpServer, config: ServerConfig) {
         }
 
         const client = getSupabaseClient(config);
-        let targetFilePath = args.file_path;
-
-        if (!targetFilePath && args.receipt_id) {
-          let query = client.from('receipts').select('file_path').eq('id', args.receipt_id);
-          query = ensureUserFilter(query, config, args.user_id);
-          const { data, error } = await query.single();
-          if (error) throw error;
-          if (!data?.file_path) {
-            throw new Error(`Receipt ${args.receipt_id} does not have an attached image file.`);
-          }
-          targetFilePath = data.file_path;
-        }
+        const targetUserId = resolveTargetUserId(config, args.user_id);
+        const targetFilePath = await resolveOwnedRecordFilePath(client, {
+          table: 'receipts',
+          userId: targetUserId,
+          label: 'Receipt',
+          id: args.receipt_id,
+          filePath: args.file_path,
+        });
 
         const { data: signedData, error: signError } = await client.storage
           .from('receipts')
-          .createSignedUrl(targetFilePath!, args.expires_in);
+          .createSignedUrl(targetFilePath, args.expires_in);
 
         if (signError) throw signError;
 
@@ -529,7 +480,7 @@ export function registerReceiptTools(server: McpServer, config: ServerConfig) {
       change: z.number().nonnegative().nullable().optional().describe('New change returned or null to clear'),
       fee: z.number().nonnegative().optional().describe('New fee amount'),
       sync_to_cash_flow: z.boolean().default(true).describe('If true, updates the linked cash_flow entry as well'),
-      user_id: z.string().optional().describe('Target user_id override if in service role mode'),
+      user_id: z.string().optional().describe('Optional assertion; must match the configured FINTRACK_USER_ID'),
     },
     async (args) => {
       try {
@@ -622,6 +573,7 @@ export function registerReceiptTools(server: McpServer, config: ServerConfig) {
                 .from('cash_flow')
                 .update(cfUpdates)
                 .eq('id', cfEntry.id)
+                .eq('user_id', targetUserId)
                 .select()
                 .single();
               updatedCashFlow = cfResult;
@@ -653,7 +605,7 @@ export function registerReceiptTools(server: McpServer, config: ServerConfig) {
       id: z.string().uuid().describe('UUID of the receipt to delete'),
       delete_image: z.boolean().default(true).describe('Also remove receipt image file from Supabase Storage (default: true)'),
       delete_cash_flow: z.boolean().default(true).describe('Also delete linked cash_flow entry (default: true)'),
-      user_id: z.string().optional().describe('Target user_id override if in service role mode'),
+      user_id: z.string().optional().describe('Optional assertion; must match the configured FINTRACK_USER_ID'),
     },
     async (args) => {
       try {
@@ -698,13 +650,18 @@ export function registerReceiptTools(server: McpServer, config: ServerConfig) {
 
         if (delErr) throw delErr;
 
-        // 5. Remove image from storage if requested
+        // 5. Remove image from storage if requested (owned, non-shared objects only)
         let storageRemoved = false;
+        let storageWarning: string | undefined;
         if (args.delete_image !== false && receipt.file_path) {
-          try {
-            await client.storage.from('receipts').remove([receipt.file_path]);
-            storageRemoved = true;
-          } catch {}
+          const removal = await removeOwnedStorageObject(client, {
+            bucket: 'receipts',
+            table: 'receipts',
+            userId: targetUserId,
+            filePath: receipt.file_path,
+          });
+          storageRemoved = removal.removed;
+          storageWarning = removal.warning;
         }
 
         return formatSuccessResponse({
@@ -717,6 +674,7 @@ export function registerReceiptTools(server: McpServer, config: ServerConfig) {
           },
           cash_flow_deleted: cashFlowDeleted,
           image_removed_from_storage: storageRemoved,
+          ...(storageWarning ? { storage_warning: storageWarning } : {}),
         });
       } catch (err) {
         return formatErrorResponse(err);

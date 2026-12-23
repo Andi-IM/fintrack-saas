@@ -1,8 +1,11 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
 import { getInvestmentRepository } from '@/lib/repositories/investments'
 import { invalidateCache } from '@/lib/cache'
 import { buildCorsHeaders, corsPreflightResponse } from '@/lib/cors'
+import { requireVaultMemberForUser, vaultGuardResponse } from '@/lib/auth/vault-guard'
+import { createAdminClient } from '@/lib/supabase/admin'
+import { verifyApiKey } from '@/lib/auth/api-keys'
+import { authorizeInvestmentRequest } from '../../_auth'
 
 export async function OPTIONS(req: Request) {
   return corsPreflightResponse(req)
@@ -153,68 +156,37 @@ function normalizePayload(body: unknown): BibitSyncPayload | null {
   return null
 }
 
-import { verifyApiKey } from '@/lib/auth/api-keys'
-import { createAdminClient } from '@/lib/supabase/admin'
-
 export async function POST(req: Request) {
   const corsHeaders = buildCorsHeaders(req.headers.get('origin'))
   try {
     const apiKey = req.headers.get('x-api-key')?.trim()
-    let userId: string | null = null
+    let userId: string
     let repo = getInvestmentRepository()
 
     if (apiKey) {
       const verifyResult = await verifyApiKey(apiKey, 'investments:sync')
       if (!verifyResult.valid || !verifyResult.userId) {
+        const status = verifyResult.status ?? 401
+        const headers: Record<string, string> = { ...corsHeaders }
+        if (status === 429) {
+          headers['Retry-After'] = String(verifyResult.retryAfterSeconds ?? 1)
+        }
         return NextResponse.json(
           { success: false, error: verifyResult.error || 'Invalid or revoked FinTrack Sync API key.' },
-          { status: 401, headers: corsHeaders }
+          { status, headers }
         )
       }
-      userId = verifyResult.userId
+
+      const memberGuard = await requireVaultMemberForUser(verifyResult.userId)
+      if (!memberGuard.ok) return vaultGuardResponse(memberGuard, corsHeaders)
+
+      userId = memberGuard.userId
       repo = getInvestmentRepository({ client: createAdminClient(), userId })
     } else {
-      const supabase = await createClient()
-      const authHeader = req.headers.get('authorization')
-      const bearerToken = authHeader?.toLowerCase().startsWith('bearer ')
-        ? authHeader.slice(7).trim()
-        : null
-      const refreshToken = req.headers.get('x-refresh-token')?.trim() || null
-
-      let user: any = null
-
-      if (bearerToken) {
-        const authResult = await supabase.auth.getUser(bearerToken)
-        user = authResult.data?.user || null
-      } else {
-        const authResult = await supabase.auth.getUser()
-        user = authResult.data?.user || null
-      }
-
-      // Auto-refresh: If bearer token is expired/invalid, attempt refresh using refreshToken
-      if (!user && refreshToken) {
-        try {
-          const refreshResult = await supabase.auth.refreshSession({ refresh_token: refreshToken })
-          user = refreshResult.data?.user || refreshResult.data?.session?.user || null
-        } catch {
-          // Refresh token failed or expired
-        }
-      }
-
-      if (!user) {
-        return NextResponse.json(
-          { success: false, error: 'Unauthorized. Please login to FinTrack or configure your FinTrack Sync Key in the extension.' },
-          { status: 401, headers: corsHeaders }
-        )
-      }
-      userId = user.id
-    }
-
-    if (!userId) {
-      return NextResponse.json(
-        { success: false, error: 'Unauthorized user' },
-        { status: 401, headers: corsHeaders }
-      )
+      const auth = await authorizeInvestmentRequest(req)
+      if (!auth.ok) return vaultGuardResponse(auth.failure, corsHeaders)
+      userId = auth.userId
+      repo = auth.repo
     }
 
     const body = normalizePayload(await req.json())
@@ -274,14 +246,6 @@ export async function POST(req: Request) {
               last_synced_at: new Date().toISOString(),
             },
           })
-          await repo.upsertPriceSnapshot({
-            symbol,
-            asset_class: assetClass,
-            price: item.marketvalue,
-            currency: 'IDR',
-            source: 'bibit',
-            timestamp: new Date().toISOString(),
-          })
         }
       } else {
         await repo.updateHolding(holding.id, {
@@ -298,14 +262,6 @@ export async function POST(req: Request) {
             profit_loss: item.profitloss,
             last_synced_at: new Date().toISOString(),
           },
-        })
-        await repo.upsertPriceSnapshot({
-          symbol,
-          asset_class: assetClass,
-          price: item.marketvalue,
-          currency: 'IDR',
-          source: 'bibit',
-          timestamp: new Date().toISOString(),
         })
       }
     }
@@ -338,14 +294,6 @@ export async function POST(req: Request) {
           currency: 'IDR',
           metadata: { last_synced_at: new Date().toISOString() },
         })
-        await repo.upsertPriceSnapshot({
-          symbol: rdnSymbol,
-          asset_class: 'cash',
-          price: 1,
-          currency: 'IDR',
-          source: 'bibit',
-          timestamp: new Date().toISOString(),
-        })
       } else {
         await repo.updateHolding(rdnHolding.id, {
           account_id: rdnAccount.id,
@@ -356,14 +304,6 @@ export async function POST(req: Request) {
           avg_buy_price: 1,
           currency: 'IDR',
           metadata: { last_synced_at: new Date().toISOString() },
-        })
-        await repo.upsertPriceSnapshot({
-          symbol: rdnSymbol,
-          asset_class: 'cash',
-          price: 1,
-          currency: 'IDR',
-          source: 'bibit',
-          timestamp: new Date().toISOString(),
         })
       }
     }
@@ -383,10 +323,10 @@ export async function POST(req: Request) {
         bucketsSynced: body.data.result.length,
       },
     }, { headers: corsHeaders })
-  } catch (error: any) {
-    console.error('Error syncing Bibit portfolio:', error)
+  } catch (error: unknown) {
+    console.error('Error syncing Bibit portfolio')
     return NextResponse.json(
-      { success: false, error: error.message || 'Gagal menyinkronkan data Bibit' },
+      { success: false, error: error instanceof Error ? error.message : 'Gagal menyinkronkan data Bibit' },
       { status: 500, headers: corsHeaders }
     )
   }

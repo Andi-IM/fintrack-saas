@@ -14,13 +14,14 @@ export function useBankStatementRescan() {
   const {
     fileToScan,
     scanResult,
+    scanToken,
     setScanResult,
     setErrorMessage,
   } = useScanStore()
 
   const handleReparseBankStatement = async () => {
     const rawText = scanResult?.rawText
-    if (!scanResult || !rawText) {
+    if (!scanResult || !rawText || !scanToken) {
       setErrorMessage('Raw OCR text is unavailable. Upload the statement again before re-scanning.')
       return
     }
@@ -35,6 +36,7 @@ export function useBankStatementRescan() {
         currentResult: scanResult,
         timezoneOffset: getBrowserTimezoneOffset(),
         filename: fileToScan?.name,
+        scanToken,
       })
 
       if (result.success) {
@@ -46,8 +48,8 @@ export function useBankStatementRescan() {
       } else {
         setErrorMessage(result.error)
       }
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Failed to re-scan bank statement.')
+    } catch {
+      setErrorMessage('Unable to re-scan this statement.')
     } finally {
       setIsRescanning(false)
     }
@@ -56,6 +58,6 @@ export function useBankStatementRescan() {
   return {
     handleReparseBankStatement,
     isRescanning,
-    canReparseBankStatement: Boolean(scanResult?.rawText),
+    canReparseBankStatement: Boolean(scanResult?.rawText && scanToken),
   }
 }

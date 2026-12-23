@@ -1,5 +1,6 @@
 import { OCRResult } from './types'
-import { IParser, IBankParser } from './interfaces'
+import { IParser, IBankParser, OcrRequestOptions } from './interfaces'
+import { OcrProcessingError, logOcrError, ocrErrorCode } from './observability'
 import { SeabankParser } from './banks/seabank-parser'
 import { JagoParser } from './banks/jago-parser'
 import { BniParser } from './banks/bni-parser'
@@ -20,13 +21,13 @@ export class BankStatementParser implements IParser {
     ]
   }
 
-  async parse(text: string, timezoneOffset?: string, filename?: string): Promise<OCRResult> {
+  async parse(text: string, timezoneOffset?: string, filename?: string, options?: OcrRequestOptions): Promise<OCRResult> {
     const parserFailures: string[] = []
 
     for (const bankParser of this.bankParsers) {
       if (bankParser.identify(text)) {
         try {
-          const result = await bankParser.parse(text, timezoneOffset, filename)
+          const result = await bankParser.parse(text, timezoneOffset, filename, options)
           if (result && result.items && result.items.length > 0) {
             return result
           } else {
@@ -35,15 +36,23 @@ export class BankStatementParser implements IParser {
             console.warn(`[OCR] Parser ${reason}, falling back to next parser...`)
           }
         } catch (e) {
-          const message = e instanceof Error ? e.message : String(e)
-          parserFailures.push(`${bankParser.bankName}: ${message}`)
-          console.warn(`[OCR] Parser ${bankParser.bankName} threw an error, falling back to next parser...`, e)
+          const code = ocrErrorCode(e)
+          parserFailures.push(`${bankParser.bankName}: ${code}`)
+          logOcrError('[OCR] parser failed, falling back to next parser.', {
+            operation: 'bank_statement_parse',
+            provider: bankParser.bankName,
+            code,
+            requestId: options?.requestId,
+          })
         }
       }
     }
 
     if (parserFailures.length > 0) {
-      throw new Error(`Gagal memproses bank statement. Detail parser: ${parserFailures.join('; ')}`)
+      throw new OcrProcessingError(
+        'bank_statement_parse_failed',
+        `Gagal memproses bank statement. Detail parser: ${parserFailures.join('; ')}`
+      )
     }
 
     throw new Error(

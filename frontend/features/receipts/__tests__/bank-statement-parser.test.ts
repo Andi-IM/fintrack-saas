@@ -20,7 +20,7 @@ describe('BankStatementParser', () => {
     ] satisfies IBankParser[])
 
     await expect(parser.parse('BNI Taplus Muda')).rejects.toThrow(
-      'Gagal memproses bank statement. Detail parser: BNI returned 0 items; OpenAI AI Parser: GROQ_API_KEY is not defined in environment variables'
+      'Gagal memproses bank statement. Detail parser: BNI returned 0 items; OpenAI AI Parser: processing_failed'
     )
   })
 

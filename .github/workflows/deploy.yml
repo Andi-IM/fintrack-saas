@@ -19,46 +19,85 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup SSH key
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_PORT: ${{ secrets.VM_PORT || '22' }}
         run: |
+          set -euo pipefail
+          umask 077
           mkdir -p ~/.ssh
-          echo "${{ secrets.DEPLOY_SSH_KEY }}" | tr -d '\r' > ~/.ssh/id_vps
-          chmod 600 ~/.ssh/id_vps
-          ssh-keyscan -H "${{ secrets.VM_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null
+          chmod 700 ~/.ssh
+          test -n "$DEPLOY_SSH_KEY"
+          test -n "$VPS_KNOWN_HOSTS"
+          test -n "$VM_HOST"
+          printf '%s\n' "$DEPLOY_SSH_KEY" | tr -d '\r' > ~/.ssh/id_vps
+          printf '%s\n' "$VPS_KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_vps ~/.ssh/known_hosts
+          KNOWN_HOST="$VM_HOST"
+          if [ "$VM_PORT" != "22" ]; then KNOWN_HOST="[$VM_HOST]:$VM_PORT"; fi
+          ssh-keygen -F "$KNOWN_HOST" -f ~/.ssh/known_hosts
 
       - name: Prepare remote dir
+        env:
+          VM_USER: ${{ secrets.VM_USER }}
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_PORT: ${{ secrets.VM_PORT || '22' }}
         run: |
-          ssh -i ~/.ssh/id_vps -o StrictHostKeyChecking=accept-new \
-            ${{ secrets.VM_USER }}@${{ secrets.VM_HOST }} \
+          ssh -i ~/.ssh/id_vps -p "$VM_PORT" -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/known_hosts -o BatchMode=yes \
+            "$VM_USER@$VM_HOST" \
             'mkdir -p /opt/fintrack-mcp'
 
       - name: Transfer docker-compose.yml (via cat, bukan scp)
+        env:
+          VM_USER: ${{ secrets.VM_USER }}
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_PORT: ${{ secrets.VM_PORT || '22' }}
         run: |
           cat ./mcp-server/docker-compose.vps.yml | \
-          ssh -i ~/.ssh/id_vps -o StrictHostKeyChecking=accept-new \
-            ${{ secrets.VM_USER }}@${{ secrets.VM_HOST }} \
+          ssh -i ~/.ssh/id_vps -p "$VM_PORT" -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/known_hosts -o BatchMode=yes \
+            "$VM_USER@$VM_HOST" \
             'cat > /opt/fintrack-mcp/docker-compose.yml'
 
       - name: Pull latest image
+        env:
+          VM_USER: ${{ secrets.VM_USER }}
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_PORT: ${{ secrets.VM_PORT || '22' }}
         run: |
-          ssh -i ~/.ssh/id_vps -o StrictHostKeyChecking=accept-new \
-            ${{ secrets.VM_USER }}@${{ secrets.VM_HOST }} \
+          ssh -i ~/.ssh/id_vps -p "$VM_PORT" -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/known_hosts -o BatchMode=yes \
+            "$VM_USER@$VM_HOST" \
             'podman pull ghcr.io/andi-im/fintrack-saas-mcp:latest'
 
       - name: Verify image
+        env:
+          VM_USER: ${{ secrets.VM_USER }}
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_PORT: ${{ secrets.VM_PORT || '22' }}
         run: |
-          ssh -i ~/.ssh/id_vps -o StrictHostKeyChecking=accept-new \
-            ${{ secrets.VM_USER }}@${{ secrets.VM_HOST }} \
+          ssh -i ~/.ssh/id_vps -p "$VM_PORT" -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/known_hosts -o BatchMode=yes \
+            "$VM_USER@$VM_HOST" \
             'podman images ghcr.io/andi-im/fintrack-saas-mcp'
 
       - name: Restart via podman compose
+        env:
+          VM_USER: ${{ secrets.VM_USER }}
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_PORT: ${{ secrets.VM_PORT || '22' }}
         run: |
-          ssh -i ~/.ssh/id_vps -o StrictHostKeyChecking=accept-new \
-            ${{ secrets.VM_USER }}@${{ secrets.VM_HOST }} \
+          ssh -i ~/.ssh/id_vps -p "$VM_PORT" -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/known_hosts -o BatchMode=yes \
+            "$VM_USER@$VM_HOST" \
             'cd /opt/fintrack-mcp && podman compose down --remove-orphans 2>/dev/null || true && podman compose up -d'
 
       - name: Test MCP connection
+        env:
+          VM_USER: ${{ secrets.VM_USER }}
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_PORT: ${{ secrets.VM_PORT || '22' }}
         run: |
-          ssh -i ~/.ssh/id_vps -o StrictHostKeyChecking=accept-new ${{ secrets.VM_USER }}@${{ secrets.VM_HOST }} '/home/ubuntu/.local/bin/hermes mcp test fintrack'
+          ssh -i ~/.ssh/id_vps -p "$VM_PORT" -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/known_hosts -o BatchMode=yes \
+            "$VM_USER@$VM_HOST" '/home/ubuntu/.local/bin/hermes mcp test fintrack'
