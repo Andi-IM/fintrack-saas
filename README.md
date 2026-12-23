@@ -36,7 +36,7 @@ The platform follows a feature-based architecture pattern:
 
 - Node.js (v18+)
 - pnpm
-- Supabase CLI
+- Supabase CLI (v2.108.0 or later; v3 supported)
 - A Supabase Project (or local instance)
 
 ### Installation
