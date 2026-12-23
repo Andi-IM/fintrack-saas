@@ -1,3 +1,10 @@
+## [1.33.9](https://github.com/Andi-IM/fintrack-saas/compare/v1.33.8...v1.33.9) (2026-12-23)
+
+
+### Bug Fixes
+
+* **supabase:** keep local_smtp and use a compatible CLI ([05aa8ea](https://github.com/Andi-IM/fintrack-saas/commit/05aa8eae31e69a2623dddf36de9a8f543ed42ac6))
+
 ## [1.33.8](https://github.com/Andi-IM/fintrack-saas/compare/v1.33.7...v1.33.8) (2026-12-23)
 
 
