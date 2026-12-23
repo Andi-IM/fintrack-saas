@@ -1,3 +1,10 @@
+## [1.33.8](https://github.com/Andi-IM/fintrack-saas/compare/v1.33.7...v1.33.8) (2026-12-23)
+
+
+### Bug Fixes
+
+* **supabase:** rename local_smtp section to inbucket ([90d43d1](https://github.com/Andi-IM/fintrack-saas/commit/90d43d1915bc1e6fa7b9b4b2197a5e82c6bd21a7))
+
 ## [1.33.7](https://github.com/Andi-IM/fintrack-saas/compare/v1.33.6...v1.33.7) (2026-12-23)
 
 
