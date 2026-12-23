@@ -20,6 +20,14 @@ vi.mock('@/features/receipts/actions/receipts', () => ({
 vi.mock('@/features/receipts/actions/ocr', () => ({
   scanDocumentWithAI: vi.fn(),
 }))
+vi.mock('@/features/receipts/actions/statement-reader', () => ({
+  isStatementReaderPilotAvailable: vi.fn().mockResolvedValue({
+    success: true,
+    data: { available: false },
+  }),
+  createStatementReaderJob: vi.fn(),
+  getStatementReaderJob: vi.fn(),
+}))
 vi.mock('@/features/bank-statements/actions/statements', () => ({
   saveBankStatement: vi.fn(),
 }))
@@ -45,6 +53,7 @@ describe('ScanDialog Component', () => {
     setScanProgress: vi.fn(),
     setScanResult: vi.fn(),
     setScanToken: vi.fn(),
+    setPilotJobId: vi.fn(),
     setErrorMessage: vi.fn(),
     resetScan: vi.fn(),
     updateScanResultItem: vi.fn(),

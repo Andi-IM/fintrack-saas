@@ -12,6 +12,11 @@ vi.mock('../actions/ocr', () => ({
   scanDocumentWithAI: vi.fn()
 }))
 
+vi.mock('../actions/statement-reader', () => ({
+  createStatementReaderJob: vi.fn(),
+  getStatementReaderJob: vi.fn()
+}))
+
 describe('useOcrScanner', () => {
   const mockStore = {
     fileToScan: new File([''], 'test.jpg', { type: 'image/jpeg' }),
@@ -19,6 +24,7 @@ describe('useOcrScanner', () => {
     setScanProgress: vi.fn(),
     setScanResult: vi.fn(),
     setScanToken: vi.fn(),
+    setPilotJobId: vi.fn(),
     setErrorMessage: vi.fn(),
   }
 
