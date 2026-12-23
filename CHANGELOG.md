@@ -1,3 +1,10 @@
+# [1.34.0](https://github.com/Andi-IM/fintrack-saas/compare/v1.33.9...v1.34.0) (2026-12-23)
+
+
+### Features
+
+* **statement-reader:** add pull-based pilot for single account ([53fa58d](https://github.com/Andi-IM/fintrack-saas/commit/53fa58d776a3de5fcddbac16302ae896a55392a1))
+
 ## [1.33.9](https://github.com/Andi-IM/fintrack-saas/compare/v1.33.8...v1.33.9) (2026-12-23)
 
 
