@@ -1,4 +1,285 @@
-## [1.19.1-rc.1](https://github.com/Andi-IM/fintrack-saas/compare/v1.19.0...v1.19.1-rc.1) (2026-10-03)
+## [1.33.9](https://github.com/Andi-IM/fintrack-saas/compare/v1.33.8...v1.33.9) (2026-12-23)
+
+
+### Bug Fixes
+
+* **supabase:** keep local_smtp and use a compatible CLI ([05aa8ea](https://github.com/Andi-IM/fintrack-saas/commit/05aa8eae31e69a2623dddf36de9a8f543ed42ac6))
+
+## [1.33.8](https://github.com/Andi-IM/fintrack-saas/compare/v1.33.7...v1.33.8) (2026-12-23)
+
+
+### Bug Fixes
+
+* **supabase:** rename local_smtp section to inbucket ([90d43d1](https://github.com/Andi-IM/fintrack-saas/commit/90d43d1915bc1e6fa7b9b4b2197a5e82c6bd21a7))
+
+## [1.33.7](https://github.com/Andi-IM/fintrack-saas/compare/v1.33.6...v1.33.7) (2026-12-23)
+
+
+### Bug Fixes
+
+* **auth:** bind bearer membership check to the verified principal ([57b0109](https://github.com/Andi-IM/fintrack-saas/commit/57b01098506475589b578e4f6ca0139f14fb6f0a))
+* **ci:** support custom SSH port in MCP deploy workflow ([0f97b1c](https://github.com/Andi-IM/fintrack-saas/commit/0f97b1c4ef5982f1644941fdf7bef377972c5363))
+* **security:** remediate security rescan findings and ADR-091 trust boundaries ([2183247](https://github.com/Andi-IM/fintrack-saas/commit/2183247aaf708c03408d612884584acc7b12432d))
+
+## [1.33.6](https://github.com/Andi-IM/fintrack-saas/compare/v1.33.5...v1.33.6) (2026-12-23)
+
+
+### Bug Fixes
+
+* **auth:** prevent host-header OAuth redirects ([d4a303d](https://github.com/Andi-IM/fintrack-saas/commit/d4a303d88f5fbcd490db5c74e17d86ce67d85830))
+
+## [1.33.5](https://github.com/Andi-IM/fintrack-saas/compare/v1.33.4...v1.33.5) (2026-11-11)
+
+
+### Bug Fixes
+
+* **e2e:** make dropzone file input interactable and refine scan button selector ([aae3a06](https://github.com/Andi-IM/fintrack-saas/commit/aae3a06adf0e611f773adeb5c4c46b1ea586bcee))
+
+## [1.33.4](https://github.com/Andi-IM/fintrack-saas/compare/v1.33.3...v1.33.4) (2026-11-11)
+
+
+### Bug Fixes
+
+* **e2e:** handle missing browser.uploadFile gracefully in receipts spec ([1bf3f8c](https://github.com/Andi-IM/fintrack-saas/commit/1bf3f8cbd813543fc615787efe95954fed388e6b))
+
+## [1.33.3](https://github.com/Andi-IM/fintrack-saas/compare/v1.33.2...v1.33.3) (2026-11-11)
+
+
+### Bug Fixes
+
+* **e2e:** disable strictSelectors and refine table row selectors in e2e specs ([2002813](https://github.com/Andi-IM/fintrack-saas/commit/2002813ca903359f1c303b8e3427e945d87a426d))
+
+## [1.33.2](https://github.com/Andi-IM/fintrack-saas/compare/v1.33.1...v1.33.2) (2026-11-11)
+
+
+### Bug Fixes
+
+* **e2e:** disable autoXvfb in wdio config to resolve worker IPC EINVAL error ([ab2933b](https://github.com/Andi-IM/fintrack-saas/commit/ab2933babe6504ef70986a93e91e936b651d624a))
+
+## [1.33.1](https://github.com/Andi-IM/fintrack-saas/compare/v1.33.0...v1.33.1) (2026-11-11)
+
+
+### Bug Fixes
+
+* **cash-wallets:** force dynamic rendering to prevent dynamic server usage build error ([adc80da](https://github.com/Andi-IM/fintrack-saas/commit/adc80da5e665469c745d93fafb43a590e228f602))
+
+# [1.33.0](https://github.com/Andi-IM/fintrack-saas/compare/v1.32.0...v1.33.0) (2026-11-11)
+
+
+### Bug Fixes
+
+* **e2e:** add @wdio/globals to devDependencies for module resolution ([afe4b8d](https://github.com/Andi-IM/fintrack-saas/commit/afe4b8d6f90bf30f42bb4832212c1c783ff5a5d6))
+
+
+### Features
+
+* **extension:** support Bibit v4 portfolio schema and separate RDN endpoint ([1bb2b20](https://github.com/Andi-IM/fintrack-saas/commit/1bb2b20262e15a989d694bb4a8663eceb0543e2a))
+* **mcp:** add cash wallet tools for dompet tunai tracking ([43c2950](https://github.com/Andi-IM/fintrack-saas/commit/43c295058d534075cb5e0560bda43c104bec22e4))
+
+# [1.32.0](https://github.com/Andi-IM/fintrack-saas/compare/v1.31.1...v1.32.0) (2026-10-06)
+
+
+### Features
+
+* **cash-wallets:** track cash wallets with derived balances ([06bf4d7](https://github.com/Andi-IM/fintrack-saas/commit/06bf4d7415dbad57834e0c649a8fee85948501d6))
+
+## [1.31.1](https://github.com/Andi-IM/fintrack-saas/compare/v1.31.0...v1.31.1) (2026-10-05)
+
+
+### Bug Fixes
+
+* **mcp:** keep-id userns so container reads mounted agent image cache ([ac934c3](https://github.com/Andi-IM/fintrack-saas/commit/ac934c361a10c4116f2a71f004d190bea41d2279))
+
+# [1.31.0](https://github.com/Andi-IM/fintrack-saas/compare/v1.30.7...v1.31.0) (2026-10-05)
+
+
+### Features
+
+* **mcp:** map agent host image paths into container via mounted cache ([46f4b00](https://github.com/Andi-IM/fintrack-saas/commit/46f4b00e0e91e1a68d62b26cd5914d97cd62ed78))
+
+## [1.30.7](https://github.com/Andi-IM/fintrack-saas/compare/v1.30.6...v1.30.7) (2026-10-05)
+
+
+### Bug Fixes
+
+* **receipts:** anchor client timezone on input and parse multi-quantity items ([300a49a](https://github.com/Andi-IM/fintrack-saas/commit/300a49ae7d707f8795ccfbcd6b2ed3cf038a0560))
+
+## [1.30.6](https://github.com/Andi-IM/fintrack-saas/compare/v1.30.5...v1.30.6) (2026-10-05)
+
+
+### Bug Fixes
+
+* **db:** harden security definer search paths and optimize rls policies ([3411666](https://github.com/Andi-IM/fintrack-saas/commit/34116665cb64d6f38ac9cd4a86ee5b0cb06b01ef))
+
+## [1.30.5](https://github.com/Andi-IM/fintrack-saas/compare/v1.30.4...v1.30.5) (2026-10-04)
+
+
+### Bug Fixes
+
+* **sync:** require service role key for RLS bypass and clarify admin client errors ([a74bbf6](https://github.com/Andi-IM/fintrack-saas/commit/a74bbf646ff679d39d45543a1b227be09ced75ad))
+
+## [1.30.4](https://github.com/Andi-IM/fintrack-saas/compare/v1.30.3...v1.30.4) (2026-10-04)
+
+
+### Bug Fixes
+
+* **api:** truncate key_prefix to 16 chars to match VARCHAR(16) column ([8a1aa16](https://github.com/Andi-IM/fintrack-saas/commit/8a1aa166a23cca7e2c91b67794e789874830ef39))
+
+## [1.30.3](https://github.com/Andi-IM/fintrack-saas/compare/v1.30.2...v1.30.3) (2026-10-04)
+
+
+### Bug Fixes
+
+* **api:** ensure API key creation uses user session client for RLS compliance ([4a0c086](https://github.com/Andi-IM/fintrack-saas/commit/4a0c08666dff481052779ab5c4ddb1612722e852))
+
+## [1.30.2](https://github.com/Andi-IM/fintrack-saas/compare/v1.30.1...v1.30.2) (2026-10-04)
+
+
+### Bug Fixes
+
+* **auth:** pass user supabase client to api-keys routes to prevent 500 error on Vercel ([61c8d9f](https://github.com/Andi-IM/fintrack-saas/commit/61c8d9f7297af0b23d7980a101a879be102dcb53))
+
+## [1.30.1](https://github.com/Andi-IM/fintrack-saas/compare/v1.30.0...v1.30.1) (2026-10-04)
+
+
+### Bug Fixes
+
+* **nav:** redirect /settings to /investments/settings and update extension link ([ccb1e4c](https://github.com/Andi-IM/fintrack-saas/commit/ccb1e4c19efed7d373fe27d7f64b74626429d4ce))
+
+# [1.30.0](https://github.com/Andi-IM/fintrack-saas/compare/v1.29.0...v1.30.0) (2026-10-04)
+
+
+### Features
+
+* **extension:** API key authentication for Bibit sync ([f7e13d6](https://github.com/Andi-IM/fintrack-saas/commit/f7e13d66fcdf2047032f5c0d5dc16cf3c95195b7))
+
+# [1.29.0](https://github.com/Andi-IM/fintrack-saas/compare/v1.28.1...v1.29.0) (2026-10-04)
+
+
+### Features
+
+* **extension:** resilient Bibit sync via refresh-token auth ([f1c5525](https://github.com/Andi-IM/fintrack-saas/commit/f1c5525a706008e025b36d8e470768672f1bb2e6))
+
+## [1.28.1](https://github.com/Andi-IM/fintrack-saas/compare/v1.28.0...v1.28.1) (2026-10-04)
+
+
+### Bug Fixes
+
+* **nav:** hide sidebar rail on mobile and unify nav labels ([fde8c39](https://github.com/Andi-IM/fintrack-saas/commit/fde8c39e2d1cedc96107404fa44fbc93bb9a7aef))
+
+# [1.28.0](https://github.com/Andi-IM/fintrack-saas/compare/v1.27.0...v1.28.0) (2026-10-04)
+
+
+### Features
+
+* **extension:** authenticate Bibit sync via Supabase session cookie ([cbed029](https://github.com/Andi-IM/fintrack-saas/commit/cbed02933ab44d1bfe59306785ee4ef292fa1dad))
+
+# [1.27.0](https://github.com/Andi-IM/fintrack-saas/compare/v1.26.1...v1.27.0) (2026-10-04)
+
+
+### Features
+
+* **api:** add CORS support for Bibit extension sync endpoint ([91ea882](https://github.com/Andi-IM/fintrack-saas/commit/91ea8821376f23586be47a9fa4a57cdc2cede20e))
+
+## [1.26.1](https://github.com/Andi-IM/fintrack-saas/compare/v1.26.0...v1.26.1) (2026-10-04)
+
+
+### Bug Fixes
+
+* **extension:** resolve DEFAULT_SETTINGS reference error in background worker ([5ec040a](https://github.com/Andi-IM/fintrack-saas/commit/5ec040af8641308e078cd5f2de0031bc291ee14b))
+
+# [1.26.0](https://github.com/Andi-IM/fintrack-saas/compare/v1.25.0...v1.26.0) (2026-10-04)
+
+
+### Features
+
+* **investments:** capture and sync Bibit portfolio via browser extension ([0dc1129](https://github.com/Andi-IM/fintrack-saas/commit/0dc1129f4c98b0216d16c14fd5e64ac68b4734f5))
+
+# [1.25.0](https://github.com/Andi-IM/fintrack-saas/compare/v1.24.0...v1.25.0) (2026-10-04)
+
+
+### Features
+
+* implement investment repository with supabase data access methods ([b1ae3cf](https://github.com/Andi-IM/fintrack-saas/commit/b1ae3cfc98a3c5d56f8ba758c6725a91479da9ac))
+
+# [1.24.0](https://github.com/Andi-IM/fintrack-saas/compare/v1.23.1...v1.24.0) (2026-10-04)
+
+
+### Features
+
+* add investment holdings and settings pages with reusable UI components ([b011977](https://github.com/Andi-IM/fintrack-saas/commit/b0119771841eab4dbfad22a6a5c19616bf4b20a6))
+
+## [1.23.1](https://github.com/Andi-IM/fintrack-saas/compare/v1.23.0...v1.23.1) (2026-10-04)
+
+
+### Bug Fixes
+
+* **extension:** replace error state with clean launcher and disable unauthenticated badge ([b3739e4](https://github.com/Andi-IM/fintrack-saas/commit/b3739e4e5419110b1b4bb6931da36ddbd33e72e0))
+
+# [1.23.0](https://github.com/Andi-IM/fintrack-saas/compare/v1.22.3...v1.23.0) (2026-10-04)
+
+
+### Features
+
+* **investments:** make investment independent feature and direct extension launcher ([de7e927](https://github.com/Andi-IM/fintrack-saas/commit/de7e927a41bb1d580f50f03a5ef48fa46de15257))
+
+## [1.22.3](https://github.com/Andi-IM/fintrack-saas/compare/v1.22.2...v1.22.3) (2026-10-04)
+
+
+### Bug Fixes
+
+* **extension:** copy built popup.html to dist root ([5acd90e](https://github.com/Andi-IM/fintrack-saas/commit/5acd90e9839cf5fda15c1bed86306757557f1172))
+
+## [1.22.2](https://github.com/Andi-IM/fintrack-saas/compare/v1.22.1...v1.22.2) (2026-10-04)
+
+
+### Bug Fixes
+
+* **extension:** add content.css for content script ([c85835a](https://github.com/Andi-IM/fintrack-saas/commit/c85835a92203831a45e170c8fd03d4b7a405ccda))
+
+## [1.22.1](https://github.com/Andi-IM/fintrack-saas/compare/v1.22.0...v1.22.1) (2026-10-04)
+
+
+### Bug Fixes
+
+* **extension:** add browser extension icons ([7cfb61a](https://github.com/Andi-IM/fintrack-saas/commit/7cfb61a712f5182d9c99e3d11a259bae046d9e25))
+
+# [1.22.0](https://github.com/Andi-IM/fintrack-saas/compare/v1.21.0...v1.22.0) (2026-10-04)
+
+
+### Features
+
+* add investment portfolio tracking with browser extension ([2b7da13](https://github.com/Andi-IM/fintrack-saas/commit/2b7da13ff31dd76c97ba937b79e5db41f6dfad6f))
+
+# [1.21.0](https://github.com/Andi-IM/fintrack-saas/compare/v1.20.1...v1.21.0) (2026-10-03)
+
+
+### Features
+
+* **dashboard:** add health verdict, real spending split, trend indicators, and chart safety zones ([4c0ddca](https://github.com/Andi-IM/fintrack-saas/commit/4c0ddcae1aab97281b898b6a89d982c38d17c5ca))
+
+## [1.20.1](https://github.com/Andi-IM/fintrack-saas/compare/v1.20.0...v1.20.1) (2026-10-03)
+
+
+### Bug Fixes
+
+* **ci:** trigger deploy only after mcp container build completes to avoid stale image race condition ([29d31aa](https://github.com/Andi-IM/fintrack-saas/commit/29d31aaf998a90e5bf9a585c04c0f96edc5c7d1e))
+
+# [1.20.0](https://github.com/Andi-IM/fintrack-saas/compare/v1.19.2...v1.20.0) (2026-10-03)
+
+
+### Features
+
+* **mcp:** add update and delete tools with hour-level precision across all modules ([cd9b799](https://github.com/Andi-IM/fintrack-saas/commit/cd9b79935650938310046ae2fdfccbb17ba5bf87))
+
+## [1.19.2](https://github.com/Andi-IM/fintrack-saas/compare/v1.19.1...v1.19.2) (2026-10-03)
+
+
+### Bug Fixes
+
+* **db:** resolve deferred constraint trigger on index creation and sync database types ([0adeb20](https://github.com/Andi-IM/fintrack-saas/commit/0adeb2014f90ef26b34c3531906ec5b0d6308f3e))
+
+## [1.19.1](https://github.com/Andi-IM/fintrack-saas/compare/v1.19.0...v1.19.1) (2026-10-03)
 
 
 ### Bug Fixes

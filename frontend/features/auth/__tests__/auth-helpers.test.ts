@@ -1,15 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { DefaultOriginResolver, resolveAuthOrigin } from '@/features/auth/actions/auth-helpers'
-import { headers } from 'next/headers'
-
-// Mock next/headers
-vi.mock('next/headers', async (importOriginal) => {
-  const original = await importOriginal<typeof import('next/headers')>()
-  return {
-    ...original,
-    headers: vi.fn(),
-  }
-})
 
 describe('DefaultOriginResolver', () => {
   let originalEnv: NodeJS.ProcessEnv
@@ -26,78 +16,51 @@ describe('DefaultOriginResolver', () => {
     process.env = originalEnv
   })
 
-  it('should return APP_URL if specified', async () => {
-    process.env.APP_URL = 'https://custom-app.com'
+  it('returns the configured APP_URL origin', async () => {
+    process.env.APP_URL = 'https://custom-app.com/auth/callback?from=login'
     const resolver = new DefaultOriginResolver()
-    const result = await resolver.resolve()
-    expect(result).toBe('https://custom-app.com')
+    await expect(resolver.resolve()).resolves.toBe('https://custom-app.com')
   })
 
-  it('should return Vercel URL if NEXT_PUBLIC_VERCEL_URL is specified and APP_URL is not', async () => {
+  it('returns the configured Vercel origin when APP_URL is unset', async () => {
     process.env.NEXT_PUBLIC_VERCEL_URL = 'my-vercel-deployment.vercel.app'
     const resolver = new DefaultOriginResolver()
-    const result = await resolver.resolve()
-    expect(result).toBe('https://my-vercel-deployment.vercel.app')
+    await expect(resolver.resolve()).resolves.toBe('https://my-vercel-deployment.vercel.app')
   })
 
-  it('should resolve origin from x-forwarded-host if env variables are not defined', async () => {
-    const mockHeaders = {
-      get: vi.fn((key: string) => {
-        if (key === 'x-forwarded-host') return 'proxy-host.com'
-        if (key === 'x-forwarded-proto') return 'https'
-        return null
-      }),
-    }
-    vi.mocked(headers).mockResolvedValue(mockHeaders as any)
-
+  it('ignores request headers and uses the local origin in non-production', async () => {
     const resolver = new DefaultOriginResolver()
-    const result = await resolver.resolve()
-    expect(result).toBe('https://proxy-host.com')
+    await expect(resolver.resolve()).resolves.toBe('http://localhost:3000')
   })
 
-  it('should resolve origin from host if x-forwarded-host is missing', async () => {
-    const mockHeaders = {
-      get: vi.fn((key: string) => {
-        if (key === 'host') return 'my-host.com'
-        if (key === 'x-forwarded-proto') return 'http'
-        return null
-      }),
-    }
-    vi.mocked(headers).mockResolvedValue(mockHeaders as any)
-
+  it('rejects production OAuth when no trusted origin is configured', async () => {
+    process.env.NODE_ENV = 'production'
     const resolver = new DefaultOriginResolver()
-    const result = await resolver.resolve()
-    expect(result).toBe('http://my-host.com')
+    await expect(resolver.resolve()).rejects.toThrow(
+      'APP_URL or NEXT_PUBLIC_VERCEL_URL must be configured for OAuth'
+    )
   })
 
-  it('should default to localhost:3000 and http if no host headers are present', async () => {
-    const mockHeaders = {
-      get: vi.fn(() => null),
-    }
-    vi.mocked(headers).mockResolvedValue(mockHeaders as any)
-
+  it('rejects invalid configured origins in production', async () => {
+    process.env.NODE_ENV = 'production'
+    process.env.APP_URL = 'javascript:alert(1)'
+    process.env.NEXT_PUBLIC_VERCEL_URL = 'https://'
     const resolver = new DefaultOriginResolver()
-    const result = await resolver.resolve()
-    expect(result).toBe('http://localhost:3000')
+    await expect(resolver.resolve()).rejects.toThrow(
+      'APP_URL or NEXT_PUBLIC_VERCEL_URL must be configured for OAuth'
+    )
   })
 
-  it('should resolve with https if host is remote and proto is missing', async () => {
-    const mockHeaders = {
-      get: vi.fn((key: string) => {
-        if (key === 'host') return 'production-site.com'
-        return null
-      }),
-    }
-    vi.mocked(headers).mockResolvedValue(mockHeaders as any)
-
+  it('uses a valid Vercel origin when APP_URL is invalid', async () => {
+    process.env.APP_URL = 'javascript:alert(1)'
+    process.env.NEXT_PUBLIC_VERCEL_URL = 'trusted.vercel.app'
     const resolver = new DefaultOriginResolver()
-    const result = await resolver.resolve()
-    expect(result).toBe('https://production-site.com')
+    await expect(resolver.resolve()).resolves.toBe('https://trusted.vercel.app')
   })
 })
 
 describe('resolveAuthOrigin', () => {
-  it('should instantiate DefaultOriginResolver and resolve', async () => {
+  it('uses the configured APP_URL origin', async () => {
     process.env.APP_URL = 'https://app-url-from-wrapper.com'
     const result = await resolveAuthOrigin()
     expect(result).toBe('https://app-url-from-wrapper.com')

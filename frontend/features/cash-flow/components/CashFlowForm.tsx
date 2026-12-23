@@ -37,12 +37,21 @@ type CashFlowFormValues = z.infer<typeof cashFlowFormSchema>
 
 export function CashFlowForm({ 
   initialData, 
+  cashWallets = [],
 }: { 
   initialData?: Tables<'cash_flow'> | null
+  cashWallets?: string[]
 }) {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
+
+  const [defaultDate] = useState(() => {
+    const now = new Date()
+    const offset = now.getTimezoneOffset()
+    const localNow = new Date(now.getTime() - offset * 60 * 1000)
+    return localNow.toISOString().slice(0, 16)
+  })
 
   const {
     register,
@@ -50,17 +59,12 @@ export function CashFlowForm({
     reset,
     setValue,
     control,
-    watch,
+    getValues,
     formState: { errors },
   } = useForm<z.input<typeof cashFlowFormSchema>>({
     resolver: zodResolver(cashFlowFormSchema as any),
     defaultValues: {
-      date: (() => {
-        const now = new Date()
-        const offset = now.getTimezoneOffset()
-        const localNow = new Date(now.getTime() - offset * 60 * 1000)
-        return localNow.toISOString().slice(0, 16)
-      })(),
+      date: defaultDate,
       income: undefined as any,
       expense: undefined as any,
       main_category: 'Kebutuhan (Needs)',
@@ -248,6 +252,9 @@ export function CashFlowForm({
                 className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600"
               >
                 <option value="Tunai">Tunai</option>
+                {cashWallets.map((wallet) => (
+                  <option key={wallet} value={wallet}>{wallet}</option>
+                ))}
                 <option value="Bank JAGO">Bank JAGO</option>
                 <option value="Bank BSI">Bank BSI</option>
                 <option value="Bank BNI">Bank BNI</option>
@@ -289,8 +296,8 @@ export function CashFlowForm({
                               console.error('Invalid date format', e)
                             }
                           }
-                          if (!watch('description')) setValue('description', item.store_name)
-                          if (!watch('expense') && !watch('income')) setValue('expense', item.total_price)
+                          if (!getValues('description')) setValue('description', item.store_name)
+                          if (!getValues('expense') && !getValues('income')) setValue('expense', item.total_price)
                         }}
                       />
                     )}
@@ -322,8 +329,8 @@ export function CashFlowForm({
                               console.error('Invalid date format', e)
                             }
                           }
-                          if (!watch('description')) setValue('description', item.description)
-                          if (!watch('expense') && !watch('income')) {
+                          if (!getValues('description')) setValue('description', item.description)
+                          if (!getValues('expense') && !getValues('income')) {
                             if (item.type === 'income') setValue('income', item.amount)
                             else setValue('expense', item.amount)
                           }

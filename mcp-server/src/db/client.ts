@@ -1,16 +1,14 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { ServerConfig } from '../config.js';
+import { ServerConfig, isValidUuid } from '../config.js';
 
 let supabaseClient: SupabaseClient | null = null;
 
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-export function isValidUuid(id?: string): boolean {
-  if (!id) return false;
-  return UUID_REGEX.test(id);
-}
+export { isValidUuid };
 
 export function getSupabaseClient(config: ServerConfig): SupabaseClient {
+  if (config.supabaseClient) {
+    return config.supabaseClient;
+  }
   if (!supabaseClient) {
     supabaseClient = createClient(config.supabaseUrl, config.supabaseKey, {
       auth: {
@@ -22,19 +20,23 @@ export function getSupabaseClient(config: ServerConfig): SupabaseClient {
   return supabaseClient;
 }
 
+/**
+ * Always returns the fixed configured owner UUID. A caller-supplied user_id is
+ * accepted only as an assertion that must match the configured UUID; it can
+ * never select a different tenant.
+ */
 export function resolveTargetUserId(config: ServerConfig, customUserId?: string): string {
-  const targetUserId = customUserId || config.userId;
-  if (!targetUserId) {
-    throw new Error(
-      'Target user_id is required: either provide "user_id" in the tool parameters or configure FINTRACK_USER_ID in your environment.'
-    );
+  const configured = typeof config.userId === 'string' ? config.userId.trim().toLowerCase() : '';
+  if (!configured || !isValidUuid(configured)) {
+    throw new Error('FINTRACK_USER_ID is not configured with a valid UUID.');
   }
-  if (!isValidUuid(targetUserId)) {
-    throw new Error(
-      `Invalid user UUID provided: "${targetUserId}". It must be a valid 36-character UUID (e.g. 550e8400-e29b-41d4-a716-446655440000).`
-    );
+  if (customUserId !== undefined && customUserId !== null) {
+    const requested = String(customUserId).trim();
+    if (!requested || requested.toLowerCase() !== configured) {
+      throw new Error('user_id does not match the configured FINTRACK_USER_ID scope.');
+    }
   }
-  return targetUserId;
+  return configured;
 }
 
 export function ensureUserFilter(

@@ -1,7 +1,6 @@
 import { ocrSpace } from 'ocr-space-api-wrapper'
-import { IExtractor } from './interfaces'
-import fs from 'fs/promises'
-import path from 'path'
+import { IExtractor, OcrRequestOptions } from './interfaces'
+import { OcrProcessingError, logOcrError, ocrErrorCode } from './observability'
 
 export class OcrSpaceExtractor implements IExtractor {
   supportedMimeTypes = ['application/pdf']
@@ -10,10 +9,14 @@ export class OcrSpaceExtractor implements IExtractor {
     return this.supportedMimeTypes.includes(mimeType);
   }
 
-  async extractText(base64Data: string): Promise<string> {
+  async extractText(base64Data: string, options?: OcrRequestOptions): Promise<string> {
     const apiKey = process.env.OCR_SPACE_API_KEY || 'helloworld'
-    
+
     try {
+      if (options?.signal?.aborted) {
+        throw new OcrProcessingError('provider_timeout')
+      }
+
       const dataUri = `data:application/pdf;base64,${base64Data}`
       const response = await ocrSpace(dataUri, {
         apiKey: apiKey,
@@ -21,15 +24,8 @@ export class OcrSpaceExtractor implements IExtractor {
         OCREngine: "3"
       })
 
-      // Log the raw response for debugging
-      try {
-        const timestamp = new Date().toISOString().replace(/[:.]/g, '-')
-        const logDir = path.join(process.cwd(), 'logs', 'ocr')
-        const logPath = path.join(logDir, `ocr-space-${timestamp}.json`)
-        await fs.writeFile(logPath, JSON.stringify(response, null, 2))
-        console.log(`OCR.space response logged to: ${logPath}`)
-      } catch (logError) {
-        console.error('Failed to save OCR.space log:', logError)
+      if (options?.signal?.aborted) {
+        throw new OcrProcessingError('provider_timeout')
       }
 
       if (response && response.ParsedResults && response.ParsedResults.length > 0) {
@@ -40,14 +36,19 @@ export class OcrSpaceExtractor implements IExtractor {
       }
 
       if (response && response.ErrorMessage) {
-        throw new Error(Array.isArray(response.ErrorMessage) ? response.ErrorMessage.join(', ') : response.ErrorMessage)
+        throw new OcrProcessingError('extractor_error')
       }
 
-      throw new Error('No text detected in the PDF by OCR.space.')
+      throw new OcrProcessingError('empty_extraction')
     } catch (error) {
-      console.error('OCR.space API Error:', error)
-      const message = error instanceof Error ? error.message : 'Failed to process PDF with OCR.space'
-      throw new Error(message)
+      if (error instanceof OcrProcessingError) throw error
+      logOcrError('[OCR] extractor request failed', {
+        operation: 'ocr_extract',
+        provider: 'ocr_space',
+        code: ocrErrorCode(error),
+        requestId: options?.requestId,
+      })
+      throw new OcrProcessingError(ocrErrorCode(error), 'Failed to process PDF with OCR.space')
     }
   }
 }

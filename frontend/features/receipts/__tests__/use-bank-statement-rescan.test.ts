@@ -31,6 +31,7 @@ describe('useBankStatementRescan', () => {
     },
     setScanResult: vi.fn(),
     setErrorMessage: vi.fn(),
+    scanToken: 'signed-scan-token',
   }
 
   beforeEach(() => {
@@ -60,6 +61,7 @@ describe('useBankStatementRescan', () => {
       currentResult: mockStore.scanResult,
       timezoneOffset: '+07:00',
       filename: 'statement.pdf',
+      scanToken: 'signed-scan-token',
     })
     expect(mockStore.setScanResult).toHaveBeenCalledWith(expect.objectContaining({
       rawText: 'raw OCR from Modal',

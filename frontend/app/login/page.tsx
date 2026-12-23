@@ -1,5 +1,6 @@
 import { login } from '@/features/auth/actions/auth'
 import { LoginForm } from '@/features/auth/components/LoginForm'
+import { isLocalCredentialLoginEnabled } from '@/lib/auth/local-login'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { LockIcon } from 'lucide-react'
@@ -11,7 +12,7 @@ export default async function LoginPage({
 }) {
   const { message } = await searchParams
 
-  const isLocalSupabase = process.env.NODE_ENV === 'development' || !process.env.VERCEL
+  const localCredentialLogin = isLocalCredentialLoginEnabled()
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-900 p-4 font-sans relative overflow-hidden">
@@ -28,9 +29,9 @@ export default async function LoginPage({
           <CardDescription className="text-base text-slate-400">Secure financial gateway.</CardDescription>
         </CardHeader>
         <CardContent className="pb-10 px-8">
-          {isLocalSupabase ? (
+          {localCredentialLogin ? (
             <>
-              <LoginForm defaultEmail={process.env.AUTHORIZED_EMAIL} />
+              <LoginForm />
               {message && (
                 <div className="mt-4 p-4 bg-rose-950/40 text-rose-300 rounded-xl text-sm font-medium border border-rose-900/60 text-center break-words">
                   {message}

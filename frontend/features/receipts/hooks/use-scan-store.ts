@@ -6,6 +6,7 @@ interface ScanState {
   scanStatus: 'idle' | 'scanning' | 'success' | 'error'
   scanProgress: number
   scanResult: OCRResult | null
+  scanToken: string | null
   errorMessage: string | null
 
   // Actions
@@ -13,6 +14,7 @@ interface ScanState {
   setScanStatus: (status: 'idle' | 'scanning' | 'success' | 'error') => void
   setScanProgress: (progress: number | ((prev: number) => number)) => void
   setScanResult: (result: OCRResult | null | ((prev: OCRResult | null) => OCRResult | null)) => void
+  setScanToken: (token: string | null) => void
   setErrorMessage: (message: string | null) => void
   resetScan: () => void
   updateScanResultItem: (index: number, field: string, value: string | number) => void
@@ -26,18 +28,24 @@ export const useScanStore = create<ScanState>((set) => ({
   scanStatus: 'idle',
   scanProgress: 0,
   scanResult: null,
+  scanToken: null,
   errorMessage: null,
 
-  setFileToScan: (file) => set({ fileToScan: file }),
+  setFileToScan: (file) => set({ fileToScan: file, scanToken: null }),
   setScanStatus: (status) => set({ scanStatus: status }),
   setScanProgress: (progress) =>
     set((state) => ({
       scanProgress: typeof progress === 'function' ? progress(state.scanProgress) : progress,
     })),
   setScanResult: (result) =>
-    set((state) => ({
-      scanResult: typeof result === 'function' ? result(state.scanResult) : result,
-    })),
+    set((state) => {
+      const nextResult = typeof result === 'function' ? result(state.scanResult) : result
+      return {
+        scanResult: nextResult,
+        ...(nextResult === null ? { scanToken: null } : {}),
+      }
+    }),
+  setScanToken: (token) => set({ scanToken: token }),
   setErrorMessage: (message) => set({ errorMessage: message }),
   resetScan: () =>
     set({
@@ -45,6 +53,7 @@ export const useScanStore = create<ScanState>((set) => ({
       scanStatus: 'idle',
       scanProgress: 0,
       scanResult: null,
+      scanToken: null,
       errorMessage: null,
     }),
   updateScanResultItem: (index, field, value) =>

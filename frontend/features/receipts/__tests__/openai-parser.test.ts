@@ -124,8 +124,12 @@ describe('OpenAIReceiptParser', () => {
       date: '2026-06-27T12:00:00+07:00'
     })
     expect(consoleErrorSpy).toHaveBeenCalledWith(
-      '[OCR] Groq failed during receipt parsing.',
-      expect.any(Error)
+      '[OCR] LLM provider failed.',
+      expect.objectContaining({
+        operation: 'receipt parsing',
+        provider: 'Groq',
+        code: 'processing_failed',
+      })
     )
     expect(consoleInfoSpy).toHaveBeenCalledWith(
       '[OCR] Calling external LLM provider Groq for receipt parsing.',
@@ -201,7 +205,7 @@ describe('OpenAIReceiptParser', () => {
 
     const parser = new OpenAIReceiptParser()
     await expect(parser.parse('some text')).rejects.toThrow(
-      'All LLM providers failed during receipt parsing. Detail: Groq: Groq failed to extract data from the receipt.'
+      'All LLM providers failed during receipt parsing. Detail: Groq: empty_content'
     )
   })
 
@@ -217,7 +221,7 @@ describe('OpenAIReceiptParser', () => {
 
     const parser = new OpenAIReceiptParser()
     await expect(parser.parse('some text')).rejects.toThrow(
-      'All LLM providers failed during receipt parsing. Detail: Groq: Failed to parse OpenAI JSON response.'
+      'All LLM providers failed during receipt parsing. Detail: Groq: invalid_json'
     )
   })
 })
@@ -300,8 +304,12 @@ describe('OpenAIBankStatementParser', () => {
       bank: 'BCA',
     })
     expect(consoleErrorSpy).toHaveBeenCalledWith(
-      '[OCR] Groq failed during bank statement parsing.',
-      expect.any(Error)
+      '[OCR] LLM provider failed.',
+      expect.objectContaining({
+        operation: 'bank statement parsing',
+        provider: 'Groq',
+        code: 'processing_failed',
+      })
     )
     expect(consoleInfoSpy).toHaveBeenCalledWith(
       '[OCR] Calling external LLM provider Groq for bank statement parsing.',
@@ -374,6 +382,26 @@ describe('OpenAIBankStatementParser', () => {
       name: 'Corrected transfer',
       bank: 'Bank Jago',
     })
+  })
+
+  it('rejects the re-parse prompt when it exceeds the maximum length instead of truncating', async () => {
+    const parser = new OpenAIBankStatementParser()
+    const rawText = 'x'.repeat(199_900)
+
+    await expect(parser.reparse(rawText, {
+      bank: 'Bank Jago',
+      statementPeriod: '01/08/2021',
+      items: [{
+        date: '2021-08-02',
+        name: 'y'.repeat(39_000),
+        amount: 50000,
+        type: 'income',
+        category: 'Transfer',
+        bank: 'Bank Jago',
+      }],
+    })).rejects.toThrow('OCR prompt exceeds maximum length.')
+
+    expect(mockCreate).not.toHaveBeenCalled()
   })
 })
 

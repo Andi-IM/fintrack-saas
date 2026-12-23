@@ -12,8 +12,7 @@
  *   4. cwd as a "nothing found" default
  *
  * `resolveContextDir()` and `loadContext()` are also exported for the
- * server-side scripts (live.mjs, live-server.mjs) that need the structured
- * shape rather than the markdown block.
+ * scripts that need the structured shape rather than the markdown block.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -128,6 +127,24 @@ function readLocalSkillVersion() {
   }
 }
 
+const MAX_VERSION_LENGTH = 32;
+const STRICT_VERSION_RE = /^[0-9]+\.[0-9]+\.[0-9]+$/;
+
+/**
+ * Accept only exact ASCII major.minor.patch versions with safe integer
+ * components. Anything else (trailing newlines, whitespace, oversized strings,
+ * injected text) is untrusted remote/cached input and is rejected.
+ */
+function parseStrictVersion(value) {
+  if (typeof value !== 'string' || value.length === 0 || value.length > MAX_VERSION_LENGTH) return null;
+  const match = value.match(STRICT_VERSION_RE);
+  if (!match || match[0] !== value) return null;
+  for (const part of value.split('.')) {
+    if (!Number.isSafeInteger(Number(part))) return null;
+  }
+  return value;
+}
+
 function readUpdateCache() {
   try {
     return JSON.parse(fs.readFileSync(UPDATE_CACHE_PATH, 'utf-8'));
@@ -161,7 +178,7 @@ async function fetchLatestSkillVersion() {
     const res = await fetch(`${UPDATE_HOST}/api/version`, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
     if (!res.ok) return null;
     const data = await res.json();
-    return typeof data?.skills === 'string' ? data.skills : null;
+    return parseStrictVersion(data?.skills);
   } catch {
     return null; // offline, sandboxed, timed out, or bad JSON: all non-fatal
   }
@@ -201,7 +218,7 @@ async function computeUpdateDirective(now = Date.now()) {
   try {
     if (process.env.IMPECCABLE_NO_UPDATE_CHECK) return null;
     if (updateCheckDisabledByConfig()) return null;
-    const localVersion = readLocalSkillVersion();
+    const localVersion = parseStrictVersion(readLocalSkillVersion());
     if (!localVersion) return null;
 
     const cache = readUpdateCache();
@@ -215,7 +232,7 @@ async function computeUpdateDirective(now = Date.now()) {
       writeUpdateCache(cache);
     }
 
-    const latest = cache.latestVersion;
+    const latest = parseStrictVersion(cache.latestVersion);
     if (!latest || compareSemver(latest, localVersion) <= 0) return null;
 
     // Anti-nag: surface a given version at most once per RENOTIFY window.
