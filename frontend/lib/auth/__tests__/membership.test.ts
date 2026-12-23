@@ -162,6 +162,42 @@ describe('requireVaultSession', () => {
 
     expect(guard).toEqual({ ok: false, status: 503, error: 'Authorization service unavailable' })
   })
+
+  it('checks membership for the bearer principal, not the cookie session', async () => {
+    const { client, rpc } = makeSessionClient({
+      user: {
+        id: 'user-1',
+        email: 'owner@example.com',
+        email_confirmed_at: '2026-01-01T00:00:00Z',
+      },
+      member: false,
+    })
+    const adminRpc = vi.fn().mockResolvedValue({ data: true, error: null })
+    vi.mocked(createAdminClient).mockReturnValue({ rpc: adminRpc } as unknown as SupabaseClient)
+
+    const guard = await requireVaultSession(client, 'bearer-token')
+
+    expect(guard).toEqual({ ok: true, userId: 'user-1', email: 'owner@example.com' })
+    expect(adminRpc).toHaveBeenCalledWith('is_fintrack_vault_member_for_user', { p_user_id: 'user-1' })
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it('denies a bearer principal that is not a vault member', async () => {
+    const { client } = makeSessionClient({
+      user: {
+        id: 'user-1',
+        email: 'owner@example.com',
+        email_confirmed_at: '2026-01-01T00:00:00Z',
+      },
+      member: true,
+    })
+    const adminRpc = vi.fn().mockResolvedValue({ data: false, error: null })
+    vi.mocked(createAdminClient).mockReturnValue({ rpc: adminRpc } as unknown as SupabaseClient)
+
+    const guard = await requireVaultSession(client, 'bearer-token')
+
+    expect(guard).toEqual({ ok: false, status: 403, error: 'Forbidden' })
+  })
 })
 
 describe('requireVaultMemberForUser', () => {

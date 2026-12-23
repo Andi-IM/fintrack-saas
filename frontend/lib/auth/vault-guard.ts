@@ -12,9 +12,23 @@ const FORBIDDEN: VaultGuardFailure = { ok: false, status: 403, error: 'Forbidden
 const UNAVAILABLE: VaultGuardFailure = { ok: false, status: 503, error: 'Authorization service unavailable' }
 
 interface EmailBearingUser {
+  id?: string
   email?: string | null
   email_confirmed_at?: string | null
   confirmed_at?: string | null
+}
+
+async function isVaultMemberForUser(userId: string): Promise<boolean | null> {
+  let admin: SupabaseClient
+  try {
+    admin = createAdminClient()
+  } catch {
+    return null
+  }
+
+  const { data, error } = await admin.rpc('is_fintrack_vault_member_for_user', { p_user_id: userId })
+  if (error) return null
+  return data === true
 }
 
 /**
@@ -31,14 +45,24 @@ export async function requireVaultSession(
     : await client.auth.getUser()
   const user: EmailBearingUser | null = data?.user ?? null
 
-  if (error || !user || !user.email) return UNAUTHORIZED
+  if (error || !user || !user.email || !user.id) return UNAUTHORIZED
   if (!(user.email_confirmed_at || user.confirmed_at) || !isAuthorizedEmail(user.email)) return FORBIDDEN
+
+  // A bearer token authenticates getUser() but is not installed on the cookie client,
+  // so the cookie client's is_fintrack_vault_member() would run as anon. Resolve
+  // membership for the verified bearer principal instead.
+  if (bearerToken) {
+    const member = await isVaultMemberForUser(user.id)
+    if (member === null) return UNAVAILABLE
+    if (!member) return FORBIDDEN
+    return { ok: true, userId: user.id, email: user.email }
+  }
 
   const { data: member, error: memberError } = await client.rpc('is_fintrack_vault_member')
   if (memberError) return UNAVAILABLE
   if (member !== true) return FORBIDDEN
 
-  return { ok: true, userId: data.user!.id, email: user.email }
+  return { ok: true, userId: user.id, email: user.email }
 }
 
 /**
