@@ -3,7 +3,8 @@ import { OCRResult } from '@/lib/ocr/types'
 
 interface ScanState {
   fileToScan: File | null
-  scanStatus: 'idle' | 'scanning' | 'success' | 'error'
+  scanStatus: 'idle' | 'scanning' | 'waiting' | 'success' | 'error'
+  pilotJobId: string | null
   scanProgress: number
   scanResult: OCRResult | null
   scanToken: string | null
@@ -11,7 +12,8 @@ interface ScanState {
 
   // Actions
   setFileToScan: (file: File | null) => void
-  setScanStatus: (status: 'idle' | 'scanning' | 'success' | 'error') => void
+  setScanStatus: (status: 'idle' | 'scanning' | 'waiting' | 'success' | 'error') => void
+  setPilotJobId: (jobId: string | null) => void
   setScanProgress: (progress: number | ((prev: number) => number)) => void
   setScanResult: (result: OCRResult | null | ((prev: OCRResult | null) => OCRResult | null)) => void
   setScanToken: (token: string | null) => void
@@ -26,6 +28,7 @@ interface ScanState {
 export const useScanStore = create<ScanState>((set) => ({
   fileToScan: null,
   scanStatus: 'idle',
+  pilotJobId: null,
   scanProgress: 0,
   scanResult: null,
   scanToken: null,
@@ -33,6 +36,7 @@ export const useScanStore = create<ScanState>((set) => ({
 
   setFileToScan: (file) => set({ fileToScan: file, scanToken: null }),
   setScanStatus: (status) => set({ scanStatus: status }),
+  setPilotJobId: (jobId) => set({ pilotJobId: jobId }),
   setScanProgress: (progress) =>
     set((state) => ({
       scanProgress: typeof progress === 'function' ? progress(state.scanProgress) : progress,
@@ -51,6 +55,7 @@ export const useScanStore = create<ScanState>((set) => ({
     set({
       fileToScan: null,
       scanStatus: 'idle',
+      pilotJobId: null,
       scanProgress: 0,
       scanResult: null,
       scanToken: null,
