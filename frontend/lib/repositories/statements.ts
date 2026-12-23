@@ -99,6 +99,10 @@ export class SupabaseStatementsRepository implements StatementRepository {
     const { data: statement, error: statementError } = await supabase
       .from('bank_statements')
       .insert({
+        // Explicit owner: the file_path guard trigger runs before the
+        // auto-fill user_id trigger (alphabetical trigger order), so relying
+        // on auto-fill leaves NEW.user_id NULL and the guard rejects the row.
+        user_id: user.id,
         bank_name: actualBankName,
         statement_period: actualPeriod,
         file_path: uploadedPath,
