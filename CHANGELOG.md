@@ -1,3 +1,10 @@
+## [1.34.1](https://github.com/Andi-IM/fintrack-saas/compare/v1.34.0...v1.34.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **statements:** set owner user_id on save and fix guard trigger order ([5f84bfd](https://github.com/Andi-IM/fintrack-saas/commit/5f84bfd7b699b6ccba5a00fe92ea2a9ce8c09f22))
+
 # [1.34.0](https://github.com/Andi-IM/fintrack-saas/compare/v1.33.9...v1.34.0) (2026-12-23)
 
 
