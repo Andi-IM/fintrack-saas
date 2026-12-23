@@ -1,3 +1,10 @@
+## [1.33.6](https://github.com/Andi-IM/fintrack-saas/compare/v1.33.5...v1.33.6) (2026-12-23)
+
+
+### Bug Fixes
+
+* **auth:** prevent host-header OAuth redirects ([d4a303d](https://github.com/Andi-IM/fintrack-saas/commit/d4a303d88f5fbcd490db5c74e17d86ce67d85830))
+
 ## [1.33.5](https://github.com/Andi-IM/fintrack-saas/compare/v1.33.4...v1.33.5) (2026-11-11)
 
 
