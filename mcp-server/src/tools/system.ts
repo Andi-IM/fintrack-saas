@@ -9,7 +9,7 @@ export function registerSystemTools(server: McpServer, config: ServerConfig) {
     'check_connection',
     'Verify Supabase connection, API key permissions (service_role vs anon), user scope validity, database query latency, and storage access.',
     {
-      user_id: z.string().optional().describe('Optional user_id override to test user scope'),
+      user_id: z.string().optional().describe('Optional assertion; must match the configured FINTRACK_USER_ID'),
     },
     async (args) => {
       const startTime = Date.now();
@@ -17,6 +17,7 @@ export function registerSystemTools(server: McpServer, config: ServerConfig) {
 
       try {
         const client = getSupabaseClient(config);
+        const targetUserId = resolveTargetUserId(config, args.user_id);
 
         // 1. Auth & Key Scope Check
         const keyRole = config.keyRole || 'unknown';
@@ -31,73 +32,53 @@ export function registerSystemTools(server: McpServer, config: ServerConfig) {
         }
 
         // 2. Target User ID Check
-        let targetUserId: string | null = null;
         let userIdValid = false;
-        try {
-          targetUserId = resolveTargetUserId(config, args.user_id);
-          userIdValid = true;
-          diagnostics.push(`Target user_id configured: ${targetUserId}`);
-        } catch (uErr: any) {
-          diagnostics.push(`User scoping issue: ${uErr.message}`);
-        }
+        diagnostics.push(`Target user_id configured: ${targetUserId}`);
+        userIdValid = true;
 
-        // 3. Database Connectivity & Count Test
+        // 3. Database Connectivity & Count Test (always scoped to fixed owner)
         let dbConnected = false;
         let userRowCount = 0;
         let dbLatencyMs = 0;
 
-        if (targetUserId) {
-          const dbStart = Date.now();
-          const { count, error: countErr } = await client
-            .from('cash_flow')
-            .select('id', { count: 'exact', head: true })
-            .eq('user_id', targetUserId);
+        const dbStart = Date.now();
+        const { count, error: countErr } = await client
+          .from('cash_flow')
+          .select('id', { count: 'exact', head: true })
+          .eq('user_id', targetUserId);
 
-          dbLatencyMs = Date.now() - dbStart;
+        dbLatencyMs = Date.now() - dbStart;
 
-          if (countErr) {
-            diagnostics.push(`Database test failed: ${countErr.message}`);
-          } else {
-            dbConnected = true;
-            userRowCount = count ?? 0;
-            diagnostics.push(`Database connected. Found ${userRowCount} cash flow records for user.`);
-          }
+        if (countErr) {
+          diagnostics.push(`Database test failed: ${countErr.message}`);
         } else {
-          const dbStart = Date.now();
-          const { error: pingErr } = await client.from('cash_flow').select('id').limit(1);
-          dbLatencyMs = Date.now() - dbStart;
-          if (pingErr) {
-            diagnostics.push(`Database connection failed: ${pingErr.message}`);
-          } else {
-            dbConnected = true;
-            diagnostics.push('Database connected (unscoped ping).');
-          }
+          dbConnected = true;
+          userRowCount = count ?? 0;
+          diagnostics.push(`Database connected. Found ${userRowCount} cash flow records for user.`);
         }
 
         // 4. RPC Availability Check
         let rpcAvailable = false;
-        if (targetUserId) {
-          try {
-            const { error: rpcErr } = await client.rpc('get_cash_flow_summary', {
-              p_user_id: targetUserId,
-            });
-            if (!rpcErr) {
-              rpcAvailable = true;
-              diagnostics.push('RPC get_cash_flow_summary is active and responding.');
-            } else {
-              diagnostics.push(`RPC get_cash_flow_summary returned note: ${rpcErr.message}`);
-            }
-          } catch (rErr: any) {
-            diagnostics.push(`RPC check exception: ${rErr?.message || rErr}`);
+        try {
+          const { error: rpcErr } = await client.rpc('get_cash_flow_summary', {
+            p_user_id: targetUserId,
+          });
+          if (!rpcErr) {
+            rpcAvailable = true;
+            diagnostics.push('RPC get_cash_flow_summary is active and responding.');
+          } else {
+            diagnostics.push(`RPC get_cash_flow_summary returned note: ${rpcErr.message}`);
           }
+        } catch (rErr: any) {
+          diagnostics.push(`RPC check exception: ${rErr?.message || rErr}`);
         }
 
-        // 5. Storage Bucket Check
+        // 5. Storage Bucket Check (scoped to fixed owner folder)
         let storageAccessible = false;
         try {
           const { error: storageErr } = await client.storage
             .from('receipts')
-            .list(targetUserId || undefined, { limit: 1 });
+            .list(targetUserId, { limit: 1 });
 
           if (storageErr) {
             diagnostics.push(`Storage check for 'receipts' bucket failed: ${storageErr.message}`);

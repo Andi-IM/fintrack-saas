@@ -224,8 +224,8 @@ export function extractReceiptDate(text: string, lines: string[], timezoneOffset
       if (!isNaN(parsedDate.getTime())) {
         return parsedDate.toISOString()
       }
-    } catch (e) {
-      console.error('Error parsing date:', e)
+    } catch {
+      // Fall through to the default date below.
     }
   }
 

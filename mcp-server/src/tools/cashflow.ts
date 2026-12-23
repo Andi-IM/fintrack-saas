@@ -16,7 +16,7 @@ export function registerCashFlowTools(server: McpServer, config: ServerConfig) {
       category: z.string().optional().describe('Filter by main category name'),
       payment_method: z.string().optional().describe('Filter by payment method'),
       search: z.string().optional().describe('Search in description'),
-      user_id: z.string().optional().describe('Optional user_id override if in service role mode'),
+      user_id: z.string().optional().describe('Optional assertion; must match the configured FINTRACK_USER_ID'),
     },
     async (args) => {
       try {
@@ -93,7 +93,7 @@ export function registerCashFlowTools(server: McpServer, config: ServerConfig) {
       income: z.number().nonnegative().optional().describe('Income amount in IDR/currency, set 0 if expense'),
       expense: z.number().nonnegative().optional().describe('Expense amount in IDR/currency, set 0 if income'),
       payment_method: z.string().optional().describe('Method: Cash, BCA, Mandiri, Jago, QRIS, etc.'),
-      user_id: z.string().optional().describe('Target user_id (required if using service role mode)'),
+      user_id: z.string().optional().describe('Optional assertion; must match the configured FINTRACK_USER_ID'),
     },
     async (args) => {
       try {
@@ -194,7 +194,7 @@ export function registerCashFlowTools(server: McpServer, config: ServerConfig) {
     {
       date_from: z.string().optional().describe('Start date YYYY-MM-DD'),
       date_to: z.string().optional().describe('End date YYYY-MM-DD'),
-      user_id: z.string().optional().describe('Optional user_id override'),
+      user_id: z.string().optional().describe('Optional assertion; must match the configured FINTRACK_USER_ID'),
     },
     async (args) => {
       try {
@@ -305,7 +305,7 @@ export function registerCashFlowTools(server: McpServer, config: ServerConfig) {
       income: z.number().nonnegative().optional().describe('New income amount'),
       expense: z.number().nonnegative().optional().describe('New expense amount'),
       payment_method: z.string().nullable().optional().describe('New payment method or null to clear'),
-      user_id: z.string().optional().describe('Target user_id override if in service role mode'),
+      user_id: z.string().optional().describe('Optional assertion; must match the configured FINTRACK_USER_ID'),
     },
     async (args) => {
       try {
@@ -383,7 +383,7 @@ export function registerCashFlowTools(server: McpServer, config: ServerConfig) {
     'Delete a specific cash flow transaction entry by UUID.',
     {
       id: z.string().uuid().describe('UUID of the cash_flow entry to delete'),
-      user_id: z.string().optional().describe('Target user_id override if in service role mode'),
+      user_id: z.string().optional().describe('Optional assertion; must match the configured FINTRACK_USER_ID'),
     },
     async (args) => {
       try {

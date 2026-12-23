@@ -31,7 +31,7 @@ export function registerCashWalletTools(server: McpServer, config: ServerConfig)
     'list_cash_wallets',
     'List all cash wallets (dompet tunai) with derived current balance. Balance = opening_balance + sum(income) - sum(expense) from cash_flow entries matching the wallet name.',
     {
-      user_id: z.string().optional().describe('Optional user_id override if in service role mode'),
+      user_id: z.string().optional().describe('Optional assertion; must match the configured FINTRACK_USER_ID'),
     },
     async (args) => {
       try {
@@ -73,7 +73,7 @@ export function registerCashWalletTools(server: McpServer, config: ServerConfig)
       name: z.string().min(1).describe('Wallet name (e.g., "Dompet Utama", "Cash Tunai", "Dompet Belanja")'),
       opening_balance: z.number().nonnegative().optional().describe('Initial cash amount held when creating the wallet. Defaults to 0.'),
       currency: z.string().optional().describe('Currency code (e.g., IDR, USD). Defaults to IDR.'),
-      user_id: z.string().optional().describe('Target user_id (required if using service role mode)'),
+      user_id: z.string().optional().describe('Optional assertion; must match the configured FINTRACK_USER_ID'),
     },
     async (args) => {
       try {
@@ -116,7 +116,7 @@ export function registerCashWalletTools(server: McpServer, config: ServerConfig)
       name: z.string().min(1).optional().describe('New wallet name'),
       opening_balance: z.number().nonnegative().optional().describe('New opening balance'),
       currency: z.string().optional().describe('New currency code'),
-      user_id: z.string().optional().describe('Target user_id override if in service role mode'),
+      user_id: z.string().optional().describe('Optional assertion; must match the configured FINTRACK_USER_ID'),
     },
     async (args) => {
       try {
@@ -171,7 +171,7 @@ export function registerCashWalletTools(server: McpServer, config: ServerConfig)
     'Delete a cash wallet by UUID. Note: this does not delete associated cash_flow entries.',
     {
       id: z.string().uuid().describe('UUID of the cash wallet to delete'),
-      user_id: z.string().optional().describe('Target user_id override if in service role mode'),
+      user_id: z.string().optional().describe('Optional assertion; must match the configured FINTRACK_USER_ID'),
     },
     async (args) => {
       try {

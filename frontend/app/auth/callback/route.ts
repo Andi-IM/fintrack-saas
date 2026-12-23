@@ -1,38 +1,74 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { isAuthorizedEmail } from '@/lib/auth/authorized-email'
+
+function resolveBaseUrl(requestUrl: URL): URL {
+  const configured = process.env.APP_URL?.trim()
+  if (configured) {
+    try {
+      const parsed = new URL(configured)
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        return new URL(parsed.origin)
+      }
+    } catch {
+      // invalid APP_URL: fall through to the request origin
+    }
+  }
+  return new URL(requestUrl.origin)
+}
+
+function resolveNextUrl(next: string | null, baseUrl: URL): URL {
+  const candidate = next ?? '/'
+  if (
+    !candidate.startsWith('/') ||
+    candidate.startsWith('//') ||
+    candidate.startsWith('/\\') ||
+    /[\\\u0000-\u001f\u007f]/.test(candidate)
+  ) {
+    return new URL('/', baseUrl)
+  }
+  try {
+    const resolved = new URL(candidate, baseUrl)
+    if (resolved.origin !== baseUrl.origin) {
+      return new URL('/', baseUrl)
+    }
+    return resolved
+  } catch {
+    return new URL('/', baseUrl)
+  }
+}
 
 export async function GET(request: Request) {
-  const { searchParams, origin } = new URL(request.url)
-  const code = searchParams.get('code')
-  // if "next" is in param, use it as the redirect URL
-  const next = searchParams.get('next') ?? '/'
+  const requestUrl = new URL(request.url)
+  const baseUrl = resolveBaseUrl(requestUrl)
+  const code = requestUrl.searchParams.get('code')
+  const next = requestUrl.searchParams.get('next')
 
   if (code) {
     const supabase = await createClient()
     const { data, error } = await supabase.auth.exchangeCodeForSession(code)
     if (!error && data) {
-      const userEmail = data.user?.email
-      const authorizedEmail = process.env.AUTHORIZED_EMAIL
-      if (userEmail !== authorizedEmail) {
+      const user = data.user
+      const userEmail = user?.email
+      const verifiedEmail = Boolean(user?.email_confirmed_at || user?.confirmed_at)
+
+      if (!userEmail || !verifiedEmail || !isAuthorizedEmail(userEmail)) {
         await supabase.auth.signOut()
-        return NextResponse.redirect(`${origin}/login?message=Unauthorized user email`)
+        return NextResponse.redirect(new URL('/login?message=Unauthorized%20user%20email', baseUrl))
       }
 
-      const forwardedHost = request.headers.get('x-forwarded-host') // original origin before load balancer
-      const isLocalEnv = process.env.NODE_ENV === 'development'
-      if (isLocalEnv) {
-        // we can be sure that there is no load balancer in between, so no need to watch for X-Forwarded-Host
-        return NextResponse.redirect(`${origin}${next}`)
-      } else if (forwardedHost) {
-        return NextResponse.redirect(`https://${forwardedHost}${next}`)
-      } else {
-        return NextResponse.redirect(`${origin}${next}`)
+      const { data: member, error: memberError } = await supabase.rpc('is_fintrack_vault_member')
+      if (memberError || member !== true) {
+        await supabase.auth.signOut()
+        return NextResponse.redirect(new URL('/login?message=Unauthorized%20vault%20access', baseUrl))
       }
+
+      return NextResponse.redirect(resolveNextUrl(next, baseUrl))
     } else {
-      console.error('Auth callback error exchanging code for session:', error)
+      console.error('Auth callback error exchanging code for session')
     }
   }
 
   // return the user to an error page with instructions
-  return NextResponse.redirect(`${origin}/login?message=Could not authenticate user`)
+  return NextResponse.redirect(new URL('/login?message=Could not authenticate user', baseUrl))
 }

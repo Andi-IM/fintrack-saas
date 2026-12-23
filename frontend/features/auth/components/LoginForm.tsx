@@ -17,11 +17,7 @@ const authSchema = z.object({
 
 type AuthFormValues = z.infer<typeof authSchema>
 
-interface LoginFormProps {
-  defaultEmail?: string
-}
-
-export function LoginForm({ defaultEmail = '' }: LoginFormProps) {
+export function LoginForm() {
   const [loading, setLoading] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
   const [showPassword, setShowPassword] = useState(false)
@@ -33,8 +29,8 @@ export function LoginForm({ defaultEmail = '' }: LoginFormProps) {
   } = useForm<AuthFormValues>({
     resolver: zodResolver(authSchema),
     defaultValues: {
-      email: defaultEmail,
-      password: 'password123',
+      email: '',
+      password: '',
     },
   })
 
@@ -48,8 +44,8 @@ export function LoginForm({ defaultEmail = '' }: LoginFormProps) {
         return
       }
       // Success will trigger NextJS redirect, which is handled
-    } catch (err) {
-      console.error(err)
+    } catch {
+      console.error('Login form submission failed')
       setServerError('Terjadi kesalahan yang tidak terduga.')
     } finally {
       setLoading(false)

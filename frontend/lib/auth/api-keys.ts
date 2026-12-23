@@ -1,12 +1,24 @@
 import crypto from 'crypto'
+import { promisify } from 'util'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { createAdminClient } from '@/lib/supabase/admin'
 
 export const API_KEY_PREFIX = 'ft_sync_'
 export const DEFAULT_KEY_SCOPE = 'investments:sync'
+export const API_KEY_PATTERN = /^ft_sync_[0-9a-f]{64}$/
 const API_KEY_HASH_ITERATIONS = 210_000
 const API_KEY_HASH_KEYLEN = 32
 const API_KEY_HASH_DIGEST = 'sha256'
 const API_KEY_HASH_PEPPER = process.env.API_KEY_HASH_PEPPER || 'fintrack_api_key_hash_v1'
+const MAX_CONCURRENT_HASHES = 4
+
+const INVALID_API_KEY_ERROR = 'Invalid API key'
+const UNAVAILABLE_ERROR = 'API key verification unavailable'
+const RATE_LIMIT_ERROR = 'Too many requests'
+
+const pbkdf2Async = promisify(crypto.pbkdf2)
+
+let activeHashes = 0
 
 export interface ApiKeyRecord {
   id: string
@@ -29,19 +41,85 @@ export interface VerifyApiKeyResult {
   keyId?: string
   name?: string
   error?: string
+  status?: 401 | 429 | 503
+  retryAfterSeconds?: number
 }
 
-export function hashApiKey(rawKey: string): string {
-  return crypto
-    .pbkdf2Sync(rawKey, API_KEY_HASH_PEPPER, API_KEY_HASH_ITERATIONS, API_KEY_HASH_KEYLEN, API_KEY_HASH_DIGEST)
-    .toString('hex')
+interface ApiKeyRow {
+  id: string
+  user_id: string
+  name: string
+  key_prefix: string
+  scopes: string[]
+  last_used_at: string | null
+  is_active: boolean
+  created_at: string
 }
 
-function getFallbackClient(): any {
+interface VerifyRpcRow {
+  valid: boolean
+  user_id: string | null
+  key_id: string | null
+  name: string | null
+}
+
+interface ConsumeAttemptRow {
+  allowed: boolean
+  retry_after_seconds: number
+}
+
+export class ApiKeyHashOverloadError extends Error {
+  constructor() {
+    super('API key hashing capacity exceeded')
+    this.name = 'ApiKeyHashOverloadError'
+  }
+}
+
+async function computeHash(rawKey: string): Promise<string> {
+  const derived = await pbkdf2Async(
+    rawKey,
+    API_KEY_HASH_PEPPER,
+    API_KEY_HASH_ITERATIONS,
+    API_KEY_HASH_KEYLEN,
+    API_KEY_HASH_DIGEST
+  )
+  return derived.toString('hex')
+}
+
+export async function hashApiKey(rawKey: string): Promise<string> {
+  if (activeHashes >= MAX_CONCURRENT_HASHES) {
+    throw new ApiKeyHashOverloadError()
+  }
+  activeHashes += 1
+  try {
+    return await computeHash(rawKey)
+  } finally {
+    activeHashes -= 1
+  }
+}
+
+function invalidResult(): VerifyApiKeyResult {
+  return { valid: false, error: INVALID_API_KEY_ERROR, status: 401 }
+}
+
+function unavailableResult(): VerifyApiKeyResult {
+  return { valid: false, error: UNAVAILABLE_ERROR, status: 503 }
+}
+
+function rateLimitResult(retryAfterSeconds: number): VerifyApiKeyResult {
+  return {
+    valid: false,
+    error: RATE_LIMIT_ERROR,
+    status: 429,
+    retryAfterSeconds: Math.max(1, Math.ceil(retryAfterSeconds)),
+  }
+}
+
+function resolveClient(client?: SupabaseClient): SupabaseClient {
   // Use privileged admin client (service_role) to execute verify_and_use_api_key
   // securely from server-side handlers without granting execute rights to public anon.
   // API key management routes always pass the user's session client explicitly.
-  return createAdminClient()
+  return client ?? createAdminClient()
 }
 
 /**
@@ -52,14 +130,14 @@ export async function generateApiKey(
   userId: string,
   name: string = 'Browser Extension Sync',
   scopes: string[] = [DEFAULT_KEY_SCOPE],
-  client?: any
+  client?: SupabaseClient
 ): Promise<GeneratedApiKey> {
   const entropy = crypto.randomBytes(32).toString('hex')
   const rawKey = `${API_KEY_PREFIX}${entropy}`
-  const keyHash = hashApiKey(rawKey)
+  const keyHash = await hashApiKey(rawKey)
   const keyPrefix = rawKey.slice(0, 16) // VARCHAR(16) in DB
 
-  const supabase = client || getFallbackClient()
+  const supabase = resolveClient(client)
   const { data, error } = await supabase
     .from('api_keys')
     .insert({
@@ -77,65 +155,119 @@ export async function generateApiKey(
     throw new Error(error?.message || 'Failed to save generated API key')
   }
 
+  const row = data as ApiKeyRow
   return {
-    id: data.id,
-    userId: data.user_id,
-    name: data.name,
-    keyPrefix: data.key_prefix,
-    scopes: data.scopes,
-    lastUsedAt: data.last_used_at,
-    isActive: data.is_active,
-    createdAt: data.created_at,
+    id: row.id,
+    userId: row.user_id,
+    name: row.name,
+    keyPrefix: row.key_prefix,
+    scopes: row.scopes,
+    lastUsedAt: row.last_used_at,
+    isActive: row.is_active,
+    createdAt: row.created_at,
     rawKey,
   }
 }
 
 /**
- * Verify an incoming API key against stored SHA-256 hashes and validate its scope.
- * Updates last_used_at atomically when valid.
+ * Verify an incoming API key.
+ *
+ * Order of checks:
+ * 1. Exact lowercase format (no DB or PBKDF work for malformed input).
+ * 2. Indexed lookup for an active key with the prefix and required scope.
+ * 3. Shared per-prefix DB rate limit.
+ * 4. Concurrency-bounded PBKDF2 hashing.
+ * 5. Atomic full-hash/scope/revocation check via verify_and_use_api_key.
  */
 export async function verifyApiKey(
   providedKey: string,
   requiredScope: string = DEFAULT_KEY_SCOPE,
-  client?: any
+  client?: SupabaseClient
 ): Promise<VerifyApiKeyResult> {
-  const trimmed = providedKey.trim()
-  if (!trimmed.startsWith(API_KEY_PREFIX)) {
-    return { valid: false, error: 'Invalid API key format' }
+  if (typeof providedKey !== 'string' || !API_KEY_PATTERN.test(providedKey)) {
+    return invalidResult()
   }
 
-  const keyHash = hashApiKey(trimmed)
-  const supabase = client || getFallbackClient()
+  let supabase: SupabaseClient
+  try {
+    supabase = resolveClient(client)
+  } catch {
+    return unavailableResult()
+  }
 
-  // Call atomic security-definer function
+  const keyPrefix = providedKey.slice(0, 16)
+
+  const { data: candidates, error: lookupError } = await supabase
+    .from('api_keys')
+    .select('id')
+    .eq('key_prefix', keyPrefix)
+    .eq('is_active', true)
+    .contains('scopes', [requiredScope])
+    .limit(1)
+
+  if (lookupError) {
+    console.error('[FinTrack Auth] API key prefix lookup failed')
+    return unavailableResult()
+  }
+
+  if (!Array.isArray(candidates) || candidates.length === 0) {
+    return invalidResult()
+  }
+
+  const { data: limitData, error: limitError } = await supabase.rpc('consume_api_key_attempt', {
+    p_key_prefix: keyPrefix,
+  })
+
+  if (limitError) {
+    console.error('[FinTrack Auth] API key rate limit check failed')
+    return unavailableResult()
+  }
+
+  const attempt = (Array.isArray(limitData) ? limitData[0] : limitData) as ConsumeAttemptRow | null | undefined
+  if (!attempt || attempt.allowed !== true) {
+    const retryAfter = typeof attempt?.retry_after_seconds === 'number' ? attempt.retry_after_seconds : 1
+    return rateLimitResult(retryAfter)
+  }
+
+  let keyHash: string
+  try {
+    keyHash = await hashApiKey(providedKey)
+  } catch (error) {
+    if (error instanceof ApiKeyHashOverloadError) {
+      return rateLimitResult(1)
+    }
+    console.error('[FinTrack Auth] API key hashing failed')
+    return unavailableResult()
+  }
+
   const { data, error } = await supabase.rpc('verify_and_use_api_key', {
     p_key_hash: keyHash,
     p_required_scope: requiredScope,
   })
 
   if (error) {
-    console.error('[FinTrack Auth] Error executing verify_and_use_api_key RPC:', error)
-    return { valid: false, error: 'Database verification failed' }
+    console.error('[FinTrack Auth] API key verification RPC failed')
+    return unavailableResult()
   }
 
-  const result = Array.isArray(data) ? data[0] : data
+  const result = (Array.isArray(data) ? data[0] : data) as VerifyRpcRow | null | undefined
   if (!result || !result.valid) {
-    return { valid: false, error: 'Invalid, inactive, or unauthorized API key' }
+    return invalidResult()
   }
 
   return {
     valid: true,
-    userId: result.user_id,
-    keyId: result.key_id,
-    name: result.name,
+    userId: result.user_id ?? undefined,
+    keyId: result.key_id ?? undefined,
+    name: result.name ?? undefined,
   }
 }
 
 /**
  * List all active API keys for a user (without exposing secret hashes or plaintext keys).
  */
-export async function listApiKeys(userId: string, client?: any): Promise<ApiKeyRecord[]> {
-  const supabase = client || getFallbackClient()
+export async function listApiKeys(userId: string, client?: SupabaseClient): Promise<ApiKeyRecord[]> {
+  const supabase = resolveClient(client)
   const { data, error } = await supabase
     .from('api_keys')
     .select('id, user_id, name, key_prefix, scopes, last_used_at, is_active, created_at')
@@ -147,7 +279,7 @@ export async function listApiKeys(userId: string, client?: any): Promise<ApiKeyR
     throw new Error(error.message || 'Failed to list API keys')
   }
 
-  return (data || []).map((row: any) => ({
+  return ((data ?? []) as ApiKeyRow[]).map((row) => ({
     id: row.id,
     userId: row.user_id,
     name: row.name,
@@ -162,8 +294,8 @@ export async function listApiKeys(userId: string, client?: any): Promise<ApiKeyR
 /**
  * Revoke an API key immediately.
  */
-export async function revokeApiKey(userId: string, keyId: string, client?: any): Promise<boolean> {
-  const supabase = client || getFallbackClient()
+export async function revokeApiKey(userId: string, keyId: string, client?: SupabaseClient): Promise<boolean> {
+  const supabase = resolveClient(client)
   const { error } = await supabase
     .from('api_keys')
     .update({ is_active: false, updated_at: new Date().toISOString() })

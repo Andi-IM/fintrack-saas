@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { isAuthorizedEmail } from '@/lib/auth/authorized-email'
 
 export async function updateSession(request: NextRequest) {
   // Clone headers to allow modification
@@ -38,7 +39,7 @@ export async function updateSession(request: NextRequest) {
           return request.cookies.getAll()
         },
         setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) => request.cookies.set(name, value))
+          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
           supabaseResponse = NextResponse.next({
             request: {
               headers: requestHeaders,
@@ -52,7 +53,6 @@ export async function updateSession(request: NextRequest) {
     }
   )
 
-  const authorizedEmail = process.env.AUTHORIZED_EMAIL
   const redirectToLogin = (message?: string) => {
     const url = request.nextUrl.clone()
     url.pathname = '/login'
@@ -66,21 +66,14 @@ export async function updateSession(request: NextRequest) {
     return redirectResponse
   }
 
-  const attachUserHeaders = (id: string, email: string) => {
-    requestHeaders.set('x-user-email', email)
-    requestHeaders.set('x-user-id', id)
+  const hasVaultMembership = async () => {
+    const { data, error } = await supabase.rpc('is_fintrack_vault_member')
+    return !error && data === true
+  }
 
-    const finalResponse = NextResponse.next({
-      request: {
-        headers: requestHeaders,
-      },
-    })
-
-    supabaseResponse.cookies.getAll().forEach((cookie) => {
-      finalResponse.cookies.set(cookie.name, cookie.value, cookie)
-    })
-
-    return finalResponse
+  const denyAccess = async (message: string) => {
+    await supabase.auth.signOut()
+    return redirectToLogin(message)
   }
 
   const {
@@ -93,12 +86,13 @@ export async function updateSession(request: NextRequest) {
   const claimedEmail = typeof claims?.email === 'string' ? claims.email : null
 
   if (claimedUserId && claimedEmail && !claimsError) {
-    if (claimedEmail !== authorizedEmail) {
-      await supabase.auth.signOut()
-      return redirectToLogin('Unauthorized user email')
+    if (!isAuthorizedEmail(claimedEmail)) {
+      return denyAccess('Unauthorized user email')
     }
-
-    return attachUserHeaders(claimedUserId, claimedEmail)
+    if (!(await hasVaultMembership())) {
+      return denyAccess('Unauthorized vault access')
+    }
+    return supabaseResponse
   }
 
   // Fallback keeps SSR session refresh and stale-token handling secure when
@@ -107,23 +101,23 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser()
 
-  if (user && user.email !== authorizedEmail) {
-    await supabase.auth.signOut()
-    return redirectToLogin('Unauthorized user email')
+  if (user) {
+    const verifiedEmail = Boolean(user.email_confirmed_at || user.confirmed_at)
+    if (!user.email || !verifiedEmail || !isAuthorizedEmail(user.email)) {
+      return denyAccess('Unauthorized user email')
+    }
+    if (!(await hasVaultMembership())) {
+      return denyAccess('Unauthorized vault access')
+    }
+    return supabaseResponse
   }
 
   if (
-    !user &&
     !request.nextUrl.pathname.startsWith('/login') &&
     !request.nextUrl.pathname.startsWith('/auth')
   ) {
     // no user, potentially respond by redirecting the user to the login page
     return redirectToLogin()
-  }
-
-  // If user is successfully authenticated and authorized, set the email and id in request headers
-  if (user && user.email) {
-    supabaseResponse = attachUserHeaders(user.id, user.email)
   }
 
   return supabaseResponse

@@ -28,9 +28,8 @@
     )
   }
 
-  function relay(kind: 'portfolio' | 'rdn', url: string, data: any) {
+  function relay(kind: 'portfolio' | 'rdn', data: any) {
     if (!isRecognizable(kind, data)) return
-    console.log(`[FinTrack Interceptor] Intercepted Bibit ${kind} response:`, url)
     window.postMessage(
       {
         type: 'FINTRACK_BIBIT_PORTFOLIO_CAPTURED',
@@ -53,7 +52,7 @@
         const clone = response.clone()
         clone
           .json()
-          .then((data) => relay(kind, url, data))
+          .then((data) => relay(kind, data))
           .catch(() => {})
       }
     } catch {
@@ -77,7 +76,7 @@
         const url = (this as any)._fintrack_url || ''
         const kind = classify(url)
         if (kind) {
-          relay(kind, url, JSON.parse(this.responseText))
+          relay(kind, JSON.parse(this.responseText))
         }
       } catch {
         // Passive

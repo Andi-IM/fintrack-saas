@@ -1,5 +1,6 @@
 import { Tables } from '@/lib/database.types'
 import { createClient } from '@/lib/supabase/server'
+import { isBibitSymbol, valueHolding } from '@/lib/investments/valuation'
 import type {
   InvestmentRepository,
   InvestmentAccount,
@@ -271,28 +272,35 @@ export function createInvestmentRepository(customClient?: any, explicitUserId?: 
       return toInvestmentTransaction(row)
     },
 
-    async updateTransaction(id: string, data: Partial<Omit<InvestmentTransaction, 'id' | 'created_at' | 'updated_at' | 'user_id' | 'total_amount'>>): Promise<void> {
+    async updateTransaction(id: string, data: Partial<Omit<InvestmentTransaction, 'id' | 'created_at' | 'updated_at' | 'user_id' | 'total_amount'>>): Promise<InvestmentTransaction | null> {
       const db = await getDb()
-      let query = db.from('investment_transactions').update({ ...data, updated_at: new Date().toISOString() }).eq('id', id)
+      let query = db
+        .from('investment_transactions')
+        .update({ ...data, updated_at: new Date().toISOString() })
+        .eq('id', id)
       if (explicitUserId) {
         query = query.eq('user_id', explicitUserId)
       }
-      const { error } = await query
+      const { data: row, error } = await query.select().maybeSingle()
       if (error) throw error
+      return row ? toInvestmentTransaction(row) : null
     },
 
-    async deleteTransaction(id: string): Promise<void> {
+    async deleteTransaction(id: string): Promise<boolean> {
       const db = await getDb()
       let query = db.from('investment_transactions').delete().eq('id', id)
       if (explicitUserId) {
         query = query.eq('user_id', explicitUserId)
       }
-      const { error } = await query
+      const { data, error } = await query.select('id')
       if (error) throw error
+      return (data || []).length > 0
     },
 
     // ─── Price Snapshots ───
     async findLatestPrice(symbol: string, assetClass: string): Promise<InvestmentPriceSnapshot | null> {
+      // Bibit synthetic positions never read shared price snapshots.
+      if (isBibitSymbol(symbol)) return null
       const db = await getDb()
       const { data, error } = await db
         .from('investment_price_snapshots')
@@ -395,12 +403,19 @@ export function createInvestmentRepository(customClient?: any, explicitUserId?: 
 
       if (accountsError) throw accountsError
 
+      type AccountWithHoldingRows = Tables<'investment_accounts'> & {
+        investment_holdings: Tables<'investment_holdings'>[]
+      }
+      const accountsWithHoldings = (accountsData || []) as AccountWithHoldingRows[]
+
+      // Bibit synthetic positions are valued from their own metadata only; never
+      // query shared price snapshots for them.
       const symbols = [
         ...new Set(
-          (accountsData || []).flatMap((account: any) =>
-            (account.investment_holdings || []).map(
-              (holding: Tables<'investment_holdings'>) => holding.symbol
-            )
+          accountsWithHoldings.flatMap((account) =>
+            (account.investment_holdings || [])
+              .map((holding) => holding.symbol)
+              .filter((symbol) => !isBibitSymbol(symbol))
           )
         ),
       ]
@@ -430,17 +445,16 @@ export function createInvestmentRepository(customClient?: any, explicitUserId?: 
       let totalValue = 0
       let totalCost = 0
 
-      for (const account of accountsData || []) {
+      for (const account of accountsWithHoldings) {
         const holdings = account.investment_holdings || []
         let accountValue = 0
         let accountCost = 0
 
         for (const holding of holdings) {
-          const latestPrice = latestPriceBySymbol.get(`${holding.symbol}:${holding.asset_class}`) ?? null
-          const marketValue = holding.quantity * (latestPrice ?? holding.avg_buy_price ?? 0)
-          const costBasis = holding.quantity * (holding.avg_buy_price ?? 0)
-          const gainLoss = marketValue - costBasis
-          const gainLossPct = costBasis > 0 ? (gainLoss / costBasis) * 100 : 0
+          const sharedPrice = isBibitSymbol(holding.symbol)
+            ? null
+            : latestPriceBySymbol.get(`${holding.symbol}:${holding.asset_class}`) ?? null
+          const valuation = valueHolding(holding, sharedPrice)
 
           const holdingWithValue: HoldingWithValue = {
             id: holding.id,
@@ -451,17 +465,17 @@ export function createInvestmentRepository(customClient?: any, explicitUserId?: 
             assetClass: holding.asset_class,
             quantity: holding.quantity,
             avgBuyPrice: holding.avg_buy_price,
-            currentPrice: latestPrice,
+            currentPrice: valuation.currentPrice,
             currency: holding.currency,
-            marketValue,
-            costBasis,
-            gainLoss,
-            gainLossPct,
+            marketValue: valuation.marketValue,
+            costBasis: valuation.costBasis,
+            gainLoss: valuation.gainLoss,
+            gainLossPct: valuation.gainLossPct,
           }
 
           allHoldings.push(holdingWithValue)
-          accountValue += marketValue
-          accountCost += costBasis
+          accountValue += valuation.marketValue
+          accountCost += valuation.costBasis
         }
 
         const gainLoss = accountValue - accountCost

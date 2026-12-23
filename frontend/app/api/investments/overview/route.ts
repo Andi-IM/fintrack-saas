@@ -1,11 +1,14 @@
-import { getInvestmentRepository } from '@/lib/repositories/investments'
+import { authorizeInvestmentRequest } from '../_auth'
+import { vaultGuardResponse } from '@/lib/auth/vault-guard'
 import { ActionResponse } from '@/lib/actions/types'
 import type { InvestmentOverview } from '@/lib/repositories/types'
 
-export async function GET(): Promise<Response> {
+export async function GET(request: Request): Promise<Response> {
+  const auth = await authorizeInvestmentRequest(request)
+  if (!auth.ok) return vaultGuardResponse(auth.failure)
+
   try {
-    const repo = getInvestmentRepository()
-    const overview = await repo.getInvestmentOverview()
+    const overview = await auth.repo.getInvestmentOverview()
 
     const response: ActionResponse<InvestmentOverview> = {
       success: true,
@@ -15,11 +18,11 @@ export async function GET(): Promise<Response> {
     return new Response(JSON.stringify(response), {
       headers: { 'Content-Type': 'application/json' },
     })
-  } catch (error: any) {
-    console.error('Investment overview API error:', error)
+  } catch (error: unknown) {
+    console.error('Investment overview API error')
     const response: ActionResponse<null> = {
       success: false,
-      error: error.message || 'Failed to fetch investment overview',
+      error: error instanceof Error ? error.message : 'Failed to fetch investment overview',
     }
     return new Response(JSON.stringify(response), {
       status: 500,

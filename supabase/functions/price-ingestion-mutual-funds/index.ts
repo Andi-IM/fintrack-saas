@@ -1,8 +1,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { createServiceClient, handleAuthorizedJob, type JobClient } from '../_shared/job-auth.ts'
 
-const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
-const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+const JOB_NAME = 'price-ingestion-mutual-funds'
 
 // Popular Indonesian mutual funds (Reksa Dana) - symbols from Bareksa/Bibit/Infovesta
 const MUTUAL_FUND_SOURCES = {
@@ -82,10 +81,13 @@ async function fetchInfovestaNAV(): Promise<Map<string, number>> {
   return prices
 }
 
-serve(async (req) => {
+export function handler(
+  req: Request,
+  getClient: () => JobClient | Promise<JobClient> = createServiceClient,
+): Promise<Response> {
+  return handleAuthorizedJob(req, JOB_NAME, getClient, async (supabase) => {
   const startTime = Date.now()
-  const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY)
-  
+
   try {
     // Get mutual fund holdings
     const { data: holdings, error: holdingsError } = await supabase
@@ -171,11 +173,16 @@ serve(async (req) => {
     console.error('Mutual fund price ingestion error:', error)
     return new Response(JSON.stringify({
       success: false,
-      error: error.message,
+      error: error instanceof Error ? error.message : 'Unknown error',
       durationMs: Date.now() - startTime,
     }), {
       status: 500,
       headers: { 'Content-Type': 'application/json' },
     })
   }
-})
+  })
+}
+
+if (import.meta.main) {
+  serve((req) => handler(req))
+}

@@ -92,5 +92,7 @@ Setiap keputusan desain yang signifikan dan berpengaruh besar terhadap struktur 
 - [ADR-088](088-bibit-portfolio-api-v4-schema-migration.md) - Bibit Portfolio API v4 Schema Migration
 - [ADR-089](089-add-cash-wallet-tools-to-mcp-server.md) - Add Cash Wallet Tools to MCP Server
 - [ADR-090](090-link-cash-flow-to-wallet-id.md) - Link Cash Flow Entries to Wallets via wallet_id Foreign Key
+- [ADR-091](091-security-trust-boundaries.md) - Security Trust Boundaries for Tenant Data, Paid Jobs, OCR and MCP
+- [ADR-092](092-security-rescan-remediation.md) - Harden CI Supply Chain, Deployment Config, Price Snapshot Reads, Modal OCR Gate and Trusted Principal
 
 - [ADR-093](093-trusted-oauth-redirect-origin.md) - Use Trusted Origins for OAuth Initiation Redirects

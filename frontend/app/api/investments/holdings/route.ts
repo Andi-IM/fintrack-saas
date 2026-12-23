@@ -1,13 +1,16 @@
-import { getInvestmentRepository } from '@/lib/repositories/investments'
+import { authorizeInvestmentRequest } from '../_auth'
+import { vaultGuardResponse } from '@/lib/auth/vault-guard'
 import { ActionResponse } from '@/lib/actions/types'
 import type { Json } from '@/lib/database.types'
 
 export async function POST(request: Request): Promise<Response> {
+  const auth = await authorizeInvestmentRequest(request)
+  if (!auth.ok) return vaultGuardResponse(auth.failure)
+
   try {
     const body = await request.json()
-    const repo = getInvestmentRepository()
 
-    const holding = await repo.createHolding({
+    const holding = await auth.repo.createHolding({
       account_id: body.accountId,
       symbol: body.symbol,
       name: body.name,
@@ -25,11 +28,11 @@ export async function POST(request: Request): Promise<Response> {
     return new Response(JSON.stringify(response), {
       headers: { 'Content-Type': 'application/json' },
     })
-  } catch (error: any) {
-    console.error('Create holding API error:', error)
+  } catch (error: unknown) {
+    console.error('Create holding API error')
     const response: ActionResponse<null> = {
       success: false,
-      error: error.message || 'Failed to create holding',
+      error: error instanceof Error ? error.message : 'Failed to create holding',
     }
     return new Response(JSON.stringify(response), {
       status: 500,

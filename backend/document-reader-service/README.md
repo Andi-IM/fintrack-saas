@@ -66,6 +66,11 @@ uv run modal deploy main.py
 ```
 After deployment, Modal will provide a public web URL (e.g., `https://<your-username>-ocr-api.modal.run`).
 
+The endpoint uses Modal webhook proxy auth (`requires_proxy_auth=True`) and `max_containers=1`, so requests without a valid Modal proxy token are rejected by the platform before any GPU container starts. Operators must:
+1. Create a Modal workspace proxy token (Modal dashboard -> Settings -> Proxy Auth Tokens).
+2. Configure `OCR_MODAL_TOKEN_ID` and `OCR_MODAL_TOKEN_SECRET` as server-only environment variables in the Next.js deployment (never `NEXT_PUBLIC_*`).
+3. Redeploy the Modal app (`uv run modal deploy main.py`) and set a workspace spend limit.
+
 ---
 
 ## 🔌 API Reference
@@ -76,6 +81,8 @@ Uploads a document (PDF or Image) to be processed.
 #### **Request**
 - **Content-Type**: `multipart/form-data`
 - **Headers**:
+  - `Modal-Key`: Modal workspace proxy token id (required by the platform gate)
+  - `Modal-Secret`: Modal workspace proxy token secret (required by the platform gate)
   - `X-API-Key`: `your_secure_random_key_here` **OR**
   - `Authorization`: `Bearer your_secure_random_key_here`
 - **Body**:
@@ -141,6 +148,8 @@ OCR_API_KEY=your_secure_random_key_here
 ### Testing with curl (Bearer Token)
 ```bash
 curl -X POST \
+  -H "Modal-Key: your_modal_token_id" \
+  -H "Modal-Secret: your_modal_token_secret" \
   -H "Authorization: Bearer your_secure_random_key_here" \
   -F "file=@/path/to/document.pdf" \
   https://<your-username>-ocr-api.modal.run/
@@ -149,6 +158,8 @@ curl -X POST \
 ### Testing with curl (Custom Header)
 ```bash
 curl -X POST \
+  -H "Modal-Key: your_modal_token_id" \
+  -H "Modal-Secret: your_modal_token_secret" \
   -H "X-API-Key: your_secure_random_key_here" \
   -F "file=@/path/to/document.pdf" \
   https://<your-username>-ocr-api.modal.run/

@@ -1,16 +1,46 @@
-import { getInvestmentRepository } from '@/lib/repositories/investments'
+import { authorizeInvestmentRequest } from '../../_auth'
+import { vaultGuardResponse } from '@/lib/auth/vault-guard'
 import { ActionResponse } from '@/lib/actions/types'
+
+function notFound(): Response {
+  const response: ActionResponse<null> = {
+    success: false,
+    error: 'Transaction not found',
+  }
+  return new Response(JSON.stringify(response), {
+    status: 404,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
 
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ): Promise<Response> {
+  const auth = await authorizeInvestmentRequest(request)
+  if (!auth.ok) return vaultGuardResponse(auth.failure)
+
   try {
     const { id } = await params
     const body = await request.json()
-    const repo = getInvestmentRepository()
+    const repo = auth.repo
 
-    await repo.updateTransaction(id, {
+    const existing = await repo.findTransactionById(id)
+    if (!existing) return notFound()
+
+    const destination = await repo.findHoldingById(body.holdingId)
+    if (!destination) {
+      const response: ActionResponse<null> = {
+        success: false,
+        error: 'Holding not found',
+      }
+      return new Response(JSON.stringify(response), {
+        status: 404,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    }
+
+    const updated = await repo.updateTransaction(id, {
       holding_id: body.holdingId,
       type: body.type,
       quantity: body.quantity,
@@ -22,19 +52,22 @@ export async function PATCH(
       notes: body.notes ?? null,
       external_id: body.externalId ?? null,
     })
+    if (!updated) return notFound()
 
-    // Recalculate holding avg price
-    await repo.recalculateHoldingAvgPrice(body.holdingId)
+    await repo.recalculateHoldingAvgPrice(existing.holding_id)
+    if (updated.holding_id !== existing.holding_id) {
+      await repo.recalculateHoldingAvgPrice(updated.holding_id)
+    }
 
     const response: ActionResponse<void> = { success: true }
     return new Response(JSON.stringify(response), {
       headers: { 'Content-Type': 'application/json' },
     })
-  } catch (error: any) {
-    console.error('Update transaction API error:', error)
+  } catch (error: unknown) {
+    console.error('Update transaction API error')
     const response: ActionResponse<null> = {
       success: false,
-      error: error.message || 'Failed to update transaction',
+      error: error instanceof Error ? error.message : 'Failed to update transaction',
     }
     return new Response(JSON.stringify(response), {
       status: 500,
@@ -47,35 +80,30 @@ export async function DELETE(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ): Promise<Response> {
+  const auth = await authorizeInvestmentRequest(request)
+  if (!auth.ok) return vaultGuardResponse(auth.failure)
+
   try {
     const { id } = await params
-    const { searchParams } = new URL(request.url)
-    const holdingId = searchParams.get('holdingId')
-    const repo = getInvestmentRepository()
+    const repo = auth.repo
 
-    if (!holdingId) {
-      const response: ActionResponse<null> = {
-        success: false,
-        error: 'holdingId query parameter required',
-      }
-      return new Response(JSON.stringify(response), {
-        status: 400,
-        headers: { 'Content-Type': 'application/json' },
-      })
-    }
+    const existing = await repo.findTransactionById(id)
+    if (!existing) return notFound()
 
-    await repo.deleteTransaction(id)
-    await repo.recalculateHoldingAvgPrice(holdingId)
+    const deleted = await repo.deleteTransaction(id)
+    if (!deleted) return notFound()
+
+    await repo.recalculateHoldingAvgPrice(existing.holding_id)
 
     const response: ActionResponse<void> = { success: true }
     return new Response(JSON.stringify(response), {
       headers: { 'Content-Type': 'application/json' },
     })
-  } catch (error: any) {
-    console.error('Delete transaction API error:', error)
+  } catch (error: unknown) {
+    console.error('Delete transaction API error')
     const response: ActionResponse<null> = {
       success: false,
-      error: error.message || 'Failed to delete transaction',
+      error: error instanceof Error ? error.message : 'Failed to delete transaction',
     }
     return new Response(JSON.stringify(response), {
       status: 500,

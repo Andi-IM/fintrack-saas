@@ -263,8 +263,8 @@ export interface InvestmentRepository {
   findTransactionsByHolding(holdingId: string, limit?: number, offset?: number): Promise<InvestmentTransaction[]>
   findTransactionById(id: string): Promise<InvestmentTransaction | null>
   createTransaction(data: Omit<InvestmentTransaction, 'id' | 'created_at' | 'updated_at' | 'user_id' | 'total_amount'>): Promise<InvestmentTransaction>
-  updateTransaction(id: string, data: Partial<Omit<InvestmentTransaction, 'id' | 'created_at' | 'updated_at' | 'user_id' | 'total_amount'>>): Promise<void>
-  deleteTransaction(id: string): Promise<void>
+  updateTransaction(id: string, data: Partial<Omit<InvestmentTransaction, 'id' | 'created_at' | 'updated_at' | 'user_id' | 'total_amount'>>): Promise<InvestmentTransaction | null>
+  deleteTransaction(id: string): Promise<boolean>
 
   // Price Snapshots
   findLatestPrice(symbol: string, assetClass: string): Promise<InvestmentPriceSnapshot | null>

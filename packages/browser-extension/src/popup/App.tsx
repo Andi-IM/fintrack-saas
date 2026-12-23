@@ -1,4 +1,42 @@
 import { useState, useEffect } from 'react'
+import type { BibitPayload } from '../shared/validation'
+import {
+  CONFIRM_BIBIT_SYNC,
+  GET_PENDING_BIBIT_CAPTURE,
+  SYNC_ENDPOINT,
+} from '../shared/capture'
+
+interface PendingView {
+  captureId: string
+  data: BibitPayload
+}
+
+const API_KEY_PATTERN = /^ft_sync_[0-9a-f]{64}$/
+
+function formatRupiah(amount: number): string {
+  return new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    maximumFractionDigits: 0,
+  }).format(amount)
+}
+
+async function fetchStoredKey(): Promise<string> {
+  const stored = await chrome.storage.local.get(['fintrack_api_key'])
+  return typeof stored?.fintrack_api_key === 'string' ? stored.fintrack_api_key : ''
+}
+
+async function fetchPendingCapture(): Promise<PendingView | null> {
+  try {
+    const res = await chrome.runtime.sendMessage({ type: GET_PENDING_BIBIT_CAPTURE })
+    if (res?.success && typeof res.capture?.captureId === 'string' && res.capture.data) {
+      return { captureId: res.capture.captureId, data: res.capture.data as BibitPayload }
+    }
+  } catch {
+    // Background unavailable
+  }
+  return null
+}
 
 export function App() {
   const [apiKey, setApiKey] = useState<string>('')
@@ -6,52 +44,81 @@ export function App() {
   const [isEditing, setIsEditing] = useState<boolean>(false)
   const [statusMessage, setStatusMessage] = useState<{ text: string; type: 'success' | 'error' | '' }>({ text: '', type: '' })
   const [isLoading, setIsLoading] = useState<boolean>(true)
+  const [pending, setPending] = useState<PendingView | null>(null)
+  const [isSyncing, setIsSyncing] = useState<boolean>(false)
+  const [syncMessage, setSyncMessage] = useState<{ text: string; type: 'success' | 'error' | '' }>({ text: '', type: '' })
 
   useEffect(() => {
-    chrome.storage?.local?.get(['fintrack_api_key'], (res) => {
-      const stored = (res?.fintrack_api_key as string) || ''
-      setApiKey(stored)
-      setInputKey(stored)
+    let active = true
+    async function load() {
+      const [storedKey, capture] = await Promise.all([fetchStoredKey(), fetchPendingCapture()])
+      if (!active) return
+      setApiKey(storedKey)
+      setInputKey(storedKey)
+      setPending(capture)
       setIsLoading(false)
-    })
+    }
+    void load()
+    return () => {
+      active = false
+    }
   }, [])
 
-  const handleSaveKey = () => {
+  const handleSaveKey = async () => {
     const trimmed = inputKey.trim()
     if (!trimmed) {
       setStatusMessage({ text: 'API Key tidak boleh kosong.', type: 'error' })
       return
     }
-
-    if (!trimmed.startsWith('ft_sync_')) {
-      setStatusMessage({ text: 'Format tidak valid. Key harus diawali "ft_sync_".', type: 'error' })
+    if (!API_KEY_PATTERN.test(trimmed)) {
+      setStatusMessage({ text: 'Format tidak valid. Key harus diawali "ft_sync_" dan diikuti 64 karakter heksadesimal.', type: 'error' })
       return
     }
-
-    chrome.storage?.local?.set({ fintrack_api_key: trimmed }, () => {
-      setApiKey(trimmed)
-      setIsEditing(false)
-      setStatusMessage({ text: 'API Key berhasil disimpan!', type: 'success' })
-      setTimeout(() => setStatusMessage({ text: '', type: '' }), 3000)
-    })
+    await chrome.storage.local.set({ fintrack_api_key: trimmed })
+    setApiKey(trimmed)
+    setIsEditing(false)
+    setStatusMessage({ text: 'API Key berhasil disimpan!', type: 'success' })
   }
 
-  const handleDisconnect = () => {
-    chrome.storage?.local?.remove(['fintrack_api_key'], () => {
-      setApiKey('')
-      setInputKey('')
-      setIsEditing(false)
-      setStatusMessage({ text: 'Koneksi API Key diputuskan.', type: 'success' })
-      setTimeout(() => setStatusMessage({ text: '', type: '' }), 3000)
-    })
+  const handleDisconnect = async () => {
+    await chrome.storage.local.remove(['fintrack_api_key'])
+    setApiKey('')
+    setInputKey('')
+    setIsEditing(false)
+    setStatusMessage({ text: 'Koneksi API Key diputuskan.', type: 'success' })
   }
 
   const handleOpenApp = () => {
-    chrome.tabs.create({ url: 'https://fintrek.web.id/investments' })
+    void chrome.tabs.create({ url: 'https://fintrek.web.id/investments' })
   }
 
   const handleOpenSettings = () => {
-    chrome.tabs.create({ url: 'https://fintrek.web.id/investments/settings' })
+    void chrome.tabs.create({ url: 'https://fintrek.web.id/investments/settings' })
+  }
+
+  const handleConfirmSync = async () => {
+    if (!pending || isSyncing) return
+    setIsSyncing(true)
+    setSyncMessage({ text: 'Menyinkronkan...', type: '' })
+    try {
+      const res = await chrome.runtime.sendMessage({
+        type: CONFIRM_BIBIT_SYNC,
+        captureId: pending.captureId,
+      })
+      if (res?.success) {
+        setPending(null)
+        setSyncMessage({ text: 'Berhasil disinkronkan ke FinTrack.', type: 'success' })
+        return
+      }
+      setSyncMessage({ text: res?.error || 'Sinkronisasi gagal.', type: 'error' })
+      if (res?.stale) {
+        setPending(await fetchPendingCapture())
+      }
+    } catch {
+      setSyncMessage({ text: 'Gagal menghubungi ekstensi. Muat ulang popup.', type: 'error' })
+    } finally {
+      setIsSyncing(false)
+    }
   }
 
   if (isLoading) {
@@ -62,7 +129,7 @@ export function App() {
     )
   }
 
-  const isConnected = !!apiKey && apiKey.startsWith('ft_sync_')
+  const isConnected = API_KEY_PATTERN.test(apiKey)
 
   return (
     <div style={{
@@ -171,7 +238,7 @@ export function App() {
 
           <div style={{ display: 'flex', gap: '8px' }}>
             <button
-              onClick={handleSaveKey}
+              onClick={() => void handleSaveKey()}
               style={{
                 flex: 1,
                 padding: '8px 12px',
@@ -209,7 +276,7 @@ export function App() {
 
             {isConnected && isEditing && (
               <button
-                onClick={handleDisconnect}
+                onClick={() => void handleDisconnect()}
                 style={{
                   padding: '8px 10px',
                   backgroundColor: '#fee2e2',
@@ -252,6 +319,88 @@ export function App() {
           {statusMessage.text}
         </div>
       )}
+
+      {/* Pending Bibit Capture Review */}
+      <div style={{
+        padding: '12px 14px',
+        borderRadius: '10px',
+        border: '1px solid #e2e8f0',
+        backgroundColor: '#f8fafc',
+        marginBottom: '16px',
+        fontSize: '11px'
+      }}>
+        <div style={{ fontWeight: '700', fontSize: '12px', color: '#1e1b4b', marginBottom: '6px' }}>
+          Data Bibit Tertangkap
+        </div>
+        {pending ? (
+          <>
+            <div style={{ color: '#475569', marginBottom: '4px' }}>
+              Nilai Portofolio: <strong>{formatRupiah(pending.data.data.marketvalue)}</strong>
+            </div>
+            <div style={{ color: '#475569', marginBottom: '4px' }}>
+              Profit/Loss: <strong>{formatRupiah(pending.data.data.profitloss)}</strong>
+            </div>
+            <div style={{ color: '#475569', marginBottom: '4px' }}>
+              Saldo RDN: <strong>{typeof pending.data.data.trading_balance === 'number' ? formatRupiah(pending.data.data.trading_balance) : 'Tidak terdeteksi'}</strong>
+            </div>
+            <div style={{ color: '#475569', marginBottom: '4px' }}>
+              Tujuan: <span style={{ fontFamily: 'monospace' }}>{SYNC_ENDPOINT}</span>
+            </div>
+            <div style={{ maxHeight: '120px', overflowY: 'auto', margin: '6px 0', borderTop: '1px solid #e2e8f0', paddingTop: '6px' }}>
+              {pending.data.data.result.map((holding, index) => (
+                <div key={`${holding.id}-${index}`} style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', color: '#334155', padding: '2px 0' }}>
+                  <span style={{ overflowWrap: 'anywhere' }}>
+                    {holding.name}
+                    {holding.symbol ? ` (${holding.symbol})` : ''}
+                  </span>
+                  <span style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                    {formatRupiah(holding.marketvalue)}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <button
+              onClick={() => void handleConfirmSync()}
+              disabled={isSyncing || !isConnected}
+              style={{
+                width: '100%',
+                marginTop: '8px',
+                padding: '9px 12px',
+                backgroundColor: isSyncing || !isConnected ? '#a5b4fc' : '#4f46e5',
+                color: '#ffffff',
+                border: 'none',
+                borderRadius: '8px',
+                fontSize: '12px',
+                fontWeight: '600',
+                cursor: isSyncing || !isConnected ? 'not-allowed' : 'pointer'
+              }}
+            >
+              {isSyncing ? 'Menyinkronkan...' : 'Sinkronkan ke FinTrack'}
+            </button>
+            {!isConnected && (
+              <div style={{ color: '#b45309', marginTop: '6px' }}>
+                Atur FinTrack Sync Key terlebih dahulu sebelum menyinkronkan.
+              </div>
+            )}
+          </>
+        ) : (
+          <div style={{ color: '#64748b' }}>
+            Belum ada data Bibit di tab aktif. Buka app.bibit.id lalu muat ulang halaman portofolio.
+          </div>
+        )}
+        {syncMessage.text && (
+          <div style={{
+            marginTop: '8px',
+            padding: '6px 8px',
+            borderRadius: '6px',
+            backgroundColor: syncMessage.type === 'success' ? '#f0fdf4' : syncMessage.type === 'error' ? '#fef2f2' : '#eef2ff',
+            color: syncMessage.type === 'success' ? '#16a34a' : syncMessage.type === 'error' ? '#dc2626' : '#4338ca',
+            border: `1px solid ${syncMessage.type === 'success' ? '#bbf7d0' : syncMessage.type === 'error' ? '#fecaca' : '#c7d2fe'}`
+          }}>
+            {syncMessage.text}
+          </div>
+        )}
+      </div>
 
       {/* Main Action Button */}
       <button

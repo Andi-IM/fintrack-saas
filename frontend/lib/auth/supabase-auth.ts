@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import type { User } from '@supabase/supabase-js'
 import { AuthService } from './types'
 import { createClient } from '@/lib/supabase/server'
 import { updateSession as supabaseUpdateSession } from '@/lib/supabase/middleware'
@@ -16,40 +17,37 @@ export class SupabaseAuthService implements AuthService {
     })
 
     if (error) {
-      console.error('Github auth error:', error)
+      console.error('Github auth error:', error.message)
       redirect('/login?message=Autentikasi%20gagal.%20Silakan%20coba%20lagi.')
     }
 
     if (data.url) {
-      console.log('Redirect to:', data.url)
       redirect(data.url)
     }
   }
 
-  async loginWithPassword(email: string, password: string): Promise<{ error: any }> {
+  async loginWithPassword(email: string, password: string): Promise<{ error: unknown; user: User | null }> {
     const supabase = await createClient()
-    const { error } = await supabase.auth.signInWithPassword({
+    const { data, error } = await supabase.auth.signInWithPassword({
       email,
       password,
     })
-    return { error }
+    return { error, user: data?.user ?? null }
   }
 
-  async signUpWithPassword(email: string, password: string): Promise<{ error: any }> {
+  async signOut(): Promise<void> {
     const supabase = await createClient()
-    const { error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        emailRedirectTo: `${process.env.APP_URL || 'http://localhost:3000'}/auth/callback`,
-      },
-    })
-    return { error }
+    await supabase.auth.signOut()
+  }
+
+  async isVaultMember(): Promise<{ data: boolean | null; error: unknown }> {
+    const supabase = await createClient()
+    const { data, error } = await supabase.rpc('is_fintrack_vault_member')
+    return { data: typeof data === 'boolean' ? data : null, error }
   }
 
   async logout(): Promise<void> {
-    const supabase = await createClient()
-    await supabase.auth.signOut()
+    await this.signOut()
     redirect('/login')
   }
 

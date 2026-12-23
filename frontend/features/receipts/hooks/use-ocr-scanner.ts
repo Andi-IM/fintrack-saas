@@ -8,6 +8,7 @@ export function useOcrScanner(scanContext: 'Receipt' | 'BankStatement') {
     setScanStatus,
     setScanProgress,
     setScanResult,
+    setScanToken,
     setErrorMessage,
   } = useScanStore()
 
@@ -15,6 +16,7 @@ export function useOcrScanner(scanContext: 'Receipt' | 'BankStatement') {
     if (!fileToScan) return
     setScanStatus('scanning')
     setScanProgress(0)
+    setScanToken(null)
     setErrorMessage(null)
 
     // Animate progress up to 90% while waiting for API response
@@ -43,7 +45,9 @@ export function useOcrScanner(scanContext: 'Receipt' | 'BankStatement') {
       setScanProgress(100)
 
       if (result.success) {
-        setScanResult(result.data ?? null)
+        const { scanToken, ...ocrResult } = result.data ?? {}
+        setScanResult(result.data ? ocrResult : null)
+        setScanToken(scanToken ?? null)
         setScanStatus('success')
       } else {
         setScanStatus('error')
