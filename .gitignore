@@ -26,3 +26,7 @@ supabase/.temp/
 
 .vercel
 .env*
+
+# Local Supabase Auth user exports (contain PII)
+/u.json
+/users.json
