@@ -93,3 +93,4 @@ Setiap keputusan desain yang signifikan dan berpengaruh besar terhadap struktur 
 - [ADR-089](089-add-cash-wallet-tools-to-mcp-server.md) - Add Cash Wallet Tools to MCP Server
 - [ADR-090](090-link-cash-flow-to-wallet-id.md) - Link Cash Flow Entries to Wallets via wallet_id Foreign Key
 
+- [ADR-093](093-trusted-oauth-redirect-origin.md) - Use Trusted Origins for OAuth Initiation Redirects
