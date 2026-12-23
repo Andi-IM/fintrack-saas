@@ -29,6 +29,8 @@ describe('useOcrScanner', () => {
     setScanResult: vi.fn(),
     setScanToken: vi.fn(),
     setPilotJobId: vi.fn(),
+    setPilotJobPhase: vi.fn(),
+    setPilotStartedAt: vi.fn(),
     setErrorMessage: vi.fn(),
   }
 
@@ -232,6 +234,14 @@ describe('useOcrScanner', () => {
       })
 
       expect(mockStore.setPilotJobId).toHaveBeenCalledWith(jobId)
+      expect(mockStore.setPilotStartedAt).toHaveBeenCalledWith(expect.any(Number))
+      // queued at start and on pending, reading once claimed, cleared on done
+      expect(mockStore.setPilotJobPhase.mock.calls.map((c) => c[0])).toEqual([
+        'queued',
+        'queued',
+        'reading',
+        null,
+      ])
       expect(getStatementReaderJob).toHaveBeenCalledTimes(3)
       expect(mockStore.setScanResult).toHaveBeenCalledWith({ bank: 'BSI', items: [] })
       expect(mockStore.setScanToken).toHaveBeenCalledWith(null)

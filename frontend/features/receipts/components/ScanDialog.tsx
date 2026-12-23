@@ -18,6 +18,8 @@ export function ScanDialog({ scanContext }: { scanContext: 'Receipt' | 'BankStat
   const {
     fileToScan,
     scanStatus,
+    pilotJobPhase,
+    pilotStartedAt,
     scanProgress,
     scanResult,
     errorMessage,
@@ -29,6 +31,18 @@ export function ScanDialog({ scanContext }: { scanContext: 'Receipt' | 'BankStat
 
   const { handleProcessScan, handleProcessPilotScan } = useOcrScanner(scanContext)
   const [pilotAvailable, setPilotAvailable] = useState(false)
+  const [pilotElapsedSeconds, setPilotElapsedSeconds] = useState(0)
+
+  // Tick the elapsed timer while a pilot job is queued or being read, so the
+  // waiting state visibly progresses instead of looking stuck.
+  useEffect(() => {
+    if (scanStatus !== 'waiting' || pilotStartedAt === null) return
+    const update = () =>
+      setPilotElapsedSeconds(Math.max(0, Math.floor((Date.now() - pilotStartedAt) / 1000)))
+    update()
+    const interval = setInterval(update, 1000)
+    return () => clearInterval(interval)
+  }, [scanStatus, pilotStartedAt])
 
   // ADR-094 pilot is opt-in per account (server-side allowlist). When it is
   // off, this stays false and the dialog behaves exactly as before.
@@ -166,10 +180,19 @@ export function ScanDialog({ scanContext }: { scanContext: 'Receipt' | 'BankStat
             aria-live="polite"
             aria-label="Waiting for statement reader"
           >
-            <p className="text-sm font-bold text-slate-800">Menunggu Statement Reader…</p>
+            <p className="text-sm font-bold text-slate-800">
+              {pilotJobPhase === 'reading'
+                ? 'Sedang dibaca…'
+                : 'Mengantre di Statement Reader…'}
+            </p>
             <p className="text-xs text-slate-500">
-              E-statement sedang dibaca secara asinkron. Halaman ini akan menampilkan
-              hasil review begitu selesai; jangan tutup tab ini.
+              {pilotJobPhase === 'reading'
+                ? 'E-statement sudah diambil dan sedang dibaca. Hasil review akan muncul di halaman ini begitu selesai; jangan tutup tab ini.'
+                : 'Job sudah terkirim dan menunggu diambil pembaca. Status akan berubah begitu pembacaan dimulai; jangan tutup tab ini.'}
+            </p>
+            <p className="text-xs font-medium text-indigo-600" aria-label="Elapsed time">
+              {Math.floor(pilotElapsedSeconds / 60)}:
+              {String(pilotElapsedSeconds % 60).padStart(2, '0')} berjalan
             </p>
           </div>
         )}

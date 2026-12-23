@@ -58,6 +58,8 @@ describe('ScanDialog Component', () => {
     setScanResult: vi.fn(),
     setScanToken: vi.fn(),
     setPilotJobId: vi.fn(),
+    setPilotJobPhase: vi.fn(),
+    setPilotStartedAt: vi.fn(),
     setErrorMessage: vi.fn(),
     resetScan: vi.fn(),
     updateScanResultItem: vi.fn(),
@@ -415,6 +417,8 @@ describe('ScanDialog statement reader pilot (ADR-094)', () => {
     scanResult: null,
     scanToken: null,
     pilotJobId: null,
+    pilotJobPhase: null,
+    pilotStartedAt: null,
     errorMessage: '',
     setFileToScan: vi.fn(),
     setScanStatus: vi.fn(),
@@ -422,6 +426,8 @@ describe('ScanDialog statement reader pilot (ADR-094)', () => {
     setScanResult: vi.fn(),
     setScanToken: vi.fn(),
     setPilotJobId: vi.fn(),
+    setPilotJobPhase: vi.fn(),
+    setPilotStartedAt: vi.fn(),
     setErrorMessage: vi.fn(),
     resetScan: vi.fn(),
     updateScanResultItem: vi.fn(),
@@ -476,10 +482,12 @@ describe('ScanDialog statement reader pilot (ADR-094)', () => {
     expect(screen.queryByRole('button', { name: /Baca via Statement Reader/i })).toBeNull()
   })
 
-  it('shows the waiting state while the pilot job runs', async () => {
+  it('shows the queued phase while the pilot job waits to be claimed', async () => {
     vi.mocked(useScanStore).mockReturnValue({
       ...pilotStore,
       scanStatus: 'waiting',
+      pilotJobPhase: 'queued',
+      pilotStartedAt: Date.now() - 65_000,
     } as any)
     vi.mocked(isStatementReaderPilotAvailable).mockResolvedValue({
       success: true,
@@ -489,6 +497,26 @@ describe('ScanDialog statement reader pilot (ADR-094)', () => {
     render(<ScanDialog scanContext="BankStatement" />)
 
     expect(await screen.findByLabelText('Waiting for statement reader')).toBeInTheDocument()
-    expect(screen.getByText(/Menunggu Statement Reader/i)).toBeInTheDocument()
+    expect(screen.getByText(/Mengantre di Statement Reader/i)).toBeInTheDocument()
+    expect(screen.getByText(/1:05 berjalan/i)).toBeInTheDocument()
+  })
+
+  it('shows the reading phase once the worker has claimed the job', async () => {
+    vi.mocked(useScanStore).mockReturnValue({
+      ...pilotStore,
+      scanStatus: 'waiting',
+      pilotJobPhase: 'reading',
+      pilotStartedAt: Date.now(),
+    } as any)
+    vi.mocked(isStatementReaderPilotAvailable).mockResolvedValue({
+      success: true,
+      data: { available: true },
+    } as any)
+
+    render(<ScanDialog scanContext="BankStatement" />)
+
+    expect(await screen.findByLabelText('Waiting for statement reader')).toBeInTheDocument()
+    expect(screen.getByText('Sedang dibaca…')).toBeInTheDocument()
+    expect(screen.queryByText(/Mengantre/i)).toBeNull()
   })
 })
