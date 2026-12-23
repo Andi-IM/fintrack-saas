@@ -80,6 +80,7 @@ jobs:
         report_type: test_results
 
     - name: Upload coverage to Codecov
+      if: github.actor != 'dependabot[bot]'
       uses: codecov/codecov-action@v7
       with:
         token: ${{ secrets.CODECOV_TOKEN }}
