@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { getStatementYearKey, groupStatementsByYear } from '@/lib/utils/statement-period'
 import {
   getGroupedBankStatements,
   getFileUrl,
@@ -18,6 +19,7 @@ export interface UseBankStatementsReturn {
   loading: boolean
   expandedBanks: string[]
   expandedPeriods: string[]
+  expandedYears: string[]
   editingItem: { statementId: string; item: Tables<'bank_statement_items'> } | null
   addingToStatement: string | null
   activeMobileItem: { statementId: string; item: Tables<'bank_statement_items'> } | null
@@ -27,6 +29,7 @@ export interface UseBankStatementsReturn {
   addItemMutation: ReturnType<typeof useMutation<void, Error, { statementId: string; data: ItemFormData }>>
   toggleBank: (bank: string) => void
   togglePeriod: (id: string) => void
+  toggleYear: (key: string) => void
   setEditingItem: (value: { statementId: string; item: Tables<'bank_statement_items'> } | null) => void
   setAddingToStatement: (value: string | null) => void
   setActiveMobileItem: (value: { statementId: string; item: Tables<'bank_statement_items'> } | null) => void
@@ -40,6 +43,8 @@ export function useBankStatements(): UseBankStatementsReturn {
   // null = user has not toggled yet, so the first bank group is expanded by default
   const [userExpandedBanks, setUserExpandedBanks] = useState<string[] | null>(null)
   const [expandedPeriods, setExpandedPeriods] = useState<string[]>([])
+  // null = user has not toggled yet, so the latest year of each bank is expanded by default
+  const [userExpandedYears, setUserExpandedYears] = useState<string[] | null>(null)
   const [editingItem, setEditingItem] = useState<{ statementId: string; item: Tables<'bank_statement_items'> } | null>(null)
   const [addingToStatement, setAddingToStatement] = useState<string | null>(null)
   const [activeMobileItem, setActiveMobileItem] = useState<{ statementId: string; item: Tables<'bank_statement_items'> } | null>(null)
@@ -55,6 +60,16 @@ export function useBankStatements(): UseBankStatementsReturn {
 
   const firstBank = groupedData ? Object.keys(groupedData)[0] : undefined
   const expandedBanks = userExpandedBanks ?? (firstBank ? [firstBank] : [])
+
+  const defaultExpandedYears = useMemo(
+    () =>
+      Object.entries(groupedData ?? {}).flatMap(([bank, statements]) => {
+        const [latest] = groupStatementsByYear(statements)
+        return latest ? [getStatementYearKey(bank, latest.year)] : []
+      }),
+    [groupedData],
+  )
+  const expandedYears = userExpandedYears ?? defaultExpandedYears
 
   const invalidateAll = () => {
     queryClient.invalidateQueries({ queryKey: ['bank-statements'] })
@@ -110,6 +125,13 @@ export function useBankStatements(): UseBankStatementsReturn {
     setUserExpandedBanks(prev => {
       const current = prev ?? expandedBanks
       return current.includes(bank) ? current.filter(b => b !== bank) : [...current, bank]
+    })
+  }
+
+  const toggleYear = (key: string) => {
+    setUserExpandedYears(prev => {
+      const current = prev ?? defaultExpandedYears
+      return current.includes(key) ? current.filter(y => y !== key) : [...current, key]
     })
   }
 
@@ -180,6 +202,7 @@ export function useBankStatements(): UseBankStatementsReturn {
     loading,
     expandedBanks,
     expandedPeriods,
+    expandedYears,
     editingItem,
     addingToStatement,
     activeMobileItem,
@@ -189,6 +212,7 @@ export function useBankStatements(): UseBankStatementsReturn {
     addItemMutation,
     toggleBank,
     togglePeriod,
+    toggleYear,
     setEditingItem,
     setAddingToStatement,
     setActiveMobileItem,

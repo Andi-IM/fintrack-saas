@@ -3,9 +3,26 @@ import {
   assertStatementPeriodDate,
   formatStatementPeriodInputDate,
   getPeriodRange,
+  groupStatementsByYear,
   isStatementPeriodDate,
   normalizeStatementPeriodToDate,
 } from '@/lib/utils/statement-period'
+
+describe('groupStatementsByYear', () => {
+  it('groups by year descending, keeps order within a year, and puts unknown periods last', () => {
+    const groups = groupStatementsByYear([
+      { id: 'a', statement_period: '2026-06-01' },
+      { id: 'b', statement_period: '2026-01-01' },
+      { id: 'c', statement_period: 'garbage' },
+      { id: 'd', statement_period: 'Dec 2025' },
+      { id: 'e', statement_period: '2026-03-01' },
+    ])
+
+    expect(groups.map((g) => g.year)).toEqual([2026, 2025, null])
+    expect(groups[0].statements.map((s) => s.id)).toEqual(['a', 'b', 'e'])
+    expect(groups[2].statements.map((s) => s.id)).toEqual(['c'])
+  })
+})
 
 describe('statement period utils', () => {
   it('accepts forward statement ranges', () => {
