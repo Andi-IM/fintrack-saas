@@ -28,6 +28,7 @@ INSERT INTO public.accounts (
 
 SELECT set_config('request.jwt.claim.role', 'service_role', true);
 SELECT set_config('request.jwt.claim.sub', '', true);
+SELECT set_config('request.jwt.claims', '{"role":"service_role","sub":""}', true);
 
 -- Receipt: a deleted receipt leaves a tombstone; retry does not recreate it.
 SELECT public.save_receipt_with_items(

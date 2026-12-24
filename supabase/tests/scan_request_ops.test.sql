@@ -30,6 +30,7 @@ INSERT INTO public.accounts (
 -- Owner A saves a receipt with request key R1 (service_role bypasses vault).
 SELECT set_config('request.jwt.claim.role', 'service_role', true);
 SELECT set_config('request.jwt.claim.sub', '', true);
+SELECT set_config('request.jwt.claims', '{"role":"service_role","sub":""}', true);
 
 CREATE TEMP TABLE scan_ops_first ON COMMIT DROP AS
 SELECT public.save_receipt_with_items(
@@ -138,6 +139,28 @@ SELECT throws_ok(
   'new key for an existing account and month is rejected'
 );
 
+-- The period guard is per account: the same month on a second account is allowed.
+INSERT INTO public.accounts (
+  id, user_id, type, institution_name, display_name, currency,
+  opening_balance, opening_balance_at, metadata
+) VALUES (
+  '60000000-0000-4000-8000-000000000002',
+  'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'bank', 'Mandiri', 'Mandiri', 'IDR',
+  0, '2026-01-01T00:00:00Z', '{}'::jsonb
+);
+
+SELECT isnt(
+  public.save_bank_statement_with_items(
+    'cccccccc-cccc-4ccc-8ccc-cccccccccccc'::uuid,
+    '80000000-0000-4000-8000-000000000006'::uuid,
+    repeat('f', 64),
+    '{"account_id":"60000000-0000-4000-8000-000000000002","statement_period":"2026-06-01","file_path":"cccccccc-cccc-4ccc-8ccc-cccccccccccc/mandiri_2026-06-01.pdf","opening_balance":0,"closing_balance":0}'::jsonb,
+    '[]'::jsonb
+  )->>'statement_id',
+  NULL,
+  'same period on a different account for the same owner is accepted'
+);
+
 -- Coverage range must contain the statement period; nothing is deleted.
 SELECT throws_ok(
   $$SELECT public.save_bank_statement_with_items(
@@ -194,6 +217,7 @@ SELECT is(
 -- Cross-owner denial: user B cannot write or replay under user A's id.
 SELECT set_config('request.jwt.claim.role', 'authenticated', true);
 SELECT set_config('request.jwt.claim.sub', 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', true);
+SELECT set_config('request.jwt.claims', '{"role":"authenticated","sub":"dddddddd-dddd-4ddd-8ddd-dddddddddddd"}', true);
 SET LOCAL ROLE authenticated;
 
 SELECT throws_ok(
