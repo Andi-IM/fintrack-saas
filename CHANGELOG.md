@@ -1,3 +1,13 @@
+# [1.38.0-rc.4](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.3...v1.38.0-rc.4) (2026-12-24)
+
+
+### Bug Fixes
+
+* **ui:** keep dark-mode surfaces readable under semantic text tokens ([115a0df](https://github.com/Andi-IM/fintrack-saas/commit/115a0dfcd93411cdab4853ea66b7d57228eb2f80)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+* **ui:** use decimal-safe MoneyInput for account, transfer and receipt amounts ([fa1301e](https://github.com/Andi-IM/fintrack-saas/commit/fa1301e749ee954ad80da5cf93645c0b51514e76)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+* **ui:** use decimal-safe MoneyInput for statement items and investment amounts ([9822d9b](https://github.com/Andi-IM/fintrack-saas/commit/9822d9b890db4e944fb8fc40a7b1384108b379a0)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+* **ui:** use semantic tokens for dark-mode text and surfaces ([e15191a](https://github.com/Andi-IM/fintrack-saas/commit/e15191a350702437f8fc0b09d0977ac94661ee60)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
 # [1.38.0-rc.3](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.2...v1.38.0-rc.3) (2026-12-24)
 
 
