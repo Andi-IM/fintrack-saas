@@ -1,3 +1,10 @@
+# [1.38.0-rc.23](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.22...v1.38.0-rc.23) (2026-12-24)
+
+
+### Bug Fixes
+
+* **db:** keep request ledger tombstones when committed rows are removed ([30b4a8c](https://github.com/Andi-IM/fintrack-saas/commit/30b4a8c1e826188942cc5fb9fead1ad418c2d850)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
 # [1.38.0-rc.22](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.21...v1.38.0-rc.22) (2026-12-24)
 
 
