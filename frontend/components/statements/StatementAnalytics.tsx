@@ -65,7 +65,7 @@ function OverviewCards({ data }: { data: StatementAnalyticsData }) {
             <TrendingUp className="w-4 h-4 mr-2 text-emerald-500" />
             Total Income
           </p>
-          <p className="text-2xl xl:text-3xl font-bold tracking-tight text-emerald-700">
+          <p className="text-2xl xl:text-3xl font-bold tracking-tight text-emerald-700 dark:text-emerald-400">
             {formatCurrency(data.totalIncome)}
           </p>
           <p className="text-xs text-muted-foreground mt-1">
@@ -223,7 +223,7 @@ function BalanceChart({ data }: { data: StatementAnalyticsData }) {
                   {txs.map((tx, i) => (
                     <div key={i} className="flex justify-between gap-2 text-[11px]">
                       <span className="text-muted-foreground truncate">{tx.description}</span>
-                      <span className={tx.type === 'income' ? 'text-emerald-700 font-mono shrink-0' : 'text-rose-700 font-mono shrink-0'}>
+                      <span className={tx.type === 'income' ? 'text-emerald-700 dark:text-emerald-400 font-mono shrink-0' : 'text-rose-700 dark:text-rose-400 font-mono shrink-0'}>
                         {tx.type === 'income' ? '+' : '-'}{formatCurrency(tx.amount)}
                       </span>
                     </div>

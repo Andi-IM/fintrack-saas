@@ -137,7 +137,7 @@ export function OverviewCards({
             </span>
             <TrendBadge trend={incomeTrend} />
           </div>
-          <CardTitle className="text-2xl xl:text-3xl font-bold tracking-tight text-emerald-700">{formatCurrency(realIncome)}</CardTitle>
+          <CardTitle className="text-2xl xl:text-3xl font-bold tracking-tight text-emerald-700 dark:text-emerald-400">{formatCurrency(realIncome)}</CardTitle>
           {hasTransfers && (
             <p className="flex items-center gap-1 text-[11px] text-muted-foreground mt-1">
               <ArrowLeftRight className="w-3 h-3" /> Pemindahan masuk: {formatCurrency(transferIn)}
