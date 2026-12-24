@@ -9,7 +9,7 @@
     "lint": "oxlint",
     "test": "vitest run --coverage",
     "test:watch": "vitest",
-    "test:perf": "lhci autorun",
+    "test:perf": "node scripts/lhci-production.js",
     "test:alternated": "cd e2e && node scripts/run-alternated-tests.js",
     "clean": "next clean"
   },
