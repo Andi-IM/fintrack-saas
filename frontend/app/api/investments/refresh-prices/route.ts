@@ -60,6 +60,18 @@ function isUsableIngestionSecret(secret: string | undefined): secret is string {
   return !JWT_SHAPE.test(secret)
 }
 
+/**
+ * An ingestion run counts only when it reports success and wrote at least one price.
+ * The IDX function returns success even when it upserted no symbol.
+ */
+function isSuccessfulIngestion(body: unknown): boolean {
+  if (typeof body !== 'object' || body === null) return false
+  const result = body as { success?: unknown; updated?: unknown; totalSymbols?: unknown }
+  if (result.success !== true) return false
+  if (typeof result.totalSymbols === 'number' && result.totalSymbols > 0 && result.updated === 0) return false
+  return true
+}
+
 async function triggerFunction(
   functionsUrl: string,
   functionName: string,
@@ -75,7 +87,8 @@ async function triggerFunction(
       body: '{}',
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     })
-    if (!response.ok) {
+    const body: unknown = await response.json().catch(() => null)
+    if (!response.ok || !isSuccessfulIngestion(body)) {
       console.error('Price ingestion function failed', functionName, response.status)
       return false
     }

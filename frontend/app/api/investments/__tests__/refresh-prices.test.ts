@@ -58,7 +58,7 @@ beforeEach(() => {
     data: [{ asset_class: 'equity' }, { asset_class: 'crypto' }, { asset_class: 'cash' }],
     error: null,
   })
-  fetchMock = vi.fn(async () => new Response('{"ok":true}', { status: 200 }))
+  fetchMock = vi.fn(async () => new Response('{"success":true}', { status: 200 }))
   vi.stubGlobal('fetch', fetchMock)
   const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
   // Restored after each test through vi.restoreAllMocks in afterEach.
@@ -149,7 +149,7 @@ describe('POST /api/investments/refresh-prices', () => {
       if (String(url).endsWith('price-ingestion-crypto')) {
         return new Response('provider internal stack', { status: 502 })
       }
-      return new Response('{}', { status: 200 })
+      return new Response('{"success":true}', { status: 200 })
     })
     const response = await refreshPrices(postRequest(`Bearer ${JOB_SECRET}`))
     expect(response.status).toBe(502)
@@ -157,5 +157,18 @@ describe('POST /api/investments/refresh-prices', () => {
     expect(body.success).toBe(false)
     expect(body.data.failed).toEqual(['price-ingestion-crypto'])
     expect(JSON.stringify(body)).not.toContain('provider internal stack')
+  })
+
+  it('treats a 200 without success, or an IDX run that wrote no prices, as failed', async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).endsWith('price-ingestion-idx')) {
+        return new Response(JSON.stringify({ success: true, updated: 0, totalSymbols: 3 }), { status: 200 })
+      }
+      return new Response('{"ok":true}', { status: 200 })
+    })
+    const response = await refreshPrices(postRequest(`Bearer ${JOB_SECRET}`))
+    expect(response.status).toBe(502)
+    const body = await response.json()
+    expect(body.data.failed).toEqual(['price-ingestion-idx', 'price-ingestion-crypto'])
   })
 })
