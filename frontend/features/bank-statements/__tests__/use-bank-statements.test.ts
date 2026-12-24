@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, waitFor, act } from '@testing-library/react'
 import React from 'react'
+import { toast } from 'sonner'
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useBankStatements } from '@/features/bank-statements/hooks/use-bank-statements'
@@ -20,6 +21,10 @@ vi.mock('@/features/bank-statements/actions/statements', () => ({
   updateStatementItem: vi.fn(),
   deleteStatementItem: vi.fn(),
   addStatementItem: vi.fn(),
+}))
+
+vi.mock('sonner', () => ({
+  toast: { error: vi.fn(), success: vi.fn() },
 }))
 
 const mockStatement = {
@@ -140,11 +145,10 @@ describe('useBankStatements hook', () => {
     vi.restoreAllMocks()
   })
 
-  it('deleteMutation onError shows alert on failure', async () => {
+  it('deleteMutation onError shows toast on failure', async () => {
     vi.mocked(getGroupedBankStatements).mockResolvedValue({ success: true, data: mockGroupedData as any })
     vi.mocked(deleteBankStatement).mockResolvedValue({ success: false, error: 'Delete failed' })
     vi.spyOn(window, 'confirm').mockReturnValue(true)
-    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {})
 
     const { result } = renderHook(() => useBankStatements(), { wrapper: makeWrapper() })
     await waitFor(() => expect(result.current.loading).toBe(false))
@@ -152,7 +156,7 @@ describe('useBankStatements hook', () => {
     const fakeEvent = { stopPropagation: vi.fn() } as any
     act(() => result.current.handleDeleteStatement(fakeEvent, 'stmt-1', 'statements/test.pdf'))
 
-    await waitFor(() => expect(alertSpy).toHaveBeenCalledWith('Delete failed'))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Could not delete the statement. Try again.'))
     vi.restoreAllMocks()
   })
 
@@ -187,11 +191,10 @@ describe('useBankStatements hook', () => {
     vi.restoreAllMocks()
   })
 
-  it('deleteItemMutation onError shows alert on failure', async () => {
+  it('deleteItemMutation onError shows toast on failure', async () => {
     vi.mocked(getGroupedBankStatements).mockResolvedValue({ success: true, data: mockGroupedData as any })
     vi.mocked(deleteStatementItem).mockResolvedValue({ success: false, error: 'Item delete failed' })
     vi.spyOn(window, 'confirm').mockReturnValue(true)
-    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {})
 
     const { result } = renderHook(() => useBankStatements(), { wrapper: makeWrapper() })
     await waitFor(() => expect(result.current.loading).toBe(false))
@@ -199,7 +202,7 @@ describe('useBankStatements hook', () => {
     const fakeEvent = { stopPropagation: vi.fn() } as any
     act(() => result.current.handleDeleteItem(fakeEvent, 'item-1'))
 
-    await waitFor(() => expect(alertSpy).toHaveBeenCalledWith('Item delete failed'))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Could not delete the item. Try again.'))
     vi.restoreAllMocks()
   })
 
@@ -219,26 +222,24 @@ describe('useBankStatements hook', () => {
     vi.restoreAllMocks()
   })
 
-  it('handleViewFile shows alert on failure', async () => {
+  it('handleViewFile shows toast on failure', async () => {
     vi.mocked(getGroupedBankStatements).mockResolvedValue({ success: true, data: mockGroupedData as any })
     vi.mocked(getFileUrl).mockResolvedValue({ success: false, error: 'Access denied' })
-    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {})
 
     const { result } = renderHook(() => useBankStatements(), { wrapper: makeWrapper() })
     await waitFor(() => expect(result.current.loading).toBe(false))
 
     await act(async () => result.current.handleViewFile('statements/test.pdf'))
 
-    expect(alertSpy).toHaveBeenCalledWith('Access denied')
+    expect(toast.error).toHaveBeenCalledWith('Could not open the file. Try again.')
     vi.restoreAllMocks()
   })
 
   // ── updateItemMutation onError ───────────────────────────────────────────
 
-  it('updateItemMutation onError shows alert on failure', async () => {
+  it('updateItemMutation onError shows toast on failure', async () => {
     vi.mocked(getGroupedBankStatements).mockResolvedValue({ success: true, data: mockGroupedData as any })
     vi.mocked(updateStatementItem).mockResolvedValue({ success: false, error: 'Update failed' })
-    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {})
 
     const { result } = renderHook(() => useBankStatements(), { wrapper: makeWrapper() })
     await waitFor(() => expect(result.current.loading).toBe(false))
@@ -252,16 +253,15 @@ describe('useBankStatements hook', () => {
       } catch {}
     })
 
-    await waitFor(() => expect(alertSpy).toHaveBeenCalledWith('Update failed'))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Could not update the item. Try again.'))
     vi.restoreAllMocks()
   })
 
   // ── addItemMutation onError ──────────────────────────────────────────────
 
-  it('addItemMutation onError shows alert on failure', async () => {
+  it('addItemMutation onError shows toast on failure', async () => {
     vi.mocked(getGroupedBankStatements).mockResolvedValue({ success: true, data: mockGroupedData as any })
     vi.mocked(addStatementItem).mockResolvedValue({ success: false, error: 'Add failed' })
-    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {})
 
     const { result } = renderHook(() => useBankStatements(), { wrapper: makeWrapper() })
     await waitFor(() => expect(result.current.loading).toBe(false))
@@ -275,7 +275,7 @@ describe('useBankStatements hook', () => {
       } catch {}
     })
 
-    await waitFor(() => expect(alertSpy).toHaveBeenCalledWith('Add failed'))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Could not add the item. Try again.'))
     vi.restoreAllMocks()
   })
 
