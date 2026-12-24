@@ -1,3 +1,15 @@
+# [1.38.0-rc.17](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.16...v1.38.0-rc.17) (2026-12-24)
+
+
+### Bug Fixes
+
+* **investments:** reject cross-site and bearer calls to import and delete ([0fc60c5](https://github.com/Andi-IM/fintrack-saas/commit/0fc60c557fec55902fa0514d2b1770f78afaa19f)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+
+### Features
+
+* **investments:** add session-authenticated manual price refresh ([57005b3](https://github.com/Andi-IM/fintrack-saas/commit/57005b3956bc0c65ff3ef209fae9d083a5e99d1b)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
 # [1.38.0-rc.16](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.15...v1.38.0-rc.16) (2026-12-24)
 
 
