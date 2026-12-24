@@ -3,6 +3,7 @@ import {
   archiveAccount,
   createTransfer,
   deleteTransfer,
+  getAccountById,
   getAccounts,
   getAccountsWithBalance,
   getAccountTransfer,
@@ -238,6 +239,84 @@ describe('accounts server actions', () => {
       date: '2026-01-05T00:00:00.000Z',
       description: 'Pindah dana',
       fee: 2_500,
+    })
+  })
+
+  describe('repository failures', () => {
+    const validAccount = {
+      type: 'bank' as const,
+      institution_name: 'BSI',
+      display_name: 'BSI Dana Amanah',
+      ownership: 'custodial' as const,
+      owner_label: 'Bunda',
+    }
+
+    it('returns an empty list when listing accounts fails', async () => {
+      vi.mocked(mockRepo.findAll).mockRejectedValueOnce(new Error('db down'))
+      await expect(getAccounts()).resolves.toEqual([])
+    })
+
+    it('returns null when fetching an account by id fails', async () => {
+      vi.mocked(mockRepo.findById).mockRejectedValueOnce(new Error('db down'))
+      await expect(getAccountById(bsiAccount.id)).resolves.toBeNull()
+    })
+
+    it('returns an error when creating an account fails', async () => {
+      vi.mocked(mockRepo.create).mockRejectedValueOnce(new Error('db down'))
+      await expect(insertAccount(validAccount)).resolves.toEqual({
+        success: false,
+        error: 'db down',
+      })
+    })
+
+    it('returns an error when updating an account fails', async () => {
+      vi.mocked(mockRepo.update).mockRejectedValueOnce(new Error('db down'))
+      await expect(updateAccount(bsiAccount.id, validAccount)).resolves.toEqual({
+        success: false,
+        error: 'db down',
+      })
+    })
+
+    it('returns an error when archiving an account fails', async () => {
+      vi.mocked(mockRepo.archive).mockRejectedValueOnce(new Error('db down'))
+      await expect(archiveAccount(bsiAccount.id)).resolves.toEqual({
+        success: false,
+        error: 'db down',
+      })
+    })
+
+    it('returns an empty list when listing accounts with balance fails', async () => {
+      vi.mocked(mockRepo.findAllWithBalance).mockRejectedValueOnce(new Error('db down'))
+      await expect(getAccountsWithBalance()).resolves.toEqual([])
+    })
+
+    it('returns null when fetching a transfer fails', async () => {
+      vi.mocked(mockRepo.findTransferLegs).mockRejectedValueOnce(new Error('db down'))
+      await expect(getAccountTransfer(transferGroupId)).resolves.toBeNull()
+    })
+
+    it('returns an error when creating a transfer fails', async () => {
+      vi.mocked(mockRepo.createTransfer).mockRejectedValueOnce(new Error('db down'))
+      await expect(createTransfer(validTransfer)).resolves.toEqual({
+        success: false,
+        error: 'db down',
+      })
+    })
+
+    it('returns an error when updating a transfer fails', async () => {
+      vi.mocked(mockRepo.updateTransfer).mockRejectedValueOnce(new Error('db down'))
+      await expect(updateTransfer(transferGroupId, validTransfer)).resolves.toEqual({
+        success: false,
+        error: 'db down',
+      })
+    })
+
+    it('returns an error when deleting a transfer fails', async () => {
+      vi.mocked(mockRepo.deleteTransfer).mockRejectedValueOnce(new Error('db down'))
+      await expect(deleteTransfer(transferGroupId)).resolves.toEqual({
+        success: false,
+        error: 'db down',
+      })
     })
   })
 })
