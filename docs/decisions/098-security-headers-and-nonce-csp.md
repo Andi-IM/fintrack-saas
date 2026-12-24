@@ -4,6 +4,10 @@
 
 Proposed
 
+## Supersedes
+
+None. Complements ADR-097 (server-only E2E mode); see ADR-097 for the fake-boundary contract.
+
 ## Context
 
 Issue #92 finding 1 requires baseline browser hardening headers on every
