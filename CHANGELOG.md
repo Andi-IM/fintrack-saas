@@ -1,3 +1,10 @@
+# [1.38.0-rc.5](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.4...v1.38.0-rc.5) (2026-12-24)
+
+
+### Bug Fixes
+
+* **ui:** keep cash-flow desktop table scrollable without fixed min-width ([6c7d197](https://github.com/Andi-IM/fintrack-saas/commit/6c7d1977ee4ee44651af048df24f630ae35555cb)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
 # [1.38.0-rc.4](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.3...v1.38.0-rc.4) (2026-12-24)
 
 
