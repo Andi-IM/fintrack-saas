@@ -1,7 +1,7 @@
 # ADR-044: Build-Time Environment Injection for E2E Fakes and Dynamic Wait Strategies
 
 ## Status
-Accepted
+Accepted. The build-time fake injection (`NEXT_PUBLIC_IS_TESTING` during `next build`) is partially superseded by ADR-097; the dynamic DOM query rules remain in force.
 
 ## Context
 When conducting E2E (End-to-End) testing using WebdriverIO against a Next.js App Router application, we encountered several architectural and timing challenges:
