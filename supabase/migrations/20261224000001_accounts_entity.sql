@@ -186,7 +186,8 @@ BEGIN
     END IF;
   END IF;
 
-  IF TG_TABLE_NAME = 'cash_flow' AND NEW.counterpart_account_id IS NOT NULL THEN
+  IF TG_TABLE_NAME = 'cash_flow' THEN
+   IF NEW.counterpart_account_id IS NOT NULL THEN
     IF NEW.counterpart_account_id = NEW.account_id THEN
       RAISE EXCEPTION 'counterpart_account_id must differ from account_id'
         USING ERRCODE = '23514';
@@ -201,6 +202,7 @@ BEGIN
       RAISE EXCEPTION 'counterpart_account_id must reference an account owned by the row user'
         USING ERRCODE = '42501';
     END IF;
+   END IF;
   END IF;
 
   RETURN NEW;
