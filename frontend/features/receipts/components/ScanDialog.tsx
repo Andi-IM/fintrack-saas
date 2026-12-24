@@ -211,7 +211,7 @@ export function ScanDialog({ scanContext, accounts = [] }: { scanContext: 'Recei
           <div className="bg-card text-card-foreground border border-border rounded-xl p-4 shadow-sm">
             <div className="flex items-center gap-3">
               <div className="bg-indigo-500/100/15 p-2 rounded-lg">
-                <FileText className="w-6 h-6 text-indigo-600" />
+                <FileText className="w-6 h-6 text-indigo-600 dark:text-indigo-400" />
               </div>
               <div className="flex-1 overflow-hidden">
                 <p className="text-sm font-bold text-foreground truncate">{fileToScan.name}</p>
@@ -228,7 +228,7 @@ export function ScanDialog({ scanContext, accounts = [] }: { scanContext: 'Recei
               <Button
                 onClick={handleProcessPilotScan}
                 variant="outline"
-                className="w-full mt-2 font-bold border-indigo-500/30 text-indigo-700 hover:bg-indigo-500/100/10"
+                className="w-full mt-2 font-bold border-indigo-500/30 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/100/10"
               >
                 Baca via Statement Reader (pilot, asinkron)
               </Button>
@@ -253,7 +253,7 @@ export function ScanDialog({ scanContext, accounts = [] }: { scanContext: 'Recei
                 ? 'E-statement sudah diambil dan sedang dibaca. Hasil review akan muncul di halaman ini begitu selesai; jangan tutup tab ini.'
                 : 'Job sudah terkirim dan menunggu diambil pembaca. Status akan berubah begitu pembacaan dimulai; jangan tutup tab ini.'}
             </p>
-            <p className="text-xs font-medium text-indigo-600" aria-label="Elapsed time">
+            <p className="text-xs font-medium text-indigo-600 dark:text-indigo-400" aria-label="Elapsed time">
               {Math.floor(pilotElapsedSeconds / 60)}:
               {String(pilotElapsedSeconds % 60).padStart(2, '0')} berjalan
             </p>

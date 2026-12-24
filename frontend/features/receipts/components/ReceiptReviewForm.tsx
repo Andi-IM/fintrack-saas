@@ -233,7 +233,7 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
               <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Identified Items</p>
               <button
                 onClick={() => addScanResultItem()}
-                className="flex items-center gap-1 text-[10px] font-bold text-indigo-600 hover:text-indigo-800 hover:bg-indigo-500/100/10 px-2 py-0.5 rounded transition-colors"
+                className="flex items-center gap-1 text-[10px] font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-200 hover:bg-indigo-500/100/10 px-2 py-0.5 rounded transition-colors"
                 aria-label="Tambah item baru"
               >
                 <Plus className="w-3 h-3" />
