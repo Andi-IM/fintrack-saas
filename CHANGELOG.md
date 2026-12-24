@@ -1,3 +1,10 @@
+# [1.38.0-rc.10](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.9...v1.38.0-rc.10) (2026-12-24)
+
+
+### Bug Fixes
+
+* grant authenticated table privileges for finance tables ([89ec9ed](https://github.com/Andi-IM/fintrack-saas/commit/89ec9eddc98906a9aef2b6ca81f803944174aa32)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
 # [1.38.0-rc.9](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.8...v1.38.0-rc.9) (2026-12-24)
 
 
