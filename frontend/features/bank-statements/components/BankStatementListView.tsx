@@ -92,7 +92,7 @@ export function BankStatementListView({
               className="w-full flex items-center justify-between gap-3 p-4 hover:bg-muted/50 transition-colors bg-muted/50"
             >
               <div className="flex min-w-0 items-center gap-3">
-                <div className="bg-indigo-500/100/15 p-2 rounded-lg text-indigo-600 shrink-0">
+                <div className="bg-indigo-500/100/15 p-2 rounded-lg text-indigo-600 dark:text-indigo-400 shrink-0">
                   <Building2 className="w-5 h-5" aria-hidden="true" />
                 </div>
                 <h3 className="break-words text-left font-bold text-foreground">{bank}</h3>
@@ -137,7 +137,7 @@ export function BankStatementListView({
                         className="min-w-0 flex-1 flex items-center gap-3 text-left focus-visible:outline-indigo-500 cursor-pointer outline-none"
                       >
                         <Calendar className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
-                        <span className="text-sm font-semibold text-muted-foreground hover:text-indigo-600 transition-colors">{statementPeriodLabel}</span>
+                        <span className="text-sm font-semibold text-muted-foreground hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">{statementPeriodLabel}</span>
                       </button>
                       <div className="flex shrink-0 items-center gap-2">
                         <Button
@@ -157,7 +157,7 @@ export function BankStatementListView({
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="h-8 text-indigo-600 hover:text-indigo-700 hover:bg-indigo-500/100/10 font-bold text-xs"
+                          className="h-8 text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 hover:bg-indigo-500/100/10 font-bold text-xs"
                           onClick={(e) => {
                             e.stopPropagation()
                             handleViewFile(statement.file_path)
@@ -192,7 +192,7 @@ export function BankStatementListView({
                           </div>
                           <div className="bg-card text-card-foreground p-3 rounded-lg border border-border shadow-sm">
                             <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Saldo Akhir</p>
-                            <p className="text-sm font-bold text-indigo-600 tabular-nums flex items-baseline gap-1">
+                            <p className="text-sm font-bold text-indigo-600 dark:text-indigo-400 tabular-nums flex items-baseline gap-1">
                               <span className="text-xs opacity-70 font-medium">Rp</span>
                               <span>{(statement.closing_balance || 0).toLocaleString('id-ID')}</span>
                             </p>
@@ -256,7 +256,7 @@ export function BankStatementListView({
                                       <Button
                                         variant="ghost"
                                         size="icon"
-                                        className="h-7 w-7 text-indigo-700 hover:text-indigo-800 hover:bg-indigo-500/100/10"
+                                        className="h-7 w-7 text-indigo-700 dark:text-indigo-300 hover:text-indigo-800 dark:hover:text-indigo-200 hover:bg-indigo-500/100/10"
                                         aria-label={`Edit item ${item.description}`}
                                         onClick={(e) => {
                                           e.stopPropagation()
@@ -289,7 +289,7 @@ export function BankStatementListView({
                             <Button
                               variant="ghost"
                               size="sm"
-                              className="h-7 text-xs text-indigo-600 hover:text-indigo-700 hover:bg-indigo-500/100/10 font-bold"
+                              className="h-7 text-xs text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 hover:bg-indigo-500/100/10 font-bold"
                               onClick={(e) => {
                                 e.stopPropagation()
                                 setAddingToStatement(statement.id)
@@ -349,7 +349,7 @@ export function BankStatementListView({
                           <Button
                             variant="outline"
                             size="sm"
-                            className="w-full h-8 text-xs text-indigo-600 border-indigo-500/30 hover:bg-indigo-500/100/10 font-bold flex items-center justify-center gap-1.5 rounded-lg"
+                            className="w-full h-8 text-xs text-indigo-600 dark:text-indigo-400 border-indigo-500/30 hover:bg-indigo-500/100/10 font-bold flex items-center justify-center gap-1.5 rounded-lg"
                             onClick={(e) => {
                               e.stopPropagation()
                               setAddingToStatement(statement.id)
