@@ -4,7 +4,15 @@ import { Tables } from '@/lib/database.types'
 import { createClient } from '@/lib/supabase/server'
 import { assertStatementPeriodDate } from '@/lib/utils/statement-period'
 import { isE2EMode } from '@/lib/e2e-mode'
-import { IDEMPOTENCY_CONFLICT_ERROR, scanRequestFingerprint } from './receipts'
+import {
+  AmbiguousSaveError,
+  buildStagedObjectPath,
+  IDEMPOTENCY_CONFLICT_ERROR,
+  IDEMPOTENCY_REMOVED_ERROR,
+  isRolledBack,
+  scanRequestFingerprint,
+  stageRequestFile,
+} from './scan-idempotency'
 import {
   FakeStatementRepository,
   STATEMENT_ACCOUNT_REQUIRED_ERROR,
@@ -12,21 +20,6 @@ import {
 } from './fake-statements'
 import { StatementRepository } from './types'
 import type { StatementPeriodDate } from './types'
-
-export function buildStatementStoragePath(input: {
-  userId: string
-  bankName: string
-  originalName: string
-  timestamp?: number
-  randomSuffix?: string
-}): string {
-  const parts = input.originalName.split('.')
-  const lastPart = parts.length > 1 ? parts.pop()! : ''
-  const fileExt = lastPart.trim().toLowerCase() || 'pdf'
-  const uniqueName = `${input.timestamp ?? Date.now()}-${input.randomSuffix ?? Math.random().toString(36).substring(2, 9)}.${fileExt}`
-  const folder = input.bankName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'statement'
-  return `${input.userId}/${folder}/${uniqueName}`
-}
 
 export class SupabaseStatementsRepository implements StatementRepository {
   async checkExistingForBank(bankName: string): Promise<Pick<Tables<'bank_statements'>, 'id' | 'statement_period' | 'file_path'>[]> {
@@ -152,27 +145,14 @@ export class SupabaseStatementsRepository implements StatementRepository {
       file: createHash('sha256').update(buffer).digest('hex'),
     })
 
-    const uploadedPath = buildStatementStoragePath({
-      userId: user.id,
-      bankName: actualBankName,
-      originalName: file.name,
-    })
-
-    const { error: uploadError } = await supabase.storage
-      .from('statements')
-      .upload(uploadedPath, buffer, {
-        contentType: file.type || 'application/pdf',
-        duplex: 'half',
-      })
-
-    if (uploadError) {
-      logError('Error uploading statement file:', uploadError)
-      throw new Error('Failed to upload bank statement file')
-    }
-
-    const removeUploadedFile = async () => {
-      await supabase.storage.from('statements').remove([uploadedPath])
-    }
+    const stagedPath = buildStagedObjectPath(user.id, requestId)
+    const staged = await stageRequestFile(
+      supabase,
+      'statements',
+      stagedPath,
+      buffer,
+      file.type || 'application/pdf'
+    )
 
     const rpc = supabase as unknown as {
       rpc: (
@@ -191,7 +171,7 @@ export class SupabaseStatementsRepository implements StatementRepository {
         opening_balance: openingBalance ?? 0,
         closing_balance: closingBalance ?? 0,
         total_items: items.length,
-        file_path: uploadedPath,
+        file_path: stagedPath,
         coverage_start: coverage?.start ?? actualPeriod,
         coverage_end: coverage?.end ?? actualPeriod,
       },
@@ -208,37 +188,24 @@ export class SupabaseStatementsRepository implements StatementRepository {
 
     if (rpcError) {
       logError('Error saving statement atomically:', rpcError)
-      // Only a SQLSTATE from the rolled-back transaction proves the object is unreferenced.
-      // Messages raised by the function itself also mean rollback. Anything else (network or
-      // timeout) may have committed, so the object is kept.
-      const raisedByFunction = /different payload|already exists for this account and period/.test(rpcError.message)
-      if (raisedByFunction || (rpcError.code && /^(22|23|42)[0-9A-Z]{3}$/.test(rpcError.code))) {
-        await removeUploadedFile()
-      }
-      if (rpcError.message.includes('different payload')) {
-        throw new Error(IDEMPOTENCY_CONFLICT_ERROR)
-      }
+      if (!isRolledBack(rpcError)) throw new AmbiguousSaveError()
+      // Only an object this attempt created is removed; a reused object may belong to a committed row.
+      if (staged.created) await supabase.storage.from('statements').remove([stagedPath])
+      if (rpcError.message.includes('different payload')) throw new Error(IDEMPOTENCY_CONFLICT_ERROR)
       if (rpcError.message.includes('already exists for this account and period')) {
         throw new Error(duplicateStatementPeriodError(actualPeriod))
       }
+      if (rpcError.message.includes('was removed')) throw new Error(IDEMPOTENCY_REMOVED_ERROR)
       throw new Error('Failed to save statement records')
     }
 
     const payload = result as {
       statement_id?: string
-      created?: boolean
       replaced_file_paths?: string[]
     } | null
     if (!payload?.statement_id) {
       logError('Error saving statement atomically:', new Error('RPC returned no statement'))
       throw new Error('Failed to save statement records')
-    }
-
-    // A retry of an already-committed request uploads a fresh object before
-    // the RPC returns the committed row; that new object is orphaned.
-    if (payload.created === false) {
-      await removeUploadedFile()
-      return { id: payload.statement_id }
     }
 
     const replaced = payload.replaced_file_paths ?? []

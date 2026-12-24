@@ -13,7 +13,7 @@ import {
   updateReceipt,
   SaveReceiptInput,
 } from '@/features/receipts/actions/receipts'
-import { buildReceiptStoragePath, setReceiptRepository, ReceiptRepository } from '@/lib/repositories/receipts'
+import { setReceiptRepository, ReceiptRepository } from '@/lib/repositories/receipts'
 import { Tables } from '@/lib/database.types'
 
 describe('receipts server actions', () => {
@@ -283,40 +283,3 @@ describe('receipts server actions', () => {
   })
 })
 
-describe('buildReceiptStoragePath', () => {
-  it('prefixes receipt files with the authenticated user id for storage RLS', () => {
-    const path = buildReceiptStoragePath({
-      userId: 'user-1',
-      storeName: 'Warung Makan',
-      originalName: 'receipt.JPG',
-      timestamp: 123,
-      randomSuffix: 'abc1234',
-    })
-
-    expect(path).toBe('user-1/warung-makan/123-abc1234.jpg')
-  })
-
-  it('uses a fallback folder when store name has no path-safe characters', () => {
-    const path = buildReceiptStoragePath({
-      userId: 'user-1',
-      storeName: '!!!',
-      originalName: 'receipt',
-      timestamp: 123,
-      randomSuffix: 'abc1234',
-    })
-
-    expect(path).toBe('user-1/receipt/123-abc1234.jpg')
-  })
-
-  it('falls back to jpg when the original file name ends with a dot', () => {
-    const path = buildReceiptStoragePath({
-      userId: 'user-1',
-      storeName: 'Warung Makan',
-      originalName: 'receipt.',
-      timestamp: 123,
-      randomSuffix: 'abc1234',
-    })
-
-    expect(path).toBe('user-1/warung-makan/123-abc1234.jpg')
-  })
-})

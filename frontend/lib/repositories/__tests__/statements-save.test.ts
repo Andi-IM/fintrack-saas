@@ -72,7 +72,7 @@ describe('SupabaseStatementsRepository.save', () => {
     expect(result).toEqual({ id: 'stmt-1' })
     expect(mocks.upload).toHaveBeenCalledTimes(1)
     const uploadedPath = mocks.upload.mock.calls[0][0]
-    expect(uploadedPath.startsWith(`${USER_ID}/bni/`)).toBe(true)
+    expect(uploadedPath).toBe(`${USER_ID}/${REQUEST_ID}`)
 
     expect(mocks.rpc).toHaveBeenCalledTimes(1)
     expect(mocks.rpc).toHaveBeenCalledWith(
@@ -118,34 +118,10 @@ describe('SupabaseStatementsRepository.save', () => {
     expect(mocks.remove).toHaveBeenCalledWith([uploadedPath])
   })
 
-  it('drops the newly uploaded duplicate object when the RPC returns the committed row', async () => {
-    mocks.rpc.mockResolvedValue({
-      data: { statement_id: 'stmt-existing', created: false },
-      error: null,
-    })
-    const repo = new SupabaseStatementsRepository()
-
-    const result = await repo.save({
-      accountId: '21111111-1111-4111-8111-111111111111',
-      bankName: 'BNI',
-      statementPeriod: '2026-10-01' as never,
-      openingBalance: 100,
-      closingBalance: 90,
-      items: [],
-      file: makeFile(),
-      requestId: REQUEST_ID,
-    })
-
-    expect(result).toEqual({ id: 'stmt-existing' })
-    const uploadedPath = mocks.upload.mock.calls[0][0]
-    expect(mocks.storageFrom).toHaveBeenCalledWith('statements')
-    expect(mocks.remove).toHaveBeenCalledWith([uploadedPath])
-  })
-
   it('maps an idempotency payload conflict to a clear error and removes the upload', async () => {
     mocks.rpc.mockResolvedValue({
       data: null,
-      error: { message: 'request_id was already used with a different payload' },
+      error: { message: 'request_id was already used with a different payload', code: '23505' },
     })
     const repo = new SupabaseStatementsRepository()
 

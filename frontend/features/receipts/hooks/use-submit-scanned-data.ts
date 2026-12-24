@@ -88,21 +88,15 @@ export function useSubmitScannedData(scanContext: 'Receipt' | 'BankStatement') {
     setSaveError(null)
 
     try {
-      if (scanContext === 'Receipt') {
-        const result = await saveReceipt(session.receiptPayload!)
-        if (!result.success) {
-          // Review stays mounted with the same file, items and account.
-          session.ambiguous = false
-          setSaveError(result.error || GENERIC_SAVE_ERROR)
-          return
-        }
-      } else {
-        const result = await saveBankStatement(session.statementPayload!)
-        if (!result.success) {
-          session.ambiguous = false
-          setSaveError(result.error || GENERIC_SAVE_ERROR)
-          return
-        }
+      const result = scanContext === 'Receipt'
+        ? await saveReceipt(session.receiptPayload!)
+        : await saveBankStatement(session.statementPayload!)
+      if (!result.success) {
+        // Review stays mounted with the same file, items and account. An unknown outcome keeps the
+        // key so the retry replays the same request instead of creating a second record.
+        session.ambiguous = result.unknownOutcome === true
+        setSaveError(result.unknownOutcome ? AMBIGUOUS_EDIT_ERROR : result.error || GENERIC_SAVE_ERROR)
+        return
       }
 
       // Only after a confirmed commit: clear the review and leave the page.

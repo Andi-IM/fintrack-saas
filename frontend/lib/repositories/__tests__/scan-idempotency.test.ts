@@ -9,22 +9,32 @@ const mocks = vi.hoisted(() => {
       _options: Record<string, unknown>
     ): Promise<{ error: { message: string } | null }> => ({ error: null })
   )
+  const download = vi.fn(
+    async (
+      _path: string
+    ): Promise<{ data: Blob | null; error: { message: string } | null }> => ({
+      data: null,
+      error: { message: 'not found' },
+    })
+  )
   const remove = vi.fn(
     async (_paths: string[]): Promise<{ error: { message: string } | null }> => ({ error: null })
   )
-  const storageFrom = vi.fn((_bucket: string) => ({ upload, remove }))
+  const storageFrom = vi.fn((_bucket: string) => ({ upload, download, remove }))
   const mockDb = {
     receipts: [] as unknown[],
     statements: [] as unknown[],
     statementItems: [] as unknown[],
   }
-  return { rpc, upload, remove, storageFrom, mockDb }
+  return { rpc, upload, download, remove, storageFrom, mockDb }
 })
 
 const USER_ID = '5c64ceab-d7af-424c-a16d-f7de6e5ace04'
 const REQUEST_ID = '11111111-1111-4111-8111-111111111111'
 const OTHER_REQUEST_ID = '22222222-2222-4222-8222-222222222222'
 const ACCOUNT_ID = '33333333-3333-4333-8333-333333333333'
+const RECEIPT_BYTES = 'receipt-bytes'
+const STATEMENT_BYTES = 'statement-bytes'
 
 vi.mock('@/lib/repositories/fs-mock-db', () => ({
   MOCK_USER_ID: '00000000-0000-4000-8000-000000000001',
@@ -49,6 +59,7 @@ import { FakeReceiptRepository } from '@/lib/repositories/fake-receipts'
 import { FakeStatementRepository } from '@/lib/repositories/fake-statements'
 import { SupabaseReceiptsRepository } from '@/lib/repositories/receipts'
 import { SupabaseStatementsRepository } from '@/lib/repositories/statements'
+import { AmbiguousSaveError, IDEMPOTENCY_CONFLICT_ERROR, IDEMPOTENCY_REMOVED_ERROR } from '@/lib/repositories/scan-idempotency'
 
 function makeReceiptInput(requestId: string) {
   return {
@@ -67,7 +78,7 @@ function makeReceiptInput(requestId: string) {
     transactionType: null,
     fee: 0,
     bankStatementItemId: null,
-    file: new File(['receipt-bytes'], 'receipt.jpg', { type: 'image/jpeg' }),
+    file: new File([RECEIPT_BYTES], 'receipt.jpg', { type: 'image/jpeg' }),
     items: [{ productName: 'Nasi', quantity: 1, price: 15000 }],
   }
 }
@@ -86,9 +97,13 @@ function makeStatementInput(requestId: string) {
       type: 'income',
       category: 'Income',
     }],
-    file: new File(['statement-bytes'], 'statement.pdf', { type: 'application/pdf' }),
+    file: new File([STATEMENT_BYTES], 'statement.pdf', { type: 'application/pdf' }),
     requestId,
   }
+}
+
+function existingObject(bytes: string) {
+  return { data: new Blob([bytes]), error: null }
 }
 
 describe('scan save idempotency (fake repositories)', () => {
@@ -114,7 +129,7 @@ describe('scan save idempotency (fake repositories)', () => {
 
     await expect(
       repo.save({ ...makeReceiptInput(REQUEST_ID), storeName: 'Other Store' })
-    ).rejects.toThrow('data yang berbeda')
+    ).rejects.toThrow(IDEMPOTENCY_CONFLICT_ERROR)
     expect(mocks.mockDb.receipts).toHaveLength(1)
   })
 
@@ -129,15 +144,14 @@ describe('scan save idempotency (fake repositories)', () => {
     expect(mocks.mockDb.statementItems).toHaveLength(1)
   })
 
-  it('rejects a reused statement requestId with a different payload in a different request', async () => {
+  it('rejects a reused statement requestId with a different payload without writing', async () => {
     const repo = new FakeStatementRepository()
     await repo.save(makeStatementInput(REQUEST_ID))
 
     const conflict = await repo
       .save({ ...makeStatementInput(REQUEST_ID), closingBalance: 999 })
       .catch((error: Error) => error)
-    expect(conflict).toBeInstanceOf(Error)
-    expect((conflict as Error).message).toContain('data yang berbeda')
+    expect((conflict as Error).message).toBe(IDEMPOTENCY_CONFLICT_ERROR)
     expect(mocks.mockDb.statements).toHaveLength(1)
 
     // A distinct key with the same account/period still hits the period guard.
@@ -147,38 +161,38 @@ describe('scan save idempotency (fake repositories)', () => {
   })
 })
 
-describe('Supabase receipt save atomic RPC + compensation', () => {
+describe('Supabase receipt save: staging key and outcome', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.upload.mockResolvedValue({ error: null })
+    mocks.download.mockResolvedValue({ data: null, error: { message: 'not found' } })
     mocks.remove.mockResolvedValue({ error: null })
   })
 
-  it('removes the uploaded receipt object when the RPC fails', async () => {
-    mocks.rpc.mockResolvedValue({ data: null, error: { message: 'insert failed', code: '23514' } })
+  it('stages the file at the owner and request key without overwrite', async () => {
+    mocks.rpc.mockResolvedValue({ data: { receipt: { id: 'rec-1' } }, error: null })
     const repo = new SupabaseReceiptsRepository()
 
-    await expect(repo.save(makeReceiptInput(REQUEST_ID))).rejects.toThrow(
-      'Failed to save receipt'
-    )
+    await repo.save(makeReceiptInput(REQUEST_ID))
 
-    expect(mocks.upload).toHaveBeenCalledTimes(1)
-    const uploadedPath = mocks.upload.mock.calls[0][0]
-    expect(uploadedPath.startsWith(`${USER_ID}/`)).toBe(true)
-    expect(mocks.remove).toHaveBeenCalledTimes(1)
-    expect(mocks.remove).toHaveBeenCalledWith([uploadedPath])
+    expect(mocks.upload).toHaveBeenCalledWith(
+      `${USER_ID}/${REQUEST_ID}`,
+      expect.any(Buffer),
+      expect.objectContaining({ upsert: false })
+    )
+    expect(mocks.rpc).toHaveBeenCalledWith(
+      'save_receipt_with_items',
+      expect.objectContaining({
+        p_request_id: REQUEST_ID,
+        p_receipt: expect.objectContaining({ file_path: `${USER_ID}/${REQUEST_ID}` }),
+      })
+    )
+    expect(mocks.remove).not.toHaveBeenCalled()
   })
 
   it('persists header and items in one RPC call and returns the committed receipt', async () => {
-    const receipt = {
-      id: 'rec-1',
-      store_name: 'Warung Makan',
-      total_price: 15000,
-    }
-    mocks.rpc.mockResolvedValue({
-      data: { receipt, created: true },
-      error: null,
-    })
+    const receipt = { id: 'rec-1', store_name: 'Warung Makan', total_price: 15000 }
+    mocks.rpc.mockResolvedValue({ data: { receipt }, error: null })
     const repo = new SupabaseReceiptsRepository()
 
     const result = await repo.save(makeReceiptInput(REQUEST_ID))
@@ -190,38 +204,70 @@ describe('Supabase receipt save atomic RPC + compensation', () => {
         p_user_id: USER_ID,
         p_request_id: REQUEST_ID,
         p_request_fingerprint: expect.stringMatching(/^[0-9a-f]{64}$/),
-        p_receipt: expect.objectContaining({
-          store_name: 'Warung Makan',
-          file_path: mocks.upload.mock.calls[0][0],
-        }),
         p_items: [{ product_name: 'Nasi', quantity: 1, price: 15000 }],
       })
     )
+  })
+
+  it('removes the object it created when the RPC fails definitively', async () => {
+    mocks.rpc.mockResolvedValue({ data: null, error: { message: 'insert failed', code: '23514' } })
+    const repo = new SupabaseReceiptsRepository()
+
+    await expect(repo.save(makeReceiptInput(REQUEST_ID))).rejects.toThrow('Failed to save receipt')
+
+    expect(mocks.remove).toHaveBeenCalledWith([`${USER_ID}/${REQUEST_ID}`])
+  })
+
+  it('keeps the object and reports an unknown outcome when the RPC fails without a SQLSTATE', async () => {
+    mocks.rpc.mockResolvedValue({ data: null, error: { message: 'fetch failed' } })
+    const repo = new SupabaseReceiptsRepository()
+
+    await expect(repo.save(makeReceiptInput(REQUEST_ID))).rejects.toBeInstanceOf(AmbiguousSaveError)
+
     expect(mocks.remove).not.toHaveBeenCalled()
   })
 
-  it('removes the duplicate upload when the RPC replays the committed receipt', async () => {
+  it('reuses an identical staged object on retry and keeps it when the RPC fails definitively', async () => {
+    mocks.upload.mockResolvedValue({ error: { message: 'The resource already exists' } })
+    mocks.download.mockResolvedValue(existingObject(RECEIPT_BYTES))
+    mocks.rpc.mockResolvedValue({ data: null, error: { message: 'insert failed', code: '23514' } })
+    const repo = new SupabaseReceiptsRepository()
+
+    await expect(repo.save(makeReceiptInput(REQUEST_ID))).rejects.toThrow('Failed to save receipt')
+
+    expect(mocks.remove).not.toHaveBeenCalled()
+  })
+
+  it('rejects different bytes under the same request key before any RPC write', async () => {
+    mocks.upload.mockResolvedValue({ error: { message: 'The resource already exists' } })
+    mocks.download.mockResolvedValue(existingObject('other-bytes'))
+    const repo = new SupabaseReceiptsRepository()
+
+    await expect(repo.save(makeReceiptInput(REQUEST_ID))).rejects.toThrow(IDEMPOTENCY_CONFLICT_ERROR)
+
+    expect(mocks.rpc).not.toHaveBeenCalled()
+  })
+
+  it('maps a tombstoned request to the removed-request message', async () => {
     mocks.rpc.mockResolvedValue({
-      data: { receipt: { id: 'rec-existing' }, created: false },
-      error: null,
+      data: null,
+      error: { message: 'request_id was already committed and its receipt was removed', code: '23505' },
     })
     const repo = new SupabaseReceiptsRepository()
 
-    const result = await repo.save(makeReceiptInput(REQUEST_ID))
-
-    expect(result.id).toBe('rec-existing')
-    expect(mocks.remove).toHaveBeenCalledWith([mocks.upload.mock.calls[0][0]])
+    await expect(repo.save(makeReceiptInput(REQUEST_ID))).rejects.toThrow(IDEMPOTENCY_REMOVED_ERROR)
   })
 })
 
-describe('Supabase statement save compensation', () => {
+describe('Supabase statement save: staging key and outcome', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.upload.mockResolvedValue({ error: null })
+    mocks.download.mockResolvedValue({ data: null, error: { message: 'not found' } })
     mocks.remove.mockResolvedValue({ error: null })
   })
 
-  it('removes the uploaded statement object when the RPC fails', async () => {
+  it('removes the object it created when the RPC fails definitively', async () => {
     mocks.rpc.mockResolvedValue({ data: null, error: { message: 'rpc failed', code: '23514' } })
     const repo = new SupabaseStatementsRepository()
 
@@ -229,8 +275,28 @@ describe('Supabase statement save compensation', () => {
       'Failed to save statement records'
     )
 
-    const uploadedPath = mocks.upload.mock.calls[0][0]
-    expect(uploadedPath.startsWith(`${USER_ID}/bni/`)).toBe(true)
-    expect(mocks.remove).toHaveBeenCalledWith([uploadedPath])
+    expect(mocks.upload.mock.calls[0][0]).toBe(`${USER_ID}/${REQUEST_ID}`)
+    expect(mocks.remove).toHaveBeenCalledWith([`${USER_ID}/${REQUEST_ID}`])
+  })
+
+  it('keeps the object when the RPC outcome is unknown', async () => {
+    mocks.rpc.mockResolvedValue({ data: null, error: { message: 'timeout' } })
+    const repo = new SupabaseStatementsRepository()
+
+    await expect(repo.save(makeStatementInput(REQUEST_ID))).rejects.toBeInstanceOf(AmbiguousSaveError)
+
+    expect(mocks.remove).not.toHaveBeenCalled()
+  })
+
+  it('keeps a reused identical object when the RPC replays the committed statement', async () => {
+    mocks.upload.mockResolvedValue({ error: { message: 'The resource already exists' } })
+    mocks.download.mockResolvedValue(existingObject(STATEMENT_BYTES))
+    mocks.rpc.mockResolvedValue({ data: { statement_id: 'stmt-existing', created: false }, error: null })
+    const repo = new SupabaseStatementsRepository()
+
+    const result = await repo.save(makeStatementInput(REQUEST_ID))
+
+    expect(result.id).toBe('stmt-existing')
+    expect(mocks.remove).not.toHaveBeenCalled()
   })
 })

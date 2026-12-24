@@ -1,5 +1,6 @@
 import { Tables } from '@/lib/database.types'
-import { IDEMPOTENCY_CONFLICT_ERROR, ReceiptRepository } from './receipts'
+import { ReceiptRepository } from './receipts'
+import { IDEMPOTENCY_CONFLICT_ERROR } from './scan-idempotency'
 import { MOCK_USER_ID, readDB, writeDB } from './fs-mock-db'
 
 type ReceiptRowWithRequest = Tables<'receipts'> & {

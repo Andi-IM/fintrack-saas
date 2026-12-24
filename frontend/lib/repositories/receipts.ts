@@ -3,38 +3,15 @@ import { logError } from '@/lib/logging/log-error'
 import { Tables } from '@/lib/database.types'
 import { createClient } from '@/lib/supabase/server'
 import { isE2EMode } from '@/lib/e2e-mode'
-
-export const IDEMPOTENCY_CONFLICT_ERROR =
-  'Permintaan simpan ini sudah pernah dipakai untuk data yang berbeda. Tutup tinjauan lalu ulangi scan.'
-
-function canonicalJson(value: unknown): string {
-  if (value === null || typeof value !== 'object') return JSON.stringify(value)
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`
-  const record = value as Record<string, unknown>
-  return `{${Object.keys(record)
-    .sort()
-    .map((key) => `${JSON.stringify(key)}:${canonicalJson(record[key])}`)
-    .join(',')}}`
-}
-
-export function scanRequestFingerprint(value: unknown): string {
-  return createHash('sha256').update(canonicalJson(value)).digest('hex')
-}
-
-export function buildReceiptStoragePath(input: {
-  userId: string
-  storeName: string
-  originalName: string
-  timestamp?: number
-  randomSuffix?: string
-}): string {
-  const parts = input.originalName.split('.')
-  const lastPart = parts.length > 1 ? parts.pop()! : ''
-  const fileExt = lastPart.trim().toLowerCase() || 'jpg'
-  const uniqueName = `${input.timestamp ?? Date.now()}-${input.randomSuffix ?? Math.random().toString(36).substring(2, 9)}.${fileExt}`
-  const folder = input.storeName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'receipt'
-  return `${input.userId}/${folder}/${uniqueName}`
-}
+import {
+  AmbiguousSaveError,
+  buildStagedObjectPath,
+  IDEMPOTENCY_CONFLICT_ERROR,
+  IDEMPOTENCY_REMOVED_ERROR,
+  isRolledBack,
+  scanRequestFingerprint,
+  stageRequestFile,
+} from './scan-idempotency'
 
 export interface ReceiptRepository {
   save(data: {
@@ -132,32 +109,11 @@ export class SupabaseReceiptsRepository implements ReceiptRepository {
       file: buffer ? createHash('sha256').update(buffer).digest('hex') : null,
     })
 
-    let uploadedPath: string | null = null
-    if (file && buffer) {
-      const fullPath = buildReceiptStoragePath({
-        userId,
-        storeName,
-        originalName: file.name,
-      })
-
-      const { error: uploadError } = await supabase.storage
-        .from('receipts')
-        .upload(fullPath, buffer, {
-          contentType: file.type || 'image/jpeg',
-          duplex: 'half',
-        })
-
-      if (uploadError) {
-        logError('Error uploading receipt file:', uploadError)
-        throw new Error(`Failed to upload receipt file: ${uploadError.message}`)
-      }
-      uploadedPath = fullPath
-    }
-
-    const removeUploadedFile = async () => {
-      if (!uploadedPath) return
-      await supabase.storage.from('receipts').remove([uploadedPath])
-    }
+    const stagedPath = buildStagedObjectPath(userId, requestId)
+    const staged =
+      file && buffer
+        ? await stageRequestFile(supabase, 'receipts', stagedPath, buffer, file.type || 'image/jpeg')
+        : null
 
     const rpc = supabase as unknown as {
       rpc: (
@@ -182,7 +138,7 @@ export class SupabaseReceiptsRepository implements ReceiptRepository {
         atm_id: atmId || null,
         transaction_type: transactionType || null,
         fee: fee ?? 0,
-        file_path: uploadedPath,
+        file_path: staged ? stagedPath : null,
         bank_statement_item_id: bankStatementItemId || null,
       },
       p_items: receiptItems.map((item) => ({
@@ -194,30 +150,20 @@ export class SupabaseReceiptsRepository implements ReceiptRepository {
 
     if (rpcError) {
       logError('Error saving receipt atomically:', rpcError)
-      // Only a SQLSTATE from the rolled-back transaction proves the object is unreferenced.
-      // Without one (network or timeout) the commit may have happened, so the object is kept.
-      if (rpcError.code && /^(22|23|42)[0-9A-Z]{3}$/.test(rpcError.code)) {
-        await removeUploadedFile()
-      }
-      if (rpcError.message.includes('different payload')) {
-        throw new Error(IDEMPOTENCY_CONFLICT_ERROR)
-      }
+      if (!isRolledBack(rpcError)) throw new AmbiguousSaveError()
+      // Only an object this attempt created is removed; a reused object may belong to a committed row.
+      if (staged?.created) await supabase.storage.from('receipts').remove([stagedPath])
+      if (rpcError.message.includes('different payload')) throw new Error(IDEMPOTENCY_CONFLICT_ERROR)
+      if (rpcError.message.includes('was removed')) throw new Error(IDEMPOTENCY_REMOVED_ERROR)
       throw new Error(`Failed to save receipt: ${rpcError.message}`)
     }
 
     const payload = result as {
       receipt?: Tables<'receipts'>
-      created?: boolean
     } | null
     if (!payload?.receipt?.id) {
       logError('Error saving receipt atomically:', new Error('RPC returned no receipt'))
       throw new Error('Failed to save receipt')
-    }
-
-    // A retry of an already-committed request uploads a fresh object before
-    // the RPC returns the committed row; that new object is orphaned.
-    if (payload.created === false) {
-      await removeUploadedFile()
     }
 
     return payload.receipt

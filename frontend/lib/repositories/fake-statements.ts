@@ -2,13 +2,11 @@ import { Tables } from '@/lib/database.types'
 import { assertStatementPeriodDate } from '@/lib/utils/statement-period'
 import { StatementRepository } from './types'
 import { MOCK_USER_ID, readDB, writeDB } from './fs-mock-db'
+import { IDEMPOTENCY_CONFLICT_ERROR } from './scan-idempotency'
 import type { StatementPeriodDate } from './types'
 
 export const STATEMENT_ACCOUNT_REQUIRED_ERROR =
   'Akun bank wajib dipilih sebelum menyimpan statement.'
-
-const IDEMPOTENCY_CONFLICT_ERROR =
-  'Permintaan simpan ini sudah pernah dipakai untuk data yang berbeda. Tutup tinjauan lalu ulangi scan.'
 
 type StatementRowWithRequest = Tables<'bank_statements'> & {
   request_id?: string | null
