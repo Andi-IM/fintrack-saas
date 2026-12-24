@@ -29,8 +29,7 @@ INSERT INTO public.accounts (
 
 -- Owner A saves a receipt with request key R1 (service_role bypasses vault).
 SELECT set_config('request.jwt.claim.role', 'service_role', true);
-SELECT set_config('request.jwt.claim.sub', '', true);
-SELECT set_config('request.jwt.claims', '{"role":"service_role","sub":""}', true);
+SELECT set_config('request.jwt.claims', '{"role":"service_role"}', true);
 
 CREATE TEMP TABLE scan_ops_first ON COMMIT DROP AS
 SELECT public.save_receipt_with_items(
@@ -189,7 +188,8 @@ SELECT throws_ok(
 
 SELECT is(
   (SELECT count(*)::int FROM public.bank_statements
-   WHERE user_id = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc' AND statement_period = '2026-06-01'),
+   WHERE user_id = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc' AND statement_period = '2026-06-01'
+     AND account_id = '60000000-0000-4000-8000-000000000001'),
   1,
   'failed superset keeps the covered statement'
 );
@@ -209,7 +209,8 @@ SELECT is(
 
 SELECT is(
   (SELECT count(*)::int FROM public.bank_statements
-   WHERE user_id = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'),
+   WHERE user_id = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+     AND account_id = '60000000-0000-4000-8000-000000000001'),
   1,
   'only the superset statement remains'
 );
