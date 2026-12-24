@@ -504,7 +504,7 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
 
                 <div className="flex justify-between items-center pt-4 border-t border-border font-bold text-sm">
                   <span className="text-muted-foreground">Total Harga Terkalkulasi</span>
-                  <span className="font-mono text-indigo-700">{formatCurrency(calculatedTotal)}</span>
+                  <span className="font-mono text-indigo-700 dark:text-indigo-300">{formatCurrency(calculatedTotal)}</span>
                 </div>
               </div>
             </>
