@@ -71,7 +71,6 @@ const nextConfig: NextConfig = {
       bodySizeLimit: '5mb',
     },
   },
-  transpilePackages: ['motion'],
   // Strip console logs from client-side production bundle
   compiler: {
     removeConsole: process.env.NODE_ENV === 'production' ? {
