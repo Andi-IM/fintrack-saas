@@ -5,10 +5,7 @@ import { StatementAnalyticsSkeleton, BankStatementListSkeleton } from '@/compone
 
 export const StatementAnalyticsLazy = dynamic(
   () => import('./StatementAnalytics'),
-  { 
-    ssr: false,
-    loading: () => <StatementAnalyticsSkeleton />
-  }
+  { loading: () => <StatementAnalyticsSkeleton /> }
 )
 
 export const BankStatementListLazy = dynamic(

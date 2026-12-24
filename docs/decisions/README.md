@@ -113,3 +113,4 @@ Setiap keputusan desain yang signifikan dan berpengaruh besar terhadap struktur 
 - [ADR-107](107-session-manual-price-refresh-with-durable-rate-limit.md) - Session-Authenticated Manual Price Refresh with Durable Rate Limit
 
 - [ADR-108](108-csp-report-only-rollout-and-enforcement-gate.md) - CSP Report-Only Rollout and Enforcement Gate
+- [ADR-110](110-server-rendered-statement-analytics.md) - Server-rendered statement analytics

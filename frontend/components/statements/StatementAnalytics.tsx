@@ -503,7 +503,7 @@ function BankSummaryGrid({ data }: { data: StatementAnalyticsData }) {
   )
 }
 
-export default function StatementAnalytics() {
+export default function StatementAnalytics({ initialData }: { initialData?: StatementAnalyticsData }) {
   const { data: analytics, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['bank-statement-analytics'],
     queryFn: async () => {
@@ -511,6 +511,7 @@ export default function StatementAnalytics() {
       if (!result.success) throw new Error(result.error)
       return result.data
     },
+    initialData,
   })
 
   if (isLoading) {
