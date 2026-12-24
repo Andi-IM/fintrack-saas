@@ -1,5 +1,3 @@
-'use client'
-
 import { Banknote, LogOut } from 'lucide-react'
 import { logout } from '@/features/auth/actions/auth'
 
