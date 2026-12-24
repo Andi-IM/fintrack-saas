@@ -1,6 +1,7 @@
 import { z } from '@/lib/zod'
 import { authorizeInvestmentRequest } from '../_auth'
 import { vaultGuardResponse } from '@/lib/auth/vault-guard'
+import { isTrustedSessionMutation } from '@/lib/investments/same-origin'
 
 const deleteRequestSchema = z.object({ confirmation: z.literal('DELETE') }).strict()
 
@@ -15,6 +16,9 @@ function jsonResponse(status: number, body: unknown): Response {
 }
 
 export async function DELETE(request: Request): Promise<Response> {
+  if (!isTrustedSessionMutation(request)) {
+    return jsonResponse(403, { success: false, error: 'Forbidden' })
+  }
   const auth = await authorizeInvestmentRequest(request)
   if (!auth.ok) return vaultGuardResponse(auth.failure)
 
