@@ -1,3 +1,4 @@
+// Dark-mode variants for indigo text (PR #97)
 import { AlertCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
