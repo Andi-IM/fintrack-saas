@@ -2,6 +2,7 @@ import { z } from '@/lib/zod'
 import { authorizeInvestmentRequest } from '../_auth'
 import { vaultGuardResponse } from '@/lib/auth/vault-guard'
 import { MAX_INVESTMENT_BACKUP_BYTES } from '@/lib/investments/backup-limits'
+import { isTrustedSessionMutation } from '@/lib/investments/same-origin'
 
 const INVALID_FILE_ERROR = 'Invalid investment export file'
 const NOT_EMPTY_ERROR =
@@ -242,6 +243,9 @@ function parseImportDocument(text: string): InvestmentExport | null {
 }
 
 export async function POST(request: Request): Promise<Response> {
+  if (!isTrustedSessionMutation(request)) {
+    return jsonResponse(403, { success: false, error: 'Forbidden' })
+  }
   const auth = await authorizeInvestmentRequest(request)
   if (!auth.ok) return vaultGuardResponse(auth.failure)
 
