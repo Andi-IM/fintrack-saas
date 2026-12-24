@@ -109,8 +109,8 @@ export class SupabaseStatementsRepository implements StatementRepository {
     items: any[]
     file: File
     requestId?: string
-    replaceStatementIds?: string[]
-  }): Promise<{ id: string }> {
+    coverage?: { start: StatementPeriodDate; end: StatementPeriodDate }
+  }): Promise<{ id: string; replacedFilePaths?: string[] }> {
     if (!data.accountId?.trim()) throw new Error(STATEMENT_ACCOUNT_REQUIRED_ERROR)
     if (!data.requestId) throw new Error('requestId is required')
     const supabase = await createClient()
@@ -127,13 +127,13 @@ export class SupabaseStatementsRepository implements StatementRepository {
       items,
       file,
       requestId,
-      replaceStatementIds,
+      coverage,
     } = data
     assertStatementPeriodDate(actualPeriod)
 
     const bytes = await file.arrayBuffer()
     const buffer = Buffer.from(bytes)
-    // Derived values (bank name from the account, replacement IDs from current rows) stay out of the
+    // Derived values (bank name from the account, covered rows from current state) stay out of the
     // fingerprint so a committed retry still matches.
     const fingerprint = scanRequestFingerprint({
       statement: {
@@ -178,7 +178,7 @@ export class SupabaseStatementsRepository implements StatementRepository {
       rpc: (
         fn: string,
         args: Record<string, unknown>
-      ) => Promise<{ data: unknown; error: { message: string } | null }>
+      ) => Promise<{ data: unknown; error: { message: string; code?: string } | null }>
     }
     const { data: result, error: rpcError } = await rpc.rpc('save_bank_statement_with_items', {
       p_user_id: user.id,
@@ -192,7 +192,8 @@ export class SupabaseStatementsRepository implements StatementRepository {
         closing_balance: closingBalance ?? 0,
         total_items: items.length,
         file_path: uploadedPath,
-        replace_statement_ids: replaceStatementIds ?? [],
+        coverage_start: coverage?.start ?? actualPeriod,
+        coverage_end: coverage?.end ?? actualPeriod,
       },
       p_items: items.map((item) => ({
         date: item.date,
@@ -207,7 +208,13 @@ export class SupabaseStatementsRepository implements StatementRepository {
 
     if (rpcError) {
       logError('Error saving statement atomically:', rpcError)
-      await removeUploadedFile()
+      // Only a SQLSTATE from the rolled-back transaction proves the object is unreferenced.
+      // Messages raised by the function itself also mean rollback. Anything else (network or
+      // timeout) may have committed, so the object is kept.
+      const raisedByFunction = /different payload|already exists for this account and period/.test(rpcError.message)
+      if (raisedByFunction || (rpcError.code && /^(22|23|42)[0-9A-Z]{3}$/.test(rpcError.code))) {
+        await removeUploadedFile()
+      }
       if (rpcError.message.includes('different payload')) {
         throw new Error(IDEMPOTENCY_CONFLICT_ERROR)
       }
@@ -220,10 +227,10 @@ export class SupabaseStatementsRepository implements StatementRepository {
     const payload = result as {
       statement_id?: string
       created?: boolean
+      replaced_file_paths?: string[]
     } | null
     if (!payload?.statement_id) {
       logError('Error saving statement atomically:', new Error('RPC returned no statement'))
-      await removeUploadedFile()
       throw new Error('Failed to save statement records')
     }
 
@@ -231,9 +238,11 @@ export class SupabaseStatementsRepository implements StatementRepository {
     // the RPC returns the committed row; that new object is orphaned.
     if (payload.created === false) {
       await removeUploadedFile()
+      return { id: payload.statement_id }
     }
 
-    return { id: payload.statement_id }
+    const replaced = payload.replaced_file_paths ?? []
+    return { id: payload.statement_id, ...(replaced.length > 0 && { replacedFilePaths: replaced }) }
   }
 
   async insertItems(items: any[]): Promise<void> {

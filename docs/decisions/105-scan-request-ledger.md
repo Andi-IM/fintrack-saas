@@ -63,3 +63,7 @@ as a second guard. Only the RPC bodies change, with the same signatures.
 ## Refines
 
 ADR-099 (the request key, fingerprint and atomic RPC contract are unchanged).
+
+## Addendum: coverage replacement inside the transaction
+
+Migration `20261229000001` moves covered-month deletion into `save_bank_statement_with_items`. The application sends `coverage_start`/`coverage_end` and removes only the `replaced_file_paths` returned after commit. Stored periods are single months, so partial overlap cannot occur; an exact month is still rejected as a duplicate. The application requires this migration before deployment.

@@ -2,6 +2,7 @@
 -- supabase/tests/scan_request_ops.test.sql
 -- pgTAP regression tests for ADR-105 (scan request ledger and idempotent saves).
 -- Run with `supabase test db` against a disposable local database only.
+-- Requires migrations 20261227000001 and 20261229000001.
 -- ==============================================================================
 
 BEGIN;
@@ -135,6 +136,56 @@ SELECT throws_ok(
   '23505',
   'a statement already exists for this account and period',
   'new key for an existing account and month is rejected'
+);
+
+-- Coverage range must contain the statement period; nothing is deleted.
+SELECT throws_ok(
+  $$SELECT public.save_bank_statement_with_items(
+      'cccccccc-cccc-4ccc-8ccc-cccccccccccc'::uuid,
+      '80000000-0000-4000-8000-000000000003'::uuid,
+      repeat('e', 64),
+      '{"account_id":"60000000-0000-4000-8000-000000000001","statement_period":"2026-08-01","coverage_start":"2026-05-01","coverage_end":"2026-07-01","file_path":"cccccccc-cccc-4ccc-8ccc-cccccccccccc/bad.pdf"}'::jsonb,
+      '[]'::jsonb)$$,
+  '22023',
+  'coverage range must contain the statement period',
+  'coverage that excludes the period is rejected'
+);
+
+-- A failing superset upload rolls back the covered-row delete.
+SELECT throws_ok(
+  $$SELECT public.save_bank_statement_with_items(
+      'cccccccc-cccc-4ccc-8ccc-cccccccccccc'::uuid,
+      '80000000-0000-4000-8000-000000000004'::uuid,
+      repeat('f', 64),
+      '{"account_id":"60000000-0000-4000-8000-000000000001","statement_period":"2026-07-01","coverage_start":"2026-06-01","coverage_end":"2026-07-01","file_path":"cccccccc-cccc-4ccc-8ccc-cccccccccccc/broken.pdf"}'::jsonb,
+      '[{"date":"not-a-date","description":"x","amount":1,"type":"income"}]'::jsonb)$$
+);
+
+SELECT is(
+  (SELECT count(*)::int FROM public.bank_statements
+   WHERE user_id = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc' AND statement_period = '2026-06-01'),
+  1,
+  'failed superset keeps the covered statement'
+);
+
+-- A successful superset replaces the covered month and reports its file.
+SELECT is(
+  public.save_bank_statement_with_items(
+    'cccccccc-cccc-4ccc-8ccc-cccccccccccc'::uuid,
+    '80000000-0000-4000-8000-000000000005'::uuid,
+    repeat('1', 64),
+    '{"account_id":"60000000-0000-4000-8000-000000000001","statement_period":"2026-07-01","coverage_start":"2026-06-01","coverage_end":"2026-07-01","file_path":"cccccccc-cccc-4ccc-8ccc-cccccccccccc/q.pdf"}'::jsonb,
+    '[]'::jsonb
+  )->'replaced_file_paths',
+  '["cccccccc-cccc-4ccc-8ccc-cccccccccccc/bca_2026-06-01.pdf"]'::jsonb,
+  'superset reports the replaced file'
+);
+
+SELECT is(
+  (SELECT count(*)::int FROM public.bank_statements
+   WHERE user_id = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'),
+  1,
+  'only the superset statement remains'
 );
 
 -- Cross-owner denial: user B cannot write or replay under user A's id.

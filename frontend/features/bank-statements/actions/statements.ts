@@ -11,6 +11,7 @@ import { ActionResponse } from '@/lib/actions/types'
 import {
   formatStatementPeriodLabel,
   getPeriodRange,
+  getStatementCoverage,
   normalizeStatementPeriodToDate,
 } from '@/lib/utils/statement-period'
 
@@ -134,19 +135,6 @@ interface SaveStatementInput extends z.infer<typeof saveStatementSchema> {
 
 function hasRequestId(row: object): row is { request_id?: string | null } {
   return 'request_id' in row
-}
-
-function compareRanges(
-  newRange: { startVal: number; endVal: number },
-  oldRange: { startVal: number; endVal: number }
-): 'subset_or_duplicate' | 'superset' | 'overlap' | 'none' {
-  const { startVal: newStart, endVal: newEnd } = newRange
-  const { startVal: oldStart, endVal: oldEnd } = oldRange
-
-  if (newStart >= oldStart && newEnd <= oldEnd) return 'subset_or_duplicate'
-  if (newStart <= oldStart && newEnd >= oldEnd) return 'superset'
-  if (newStart <= oldEnd && oldStart <= newEnd) return 'overlap'
-  return 'none'
 }
 
 export interface BankAnalyticsSummary {
@@ -379,34 +367,9 @@ export async function saveBankStatement({
       return { success: false, error: `Statement ${resolvedBankName} periode ${formatStatementPeriodLabel(statementPeriod)} sudah ada untuk akun ini. Hapus statement lama dulu bila ingin menggantinya.` }
     }
 
-    const newRange = getPeriodRange(statementPeriod)
-    const replacedStatements: Pick<
-      Tables<'bank_statements'>,
-      'id' | 'statement_period' | 'file_path'
-    >[] = []
-    if (!priorRequest && existingStatements && existingStatements.length > 0) {
-      for (const existing of existingStatements) {
-        const oldRange = getPeriodRange(existing.statement_period)
-
-        if (newRange && oldRange) {
-          const relation = compareRanges(newRange, oldRange)
-
-          if (relation === 'subset_or_duplicate') {
-            return { success: false, error: `Laporan mutasi untuk ${resolvedBankName} dengan periode ${formatStatementPeriodLabel(statementPeriod)} sudah tercakup oleh laporan periode ${formatStatementPeriodLabel(existing.statement_period)} yang diunggah sebelumnya.` }
-          } else if (relation === 'superset') {
-            replacedStatements.push(existing)
-          } else if (relation === 'overlap') {
-            return { success: false, error: `Laporan mutasi yang diunggah (${formatStatementPeriodLabel(statementPeriod)}) tumpang tindih dengan laporan periode ${formatStatementPeriodLabel(existing.statement_period)}. Harap periksa kembali berkas Anda untuk menghindari duplikasi transaksi.` }
-          }
-        } else {
-          if (existing.statement_period === normalizedStatementPeriod) {
-            return { success: false, error: `Laporan mutasi untuk ${resolvedBankName} dengan periode ${formatStatementPeriodLabel(statementPeriod)} sudah pernah diunggah sebelumnya.` }
-          }
-        }
-      }
-    }
-
-    const saveInput = {
+    // The coverage range (first day of each month) is applied inside the save RPC, which deletes covered
+    // rows in the same transaction and reports the files that are no longer referenced.
+    const statement = await repo.save({
       accountId,
       bankName: resolvedBankName,
       statementPeriod: normalizedStatementPeriod,
@@ -415,15 +378,13 @@ export async function saveBankStatement({
       items,
       file,
       requestId: parsed.data.requestId,
-      replaceStatementIds: replacedStatements.map((existing) => existing.id),
-    }
-    const statement = await repo.save(saveInput)
+      coverage: getStatementCoverage(statementPeriod) ?? undefined,
+    })
 
-    // Old files are removed only after the atomic commit succeeded; the
-    // replaced rows were already deleted inside the same transaction.
-    for (const existing of replacedStatements) {
+    // Old files are removed only after the atomic commit succeeded.
+    for (const filePath of statement.replacedFilePaths ?? []) {
       try {
-        await repo.removeFile(existing.file_path)
+        await repo.removeFile(filePath)
       } catch (removeError) {
         logError('Error removing replaced statement file:', removeError)
       }

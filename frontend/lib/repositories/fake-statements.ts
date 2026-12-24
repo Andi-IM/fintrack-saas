@@ -49,12 +49,13 @@ export class FakeStatementRepository implements StatementRepository {
     items: any[]
     file: File
     requestId?: string
-    replaceStatementIds?: string[]
-  }): Promise<{ id: string }> {
+    coverage?: { start: StatementPeriodDate; end: StatementPeriodDate }
+  }): Promise<{ id: string; replacedFilePaths?: string[] }> {
     if (!data.accountId?.trim()) throw new Error(STATEMENT_ACCOUNT_REQUIRED_ERROR)
     const db = readDB()
     const statements = db.statements as StatementRowWithRequest[]
-    const replaceIds = new Set(data.replaceStatementIds ?? [])
+    const coverageStart = data.coverage?.start ?? data.statementPeriod
+    const coverageEnd = data.coverage?.end ?? data.statementPeriod
     // Excludes derived values (as the repository does). Ceiling: the file is keyed by name and size, not the
     // SHA-256 of its bytes, so a same-key retry with different bytes of equal size replays here but conflicts in production.
     const fingerprint = JSON.stringify({
@@ -83,18 +84,24 @@ export class FakeStatementRepository implements StatementRepository {
         if (existing.request_fingerprint !== fingerprint) {
           throw new Error(IDEMPOTENCY_CONFLICT_ERROR)
         }
-        return { id: existing.id }
+        return { id: existing.id, replacedFilePaths: [] }
       }
     }
 
     assertStatementPeriodDate(data.statementPeriod)
     const duplicate = statements.some(
       (statement) =>
-        !replaceIds.has(statement.id) &&
         statement.account_id === data.accountId &&
         statement.statement_period === data.statementPeriod
     )
     if (duplicate) throw new Error(duplicateStatementPeriodError(data.statementPeriod))
+    const covered = statements.filter(
+      (statement) =>
+        statement.account_id === data.accountId &&
+        statement.statement_period >= coverageStart &&
+        statement.statement_period <= coverageEnd
+    )
+    const coveredIds = new Set(covered.map((statement) => statement.id))
 
     const id = `stmt-${crypto.randomUUID()}`
     const newStatement: StatementRowWithRequest = {
@@ -127,15 +134,15 @@ export class FakeStatementRepository implements StatementRepository {
     }))
 
     // Single mutation: replacement, header and items commit together.
-    const remainingStatements = statements.filter((statement) => !replaceIds.has(statement.id))
+    const remainingStatements = statements.filter((statement) => !coveredIds.has(statement.id))
     const remainingItems = db.statementItems.filter(
-      (item) => !item.statement_id || !replaceIds.has(item.statement_id)
+      (item) => !item.statement_id || !coveredIds.has(item.statement_id)
     )
     db.statements = [...remainingStatements, newStatement]
     db.statementItems = [...remainingItems, ...newItems]
     writeDB(db)
 
-    return { id }
+    return { id, replacedFilePaths: covered.map((statement) => statement.file_path) }
   }
 
   async insertItems(items: any[]): Promise<void> {
