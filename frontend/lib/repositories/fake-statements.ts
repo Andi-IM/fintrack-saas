@@ -55,7 +55,8 @@ export class FakeStatementRepository implements StatementRepository {
     const db = readDB()
     const statements = db.statements as StatementRowWithRequest[]
     const replaceIds = new Set(data.replaceStatementIds ?? [])
-    // Mirrors the repository fingerprint: derived values are excluded so a committed retry still matches.
+    // Excludes derived values (as the repository does). Ceiling: the file is keyed by name and size, not the
+    // SHA-256 of its bytes, so a same-key retry with different bytes of equal size replays here but conflicts in production.
     const fingerprint = JSON.stringify({
       statement: {
         accountId: data.accountId,
