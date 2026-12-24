@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { MoneyInput } from "@/components/ui/money-input"
 import { Label } from "@/components/ui/label"
 import { updateReceipt, deleteReceipt, ReceiptWithItems } from "@/features/receipts/actions/receipts"
 import { formatCurrency } from "@/lib/utils/transaction"
@@ -100,6 +101,10 @@ const formatForInput = (dateStr: string) => {
 export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: ReceiptEditDialogProps) {
   const [isPending, startTransition] = useTransition()
   const [accounts, setAccounts] = useState<Account[]>([])
+  const [invalidMoney, setInvalidMoney] = useState<Record<string, boolean>>({})
+  const setMoneyInvalid = (key: string, hasError: boolean) =>
+    setInvalidMoney((prev) => ({ ...prev, [key]: hasError }))
+  const hasInvalidMoney = Object.values(invalidMoney).some(Boolean)
 
   // The receipts page does not pass accounts down, so the dialog loads them
   // itself when opened. Archived accounts stay listed only when this receipt
@@ -395,24 +400,40 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
 
                   <div className="space-y-2">
                     <Label htmlFor="amountPaid" className="text-xs font-semibold text-muted-foreground">Uang Dibayar</Label>
-                    <Input
-                      id="amountPaid"
-                      type="number"
-                      placeholder="0"
-                      {...register('amountPaid')}
-                      className="h-10 text-sm"
+                    <Controller
+                      name="amountPaid"
+                      control={control}
+                      render={({ field }) => (
+                        <MoneyInput
+                          id="amountPaid"
+                          value={field.value == null ? '' : String(field.value)}
+                          onValueChange={field.onChange}
+                          onBlur={field.onBlur}
+                          onErrorChange={(hasError) => setMoneyInvalid('amountPaid', hasError)}
+                          currency="IDR"
+                          disabled={isPending}
+                        />
+                      )}
                     />
                     {errors.amountPaid && <p className="text-[11px] text-rose-500">{errors.amountPaid.message}</p>}
                   </div>
 
                   <div className="space-y-2">
                     <Label htmlFor="change" className="text-xs font-semibold text-muted-foreground">Kembalian</Label>
-                    <Input
-                      id="change"
-                      type="number"
-                      placeholder="0"
-                      {...register('change')}
-                      className="h-10 text-sm"
+                    <Controller
+                      name="change"
+                      control={control}
+                      render={({ field }) => (
+                        <MoneyInput
+                          id="change"
+                          value={field.value == null ? '' : String(field.value)}
+                          onValueChange={field.onChange}
+                          onBlur={field.onBlur}
+                          onErrorChange={(hasError) => setMoneyInvalid('change', hasError)}
+                          currency="IDR"
+                          disabled={isPending}
+                        />
+                      )}
                     />
                     {errors.change && <p className="text-[11px] text-rose-500">{errors.change.message}</p>}
                   </div>
@@ -469,12 +490,21 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
                         </div>
 
                         <div className="w-full md:w-32 space-y-1.5">
-                          <Label className="text-[10px] text-muted-foreground font-semibold md:hidden">Harga Satuan</Label>
-                          <Input
-                            type="number"
-                            placeholder="Harga"
-                            {...register(`items.${idx}.price` as const)}
-                            className="h-9 text-xs"
+                          <Label htmlFor={`item-price-${idx}`} className="text-[10px] text-muted-foreground font-semibold md:hidden">Harga Satuan</Label>
+                          <Controller
+                            name={`items.${idx}.price` as const}
+                            control={control}
+                            render={({ field: priceField }) => (
+                              <MoneyInput
+                                id={`item-price-${idx}`}
+                                value={priceField.value == null ? '' : String(priceField.value)}
+                                onValueChange={priceField.onChange}
+                                onBlur={priceField.onBlur}
+                                onErrorChange={(hasError) => setMoneyInvalid(`item-${field.id}`, hasError)}
+                                currency="IDR"
+                                disabled={isPending}
+                              />
+                            )}
                           />
                           {errors.items?.[idx]?.price && (
                             <p className="text-[10px] text-rose-500 mt-0.5">{errors.items[idx]?.price?.message}</p>
@@ -492,7 +522,10 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
                           type="button"
                           variant="ghost"
                           size="icon"
-                          onClick={() => remove(idx)}
+                          onClick={() => {
+                            remove(idx)
+                            setMoneyInvalid(`item-${field.id}`, false)
+                          }}
                           className="text-muted-foreground hover:text-rose-700 dark:text-rose-400 hover:bg-rose-500/100/10 rounded-lg md:mb-0.5 h-9 w-9 shrink-0 align-bottom self-end md:self-auto"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -542,24 +575,40 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
 
                 <div className="space-y-2">
                   <Label htmlFor="totalPrice" className="text-xs font-semibold text-muted-foreground">Nominal Transaksi</Label>
-                  <Input
-                    id="totalPrice"
-                    type="number"
-                    placeholder="0"
-                    {...register('totalPrice')}
-                    className="h-10 text-sm"
+                  <Controller
+                    name="totalPrice"
+                    control={control}
+                    render={({ field }) => (
+                      <MoneyInput
+                        id="totalPrice"
+                        value={field.value == null ? '' : String(field.value)}
+                        onValueChange={field.onChange}
+                        onBlur={field.onBlur}
+                        onErrorChange={(hasError) => setMoneyInvalid('totalPrice', hasError)}
+                        currency="IDR"
+                        disabled={isPending}
+                      />
+                    )}
                   />
                   {errors.totalPrice && <p className="text-[11px] text-rose-500">{errors.totalPrice.message}</p>}
                 </div>
 
                 <div className="space-y-2">
                   <Label htmlFor="fee" className="text-xs font-semibold text-muted-foreground">Biaya Admin</Label>
-                  <Input
-                    id="fee"
-                    type="number"
-                    placeholder="0"
-                    {...register('fee')}
-                    className="h-10 text-sm"
+                  <Controller
+                    name="fee"
+                    control={control}
+                    render={({ field }) => (
+                      <MoneyInput
+                        id="fee"
+                        value={field.value == null ? '' : String(field.value)}
+                        onValueChange={field.onChange}
+                        onBlur={field.onBlur}
+                        onErrorChange={(hasError) => setMoneyInvalid('fee', hasError)}
+                        currency="IDR"
+                        disabled={isPending}
+                      />
+                    )}
                   />
                   {errors.fee && <p className="text-[11px] text-rose-500">{errors.fee.message}</p>}
                 </div>
@@ -594,7 +643,7 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
             <Button
               type="button"
               onClick={handleSubmit(onSubmit)}
-              disabled={isPending}
+              disabled={isPending || hasInvalidMoney}
               className="rounded-xl text-xs bg-indigo-600 hover:bg-indigo-700 text-white flex items-center gap-1.5 px-4"
             >
               {isPending ? (
