@@ -27,6 +27,7 @@ import { Button } from '@/components/ui/button'
 import ItemEditDialog from '@/components/statements/ItemEditDialog'
 import type { ItemFormData } from '@/components/statements/ItemEditDialog'
 import { BankStatementListSkeleton } from '@/components/ui/statements-skeleton'
+import { QueryErrorAlert } from '@/components/feedback/QueryErrorAlert'
 import { formatDateForInput } from '@/lib/utils/date'
 import { formatStatementPeriodLabel, getStatementYearKey, groupStatementsByYear } from '@/lib/utils/statement-period'
 import { cn } from '@/lib/utils'
@@ -34,6 +35,9 @@ import { cn } from '@/lib/utils'
 export function BankStatementListView({
   groupedData,
   loading,
+  isError,
+  error,
+  refetch,
   expandedBanks,
   expandedPeriods,
   expandedYears,
@@ -56,6 +60,10 @@ export function BankStatementListView({
 }: UseBankStatementsReturn) {
   if (loading) {
     return <BankStatementListSkeleton />
+  }
+
+  if (isError) {
+    return <QueryErrorAlert error={error} onRetry={refetch} subject="bank statements" />
   }
 
   if (!groupedData || Object.keys(groupedData).length === 0) {
@@ -81,18 +89,18 @@ export function BankStatementListView({
               type="button"
               onClick={() => toggleBank(bank)}
               aria-expanded={expandedBanks.includes(bank)}
-              className="w-full flex items-center justify-between p-4 hover:bg-slate-50 transition-colors bg-slate-50/50"
+              className="w-full flex items-center justify-between gap-3 p-4 hover:bg-slate-50 transition-colors bg-slate-50/50"
             >
-              <div className="flex items-center gap-3">
-                <div className="bg-indigo-100 p-2 rounded-lg text-indigo-600">
-                  <Building2 className="w-5 h-5" />
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="bg-indigo-100 p-2 rounded-lg text-indigo-600 shrink-0">
+                  <Building2 className="w-5 h-5" aria-hidden="true" />
                 </div>
-                <h3 className="font-bold text-slate-900">{bank}</h3>
-                <span className="text-xs font-medium bg-slate-200 text-slate-600 px-2 py-0.5 rounded-full">
+                <h3 className="break-words text-left font-bold text-slate-900">{bank}</h3>
+                <span className="shrink-0 text-xs font-medium bg-slate-200 text-slate-600 px-2 py-0.5 rounded-full">
                   {statements.length} Statements
                 </span>
               </div>
-              {expandedBanks.includes(bank) ? <ChevronDown className="w-5 h-5 text-slate-400" /> : <ChevronRight className="w-5 h-5 text-slate-400" />}
+              {expandedBanks.includes(bank) ? <ChevronDown className="w-5 h-5 text-muted-foreground" /> : <ChevronRight className="w-5 h-5 text-muted-foreground" />}
             </button>
 
             {/* Periods List */}
@@ -111,7 +119,7 @@ export function BankStatementListView({
                     <span className="text-sm font-bold text-slate-800">{year ?? 'Unknown year'}</span>
                     <span className="text-xs font-medium text-slate-500">{yearStatements.length} Statements</span>
                   </div>
-                  {yearExpanded ? <ChevronDown className="w-4 h-4 text-slate-400" /> : <ChevronRight className="w-4 h-4 text-slate-400" />}
+                  {yearExpanded ? <ChevronDown className="w-4 h-4 text-muted-foreground" /> : <ChevronRight className="w-4 h-4 text-muted-foreground" />}
                 </button>
 
                 {yearExpanded && (
@@ -121,17 +129,17 @@ export function BankStatementListView({
 
                   return (
                     <article key={statement.id} className="bg-white">
-                    <div className="w-full flex items-center justify-between px-6 py-3 hover:bg-slate-50/50 transition-colors">
+                    <div className="w-full flex flex-wrap items-center justify-between gap-2 px-6 py-3 hover:bg-slate-50/50 transition-colors">
                       <button
                         type="button"
                         onClick={() => togglePeriod(statement.id)}
                         aria-expanded={expandedPeriods.includes(statement.id)}
-                        className="flex-1 flex items-center gap-3 text-left focus-visible:outline-indigo-500 cursor-pointer outline-none"
+                        className="min-w-0 flex-1 flex items-center gap-3 text-left focus-visible:outline-indigo-500 cursor-pointer outline-none"
                       >
-                        <Calendar className="w-4 h-4 text-slate-400" aria-hidden="true" />
+                        <Calendar className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
                         <span className="text-sm font-semibold text-slate-700 hover:text-indigo-600 transition-colors">{statementPeriodLabel}</span>
                       </button>
-                      <div className="flex items-center gap-2">
+                      <div className="flex shrink-0 items-center gap-2">
                         <Button
                           variant="ghost"
                           size="icon"
@@ -176,14 +184,14 @@ export function BankStatementListView({
                         {/* Balance Summary */}
                         <div className="grid grid-cols-2 gap-3 mb-3">
                           <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-sm">
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Saldo Awal</p>
+                            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Saldo Awal</p>
                             <p className="text-sm font-bold text-slate-700 tabular-nums flex items-baseline gap-1">
                               <span className="text-xs opacity-70 font-medium">Rp</span>
                               <span>{(statement.opening_balance || 0).toLocaleString('id-ID')}</span>
                             </p>
                           </div>
                           <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-sm">
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Saldo Akhir</p>
+                            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Saldo Akhir</p>
                             <p className="text-sm font-bold text-indigo-600 tabular-nums flex items-baseline gap-1">
                               <span className="text-xs opacity-70 font-medium">Rp</span>
                               <span>{(statement.closing_balance || 0).toLocaleString('id-ID')}</span>
@@ -192,9 +200,17 @@ export function BankStatementListView({
                         </div>
 
                         {/* Desktop Table View */}
-                        <div className="hidden md:block rounded-lg border border-slate-200 bg-white overflow-hidden shadow-sm">
+                        <div
+                          className="hidden md:block rounded-lg border border-border bg-card shadow-sm overflow-x-auto focus-visible:outline-2 focus-visible:outline-ring"
+                          role="region"
+                          aria-label={`Tabel transaksi statement ${statement.bank_name} ${statement.statement_period}`}
+                          tabIndex={0}
+                        >
                           <table className="w-full text-left text-xs">
-                            <thead className="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider border-b border-slate-200">
+                            <caption className="sr-only">
+                              Transaksi statement {statement.bank_name} periode {statement.statement_period}
+                            </caption>
+                            <thead className="bg-muted text-muted-foreground font-bold uppercase tracking-wider border-b border-border">
                               <tr>
                                 <th scope="col" className="px-4 py-2">Date</th>
                                 <th scope="col" className="px-4 py-2">Description</th>
@@ -214,10 +230,10 @@ export function BankStatementListView({
                                   </td>
                                   <td className="px-4 py-2.5">
                                     <p className="font-bold text-slate-700 line-clamp-1">{item.description}</p>
-                                    <p className="text-[10px] text-slate-400">{item.category}</p>
+                                    <p className="text-[10px] text-muted-foreground">{item.category}</p>
                                   </td>
                                   <td className="px-4 py-2.5 text-right whitespace-nowrap">
-                                    <div className={cn("flex items-center justify-between w-full tabular-nums font-bold", item.type === 'income' ? 'text-emerald-600' : 'text-rose-600')}>
+                                    <div className={cn("flex items-center justify-between w-full tabular-nums font-bold", item.type === 'income' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400')}>
                                       <div className="flex items-center gap-1 opacity-80">
                                         {item.type === 'income' ? <ArrowDownLeft className="w-3 h-3" /> : <ArrowUpRight className="w-3 h-3" />}
                                         <span className="text-xs">Rp</span>
@@ -312,7 +328,7 @@ export function BankStatementListView({
                                   )}
                                 </div>
                                 <div className="text-right">
-                                    <div className={cn("flex items-center justify-between w-full tabular-nums font-bold text-xs", item.type === 'income' ? 'text-emerald-600' : 'text-rose-600')}>
+                                    <div className={cn("flex items-center justify-between w-full tabular-nums font-bold text-xs", item.type === 'income' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400')}>
                                       <div className="flex items-center gap-0.5 opacity-80">
                                         {item.type === 'income' ? <ArrowDownLeft className="w-2.5 h-2.5" /> : <ArrowUpRight className="w-2.5 h-2.5" />}
                                         <span className="text-[10px]">Rp</span>
@@ -320,7 +336,7 @@ export function BankStatementListView({
                                       <span>{item.amount.toLocaleString('id-ID')}</span>
                                     </div>
                                   {item.balance !== null && item.balance !== undefined && (
-                                      <div className="flex items-center justify-between w-full text-[9px] text-slate-400 tabular-nums mt-0.5">
+                                      <div className="flex items-center justify-between w-full text-[9px] text-muted-foreground tabular-nums mt-0.5">
                                         <span className="opacity-70">Saldo: Rp</span>
                                         <span>{Number(item.balance).toLocaleString('id-ID')}</span>
                                       </div>
@@ -398,7 +414,7 @@ export function BankStatementListView({
         >
           <div className="mx-auto w-12 h-1.5 bg-slate-200 rounded-full mb-2" />
           <DialogHeader className="text-left">
-            <DialogTitle className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+            <DialogTitle className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
               Kelola Item Mutasi
             </DialogTitle>
             <DialogDescription className="text-slate-900 font-bold text-base mt-1.5 leading-relaxed">
@@ -410,18 +426,18 @@ export function BankStatementListView({
             <div className="space-y-4 my-2">
               <div className="flex justify-between items-center bg-slate-50 p-3 rounded-lg border border-slate-100">
                 <span className="text-xs text-slate-500 font-medium">Nominal Mutasi</span>
-                <div className={cn("flex items-baseline gap-1 font-bold tabular-nums text-base", activeMobileItem.item.type === 'income' ? 'text-emerald-600' : 'text-rose-600')}>
+                <div className={cn("flex items-baseline gap-1 font-bold tabular-nums text-base", activeMobileItem.item.type === 'income' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400')}>
                   <span className="text-xs opacity-70 font-medium">{activeMobileItem.item.type === 'income' ? '+' : '-'} Rp</span>
                   <span>{activeMobileItem.item.amount.toLocaleString('id-ID')}</span>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-2 text-xs text-slate-500">
                 <div>
-                  <span className="block text-[10px] text-slate-400 uppercase font-bold tracking-tight">Kategori</span>
+                  <span className="block text-[10px] text-muted-foreground uppercase font-bold tracking-tight">Kategori</span>
                   <span className="font-bold text-slate-800 mt-0.5 block">{activeMobileItem.item.category || '-'}</span>
                 </div>
                 <div>
-                  <span className="block text-[10px] text-slate-400 uppercase font-bold tracking-tight">Tanggal</span>
+                  <span className="block text-[10px] text-muted-foreground uppercase font-bold tracking-tight">Tanggal</span>
                   <span className="font-bold text-slate-800 mt-0.5 block">
                     {new Date(activeMobileItem.item.date).toLocaleString('id-ID', {
                       day: '2-digit', month: '2-digit', year: 'numeric',

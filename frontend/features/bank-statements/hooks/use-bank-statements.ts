@@ -17,6 +17,9 @@ export type { ItemFormData }
 export interface UseBankStatementsReturn {
   groupedData: Record<string, import('@/features/bank-statements/actions/statements').BankStatementWithItems[]> | undefined
   loading: boolean
+  isError: boolean
+  error: unknown
+  refetch: () => void
   expandedBanks: string[]
   expandedPeriods: string[]
   expandedYears: string[]
@@ -49,7 +52,13 @@ export function useBankStatements(): UseBankStatementsReturn {
   const [addingToStatement, setAddingToStatement] = useState<string | null>(null)
   const [activeMobileItem, setActiveMobileItem] = useState<{ statementId: string; item: Tables<'bank_statement_items'> } | null>(null)
 
-  const { data: groupedData, isLoading: loading } = useQuery({
+  const {
+    data: groupedData,
+    isLoading: loading,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
     queryKey: ['bank-statements'] as const,
     queryFn: async () => {
       const result = await getGroupedBankStatements()
@@ -200,6 +209,9 @@ export function useBankStatements(): UseBankStatementsReturn {
   return {
     groupedData,
     loading,
+    isError,
+    error,
+    refetch: () => { void refetch() },
     expandedBanks,
     expandedPeriods,
     expandedYears,

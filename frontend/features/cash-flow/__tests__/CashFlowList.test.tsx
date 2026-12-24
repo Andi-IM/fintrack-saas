@@ -100,16 +100,11 @@ describe('CashFlowList Component', () => {
     expect(screen.getAllByText('Gaji').length).toBeGreaterThan(0)
   })
 
-  it('toggles mobile drawer on card tap', () => {
+  it('opens the mobile detail drawer from the card button', () => {
     render(<CashFlowList transactions={mockTransactions} totalItems={mockTransactions.length} timeRange="ALL" />)
 
-    const mobileHeading = screen.getAllByText('Beli Kopi Susu').find(el => el.tagName === 'H4')
-    const cardElement = mobileHeading?.closest('.cursor-pointer')
-    expect(cardElement).not.toBeNull()
-    
-    if (cardElement) {
-      fireEvent.click(cardElement)
-    }
+    const cardButton = screen.getByRole('button', { name: /Lihat detail transaksi Beli Kopi Susu/i })
+    fireEvent.click(cardButton)
 
     expect(mockControllerReturn.setActiveMobileTx).toHaveBeenCalledWith(mockTransactions[0])
   })
@@ -296,7 +291,7 @@ describe('CashFlowList Component', () => {
     // Should render + 10.000.000 in emerald text (with potential Rp symbol)
     const incomeEls = screen.getAllByText(/\+\s*(Rp\.?\s*)?10\.000\.000/)
     expect(incomeEls.length).toBeGreaterThan(0)
-    expect(incomeEls[0].className).toContain('text-emerald-600')
+    expect(incomeEls[0].className).toContain('text-emerald-700')
   })
 
   it('does not call handleDelete if window.confirm returns false in mobile drawer', () => {

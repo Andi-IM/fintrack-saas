@@ -128,7 +128,7 @@ export function TransferForm({
   const labelClass = 'text-xs font-bold text-slate-500 uppercase tracking-wider'
   const fieldError = (field: string) =>
     fieldErrors[field]?.length ? (
-      <p role="alert" className="text-xs font-semibold text-rose-600">
+      <p role="alert" className="text-xs font-semibold text-rose-700 dark:text-rose-400">
         {fieldErrors[field].join(' ')}
       </p>
     ) : null
@@ -299,7 +299,7 @@ export function TransferForm({
                 variant="outline"
                 onClick={onDelete}
                 disabled={isPending}
-                className="text-rose-600 border-rose-200 hover:bg-rose-50"
+                className="text-rose-700 dark:text-rose-400 border-rose-200 hover:bg-rose-50"
               >
                 <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />
                 Hapus Transfer

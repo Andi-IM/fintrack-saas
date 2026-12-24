@@ -1,8 +1,8 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
-import { useDropzone } from 'react-dropzone'
+import { useDropzone, type FileRejection } from 'react-dropzone'
 import { UploadCloud, Sparkles, AlertCircle } from 'lucide-react'
 import { compressImageIfNeeded } from '@/lib/ocr/compress-image'
 import { Button } from "@/components/ui/button"
@@ -15,13 +15,19 @@ import { BankStatementReviewForm } from './BankStatementReviewForm'
 import { cn } from '@/lib/utils'
 import { Account } from '@/lib/repositories/types'
 
+/** Server OCR trust boundary (lib/ocr/request-guards.ts). */
+const MAX_UPLOAD_BYTES = 4 * 1024 * 1024
+/** Images above this are re-encoded by compressImageIfNeeded; PDFs are never compressed. */
+const IMAGE_COMPRESS_TARGET_BYTES = 1024 * 1024
+const IMAGE_TYPES = ['image/jpeg', 'image/png']
+const PDF_TYPE = 'application/pdf'
+
 export function ScanDialog({ scanContext, accounts = [] }: { scanContext: 'Receipt' | 'BankStatement'; accounts?: Account[] }) {
   const {
     fileToScan,
     scanStatus,
     pilotJobPhase,
     pilotStartedAt,
-    scanProgress,
     scanResult,
     errorMessage,
     setFileToScan,
@@ -62,36 +68,92 @@ export function ScanDialog({ scanContext, accounts = [] }: { scanContext: 'Recei
     }
   }, [scanContext])
 
+  const rejectFile = useCallback((message: string) => {
+    setErrorMessage(message)
+    setScanStatus('error')
+    setFileToScan(null)
+  }, [setErrorMessage, setScanStatus, setFileToScan])
+
   const onDrop = useCallback(async (acceptedFiles: File[]) => {
-    if (acceptedFiles && acceptedFiles.length > 0) {
-      let file = acceptedFiles[0]
-      const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
-      
-      if (isPdf && file.size > 1024 * 1024) {
-        setErrorMessage('File size exceeds the 1MB limit for PDFs.')
-        setScanStatus('error')
-        setFileToScan(null)
+    const original = acceptedFiles[0]
+    if (!original) return
+
+    if (original.type === PDF_TYPE) {
+      if (scanContext !== 'BankStatement') {
+        rejectFile('PDF is only supported for bank statements. Upload a JPG or PNG image.')
         return
       }
-
-      if (!isPdf && file.size > 1024 * 1024) {
-        file = await compressImageIfNeeded(file)
+      if (original.size > MAX_UPLOAD_BYTES) {
+        rejectFile('File is larger than the 4 MB limit. PDFs are not compressed.')
+        return
       }
-
-      setFileToScan(file)
+      setFileToScan(original)
       setScanStatus('idle')
       setScanResult(null)
       setErrorMessage(null)
+      return
     }
-  }, [setErrorMessage, setScanStatus, setFileToScan, setScanResult])
 
-  const { getRootProps, getInputProps, isDragActive } = useDropzone({ 
+    if (!IMAGE_TYPES.includes(original.type)) {
+      rejectFile('Unsupported file type. Upload a JPG or PNG image.')
+      return
+    }
+
+    let file = original
+    if (file.size > IMAGE_COMPRESS_TARGET_BYTES) {
+      try {
+        file = await compressImageIfNeeded(file)
+      } catch {
+        rejectFile('Image could not be prepared for upload. Try another file.')
+        return
+      }
+    }
+
+    // Re-validate after compression: the server enforces the same 4 MB limit.
+    if (file.size > MAX_UPLOAD_BYTES) {
+      rejectFile('File is larger than the 4 MB limit even after compression. Try a smaller image.')
+      return
+    }
+
+    setFileToScan(file)
+    setScanStatus('idle')
+    setScanResult(null)
+    setErrorMessage(null)
+  }, [rejectFile, scanContext, setErrorMessage, setScanStatus, setFileToScan, setScanResult])
+
+  const onDropRejected = useCallback((rejections: FileRejection[]) => {
+    const code = rejections[0]?.errors?.[0]?.code
+    if (code === 'file-invalid-type') {
+      rejectFile(
+        scanContext === 'BankStatement'
+          ? 'Unsupported file type. Upload a JPG or PNG image, or a PDF statement.'
+          : 'Unsupported file type. Upload a JPG or PNG image.'
+      )
+      return
+    }
+    if (code === 'file-too-large') {
+      rejectFile('File is larger than the 4 MB limit.')
+      return
+    }
+    if (code === 'too-many-files') {
+      rejectFile('Only one file can be uploaded at a time.')
+      return
+    }
+    rejectFile('This file cannot be uploaded.')
+  }, [rejectFile, scanContext])
+
+  const accept = useMemo<Record<string, string[]>>(() => {
+    const base: Record<string, string[]> = { 'image/jpeg': ['.jpg', '.jpeg'], 'image/png': ['.png'] }
+    if (scanContext === 'BankStatement') base[PDF_TYPE] = ['.pdf']
+    return base
+  }, [scanContext])
+
+  const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
-    accept: {
-      'image/*': ['.png', '.jpg', '.jpeg'],
-      'application/pdf': ['.pdf']
-    },
-    maxFiles: 1
+    onDropRejected,
+    accept,
+    maxFiles: 1,
+    maxSize: MAX_UPLOAD_BYTES,
   })
 
   return (
@@ -137,9 +199,9 @@ export function ScanDialog({ scanContext, accounts = [] }: { scanContext: 'Recei
             <div className="text-xs text-amber-900 leading-relaxed font-semibold">
               <p className="font-bold text-amber-950 mb-0.5">Info Unggah PDF (OCR.space API):</p>
               <ul className="list-disc pl-4 space-y-0.5 text-amber-900/90 font-medium">
-                <li>Ukuran file maksimal: <strong>1MB</strong></li>
+                <li>JPG atau PNG, dikompresi ke target <strong>1 MB</strong>; PDF tidak dikompres</li>
+                <li>Ukuran file maksimal: <strong>4 MB</strong></li>
                 <li>Maksimal halaman: <strong>3 Halaman</strong></li>
-                <li>Jatah kuota bulanan: <strong>25.000 request</strong></li>
               </ul>
             </div>
           </div>
@@ -201,7 +263,6 @@ export function ScanDialog({ scanContext, accounts = [] }: { scanContext: 'Recei
         {(scanStatus === 'scanning' || scanStatus === 'error') && (
           <ScanProgressIndicator
             scanStatus={scanStatus}
-            scanProgress={scanProgress}
             errorMessage={errorMessage}
             onRetry={() => setScanStatus('idle')}
           />

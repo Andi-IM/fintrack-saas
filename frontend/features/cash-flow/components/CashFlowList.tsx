@@ -86,7 +86,7 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
               size="sm" 
               onClick={handleResetFilters}
               aria-label="Bersihkan semua filter aktif"
-              className="h-7 px-2.5 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 font-bold flex items-center gap-1 rounded-md"
+              className="h-7 px-2.5 text-xs text-rose-700 dark:text-rose-400 hover:text-rose-700 hover:bg-rose-50 font-bold flex items-center gap-1 rounded-md"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" /> Bersihkan Filter
             </Button>
@@ -97,7 +97,7 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
           {/* Search Input */}
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input 
               type="text"
               placeholder="Cari deskripsi / kategori..."
@@ -110,7 +110,7 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
               <button 
                 onClick={() => handleSearchChange('')}
                 aria-label="Hapus teks pencarian"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-full hover:bg-slate-100 text-muted-foreground hover:text-slate-600 transition-colors"
               >
                 <X className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
@@ -130,7 +130,7 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
                 <option key={cat} value={cat}>{cat}</option>
               ))}
             </select>
-            <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
+            <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
               <Filter className="w-3 h-3" />
             </div>
           </div>
@@ -148,7 +148,7 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
                 <option key={method} value={method}>{method}</option>
               ))}
             </select>
-            <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
+            <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
               <Filter className="w-3 h-3" />
             </div>
           </div>
@@ -166,7 +166,7 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
               <option value="statement">Hanya Mutasi Bank</option>
               <option value="manual">Hanya Manual</option>
             </select>
-            <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
+            <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
               <Filter className="w-3 h-3" />
             </div>
           </div>
@@ -188,7 +188,7 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
               <option value="YTD">Tahun Ini (YTD)</option>
               <option value="1Y">1 Tahun Terakhir</option>
             </select>
-            <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
+            <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
               <Filter className="w-3 h-3" />
             </div>
           </div>
@@ -210,23 +210,28 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
 
               return (
                 <article key={tx.id}>
-                  <Card 
-                    className="overflow-hidden border border-slate-100 shadow-none bg-white hover:border-indigo-100 hover:bg-slate-50/30 transition-all cursor-pointer active:scale-[0.99]"
+                  <button
+                    type="button"
                     onClick={() => setActiveMobileTx(tx)}
+                    aria-label={`Lihat detail transaksi ${tx.description || 'tanpa deskripsi'}, ${isIncome ? 'pemasukan' : 'pengeluaran'} ${formatCurrency(nominal)}`}
+                    className="w-full text-left rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  >
+                  <Card
+                    className="overflow-hidden border border-border shadow-none bg-card hover:border-primary/40 hover:bg-muted/40 transition-all cursor-pointer active:scale-[0.99]"
                   >
                   <CardContent className="p-4 space-y-3">
                     <div className="flex justify-between items-start">
                       <div>
-                        <p className="text-[10px] font-bold text-slate-500">
+                        <p className="text-[10px] font-bold text-muted-foreground">
                           {format(new Date(tx.date), "dd MMM yyyy, HH:mm")}
                         </p>
-                        <h4 className="font-bold text-slate-800 text-sm mt-1 leading-relaxed break-words">
+                        <p className="font-bold text-foreground text-sm mt-1 leading-relaxed break-words">
                           {tx.description || "Tanpa Deskripsi"}
-                        </h4>
+                        </p>
                       </div>
                       <span className={cn(
                         "font-bold font-mono text-sm whitespace-nowrap",
-                        isIncome ? "text-emerald-600" : "text-rose-600"
+                        isIncome ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"
                       )}>
                         {isIncome ? "+" : "-"} {formatCurrency(nominal)}
                       </span>
@@ -259,6 +264,7 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
                     </div>
                   </CardContent>
                 </Card>
+                  </button>
                 </article>
               )
             })
@@ -273,12 +279,12 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
           className="hidden md:block overflow-hidden"
         >
           <Table className="w-full text-left">
-            <TableHeader className="bg-slate-50 text-[10px] uppercase text-slate-400 font-bold border-b border-slate-100">
+            <TableHeader className="bg-slate-50 text-[10px] uppercase text-muted-foreground font-bold border-b border-slate-100">
               <TableRow>
-                <TableHead className="px-6 py-3 font-bold text-slate-400 w-40">Waktu</TableHead>
-                <TableHead className="px-6 py-3 font-bold text-slate-400">Deskripsi / Kategori</TableHead>
-                <TableHead className="px-6 py-3 text-right font-bold text-slate-400">Nominal</TableHead>
-                <TableHead className="px-6 py-3 text-center font-bold text-slate-400 w-24">Aksi</TableHead>
+                <TableHead className="px-6 py-3 font-bold text-muted-foreground w-40">Waktu</TableHead>
+                <TableHead className="px-6 py-3 font-bold text-muted-foreground">Deskripsi / Kategori</TableHead>
+                <TableHead className="px-6 py-3 text-right font-bold text-muted-foreground">Nominal</TableHead>
+                <TableHead className="px-6 py-3 text-center font-bold text-muted-foreground w-24">Aksi</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody data-state="loaded" className="divide-y divide-slate-100 text-sm">
@@ -331,7 +337,7 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className={cn("px-6 py-4 text-right font-bold whitespace-nowrap align-top font-mono", isIncome ? 'text-emerald-600' : 'text-rose-600')}>
+                      <TableCell className={cn("px-6 py-4 text-right font-bold whitespace-nowrap align-top font-mono", isIncome ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400')}>
                         <div className="flex items-center justify-end gap-1">
                           <span className="sr-only">{isIncome ? 'Pemasukan' : 'Pengeluaran'}</span>
                           {isIncome ? <Plus className="w-3 h-3" aria-hidden="true" /> : <Minus className="w-3 h-3" aria-hidden="true" />}
@@ -403,7 +409,7 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
                 {pageNumbers.map((p, idx) => {
                   if (p === '...') {
                     return (
-                      <span key={`ellipse-${idx}`} className="px-2 text-slate-400 text-xs font-bold">
+                      <span key={`ellipse-${idx}`} className="px-2 text-muted-foreground text-xs font-bold">
                         ...
                       </span>
                     )
@@ -453,7 +459,7 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
         >
           <div className="mx-auto w-12 h-1.5 bg-slate-200 rounded-full mb-2" />
           <DialogHeader className="text-left">
-            <DialogTitle className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+            <DialogTitle className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
               Kelola Transaksi
             </DialogTitle>
             <DialogDescription className="text-slate-900 font-bold text-base mt-1.5 leading-relaxed">
@@ -467,18 +473,18 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
                 <span className="text-xs text-slate-500 font-medium">Nominal Transaksi</span>
                 <span className={cn(
                   "font-bold font-mono text-base",
-                  Number(activeMobileTx.income) > 0 ? "text-emerald-600" : "text-rose-600"
+                  Number(activeMobileTx.income) > 0 ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"
                 )}>
                   {Number(activeMobileTx.income) > 0 ? "+" : "-"} {formatCurrency(Number(activeMobileTx.income) > 0 ? Number(activeMobileTx.income) : Number(activeMobileTx.expense))}
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-2 text-xs text-slate-505">
                 <div>
-                  <span className="block text-[10px] text-slate-400 uppercase font-bold tracking-tight">Kategori</span>
+                  <span className="block text-[10px] text-muted-foreground uppercase font-bold tracking-tight">Kategori</span>
                   <span className="font-bold text-slate-800 mt-0.5 block">{activeMobileTx.main_category}</span>
                 </div>
                 <div>
-                  <span className="block text-[10px] text-slate-400 uppercase font-bold tracking-tight">Tanggal</span>
+                  <span className="block text-[10px] text-muted-foreground uppercase font-bold tracking-tight">Tanggal</span>
                   <span className="font-bold text-slate-800 mt-0.5 block">
                     {format(new Date(activeMobileTx.date), "dd MMM yyyy, HH:mm")}
                   </span>

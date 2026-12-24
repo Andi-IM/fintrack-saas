@@ -1,6 +1,7 @@
 import { AuthService } from './types'
 import { SupabaseAuthService } from './supabase-auth'
 import { FakeAuthService } from './fake-auth'
+import { isE2EMode } from '@/lib/e2e-mode'
 
 let authServiceInstance: AuthService | null = null
 
@@ -9,15 +10,7 @@ export function getAuthService(): AuthService {
     return authServiceInstance
   }
 
-  // Use FakeAuthService if BYPASS_AUTH is active and we're not in production
-  if (
-    process.env.BYPASS_AUTH === 'true' && 
-    (process.env.NODE_ENV !== 'production' || process.env.NEXT_PUBLIC_IS_TESTING === 'true')
-  ) {
-    authServiceInstance = new FakeAuthService()
-  } else {
-    authServiceInstance = new SupabaseAuthService()
-  }
+  authServiceInstance = isE2EMode() ? new FakeAuthService() : new SupabaseAuthService()
 
-  return authServiceInstance!
+  return authServiceInstance
 }

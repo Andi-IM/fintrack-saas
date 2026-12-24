@@ -105,12 +105,17 @@ export function createInvestmentRepository(customClient?: any, explicitUserId?: 
 
   return {
     // ─── Accounts ───
-    async findAccounts(): Promise<InvestmentAccount[]> {
+    async findAccounts(limit?: number, offset = 0): Promise<InvestmentAccount[]> {
       const db = await getDb()
-      let query = db.from('investment_accounts').select('*').order('created_at', { ascending: true })
+      let query = db
+        .from('investment_accounts')
+        .select('*')
+        .order('created_at', { ascending: true })
+        .order('id', { ascending: true })
       if (explicitUserId) {
         query = query.eq('user_id', explicitUserId)
       }
+      if (limit !== undefined) query = query.range(offset, offset + limit - 1)
       const { data, error } = await query
       if (error) throw error
       return (data || []).map(toInvestmentAccount)
@@ -166,12 +171,18 @@ export function createInvestmentRepository(customClient?: any, explicitUserId?: 
     },
 
     // ─── Holdings ───
-    async findHoldingsByAccount(accountId: string): Promise<InvestmentHolding[]> {
+    async findHoldingsByAccount(accountId: string, limit?: number, offset = 0): Promise<InvestmentHolding[]> {
       const db = await getDb()
-      let query = db.from('investment_holdings').select('*').eq('account_id', accountId).order('created_at', { ascending: true })
+      let query = db
+        .from('investment_holdings')
+        .select('*')
+        .eq('account_id', accountId)
+        .order('created_at', { ascending: true })
+        .order('id', { ascending: true })
       if (explicitUserId) {
         query = query.eq('user_id', explicitUserId)
       }
+      if (limit !== undefined) query = query.range(offset, offset + limit - 1)
       const { data, error } = await query
       if (error) throw error
       return (data || []).map(toInvestmentHolding)
@@ -234,6 +245,7 @@ export function createInvestmentRepository(customClient?: any, explicitUserId?: 
         .select('*')
         .eq('holding_id', holdingId)
         .order('transaction_date', { ascending: false })
+        .order('id', { ascending: true })
         .range(offset, offset + limit - 1)
       if (explicitUserId) {
         query = query.eq('user_id', explicitUserId)
@@ -360,7 +372,7 @@ export function createInvestmentRepository(customClient?: any, explicitUserId?: 
       return toPortfolioSnapshot(data)
     },
 
-    async findPortfolioSnapshots(userId: string, limit = 365): Promise<PortfolioSnapshot[]> {
+    async findPortfolioSnapshots(userId: string, limit = 365, offset = 0): Promise<PortfolioSnapshot[]> {
       const db = await getDb()
       const targetUserId = explicitUserId || userId
       const { data, error } = await db
@@ -368,7 +380,7 @@ export function createInvestmentRepository(customClient?: any, explicitUserId?: 
         .select('*')
         .eq('user_id', targetUserId)
         .order('snapshot_date', { ascending: false })
-        .limit(limit)
+        .range(offset, offset + limit - 1)
 
       if (error) throw error
       return (data || []).map(toPortfolioSnapshot)

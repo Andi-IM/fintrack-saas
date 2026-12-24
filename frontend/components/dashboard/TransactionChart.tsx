@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils'
 import Link from 'next/link'
 import { formatCurrency } from '@/lib/utils/transaction'
 import { summarizeEntries } from '@/lib/utils/dashboard-summary'
+import { ChartDataTable, type ChartDataRow } from '@/components/charts/ChartDataTable'
 
 export function TransactionChart({ transactions }: { transactions: DashboardCashFlowEntry[] }) {
   const router = useRouter()
@@ -60,6 +61,33 @@ export function TransactionChart({ transactions }: { transactions: DashboardCash
     return result
   }, [transactions])
 
+  // Screen-reader summary and table rows come from the same series the chart draws.
+  const chartSummary = useMemo(() => {
+    if (chartData.length === 0) return ''
+    const first = chartData[0]
+    const last = chartData[chartData.length - 1]
+    if (chartView === 'balance') {
+      return `Grafik zona saldo untuk ${chartData.length} periode, dari ${formatCurrency(first.balance)} pada ${first.date} menjadi ${formatCurrency(last.balance)} pada ${last.date}.`
+    }
+    const totalIncome = chartData.reduce((sum, point) => sum + point.income, 0)
+    const totalExpense = chartData.reduce((sum, point) => sum + point.expense, 0)
+    return `Grafik arus kas untuk ${chartData.length} periode, total pemasukan ${formatCurrency(totalIncome)} dan total pengeluaran ${formatCurrency(totalExpense)}.`
+  }, [chartData, chartView])
+
+  const chartDataRows = useMemo<ChartDataRow[]>(() => {
+    if (chartView === 'balance') {
+      return chartData.map((point) => ({
+        period: point.date,
+        value: formatCurrency(point.balance),
+        unit: 'IDR',
+      }))
+    }
+    return chartData.flatMap((point) => [
+      { period: point.date, value: formatCurrency(point.income), unit: 'IDR (pemasukan)' },
+      { period: point.date, value: formatCurrency(point.expense), unit: 'IDR (pengeluaran)' },
+    ])
+  }, [chartData, chartView])
+
   const handleChartClick = (data: unknown) => {
     const chartData = data as { activePayload?: { payload: { date: string } }[] } | null | undefined
     if (chartData && chartData.activePayload && chartData.activePayload.length > 0) {
@@ -73,7 +101,7 @@ export function TransactionChart({ transactions }: { transactions: DashboardCash
     <Card className="shadow-sm border-slate-200 rounded-xl bg-white">
       <CardHeader className="border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 pt-4 px-6">
         <div className="flex items-center gap-3 flex-wrap">
-          <CardTitle className="text-sm font-bold text-slate-800">Financial Overview</CardTitle>
+          <CardTitle className="text-sm font-bold text-foreground">Financial Overview</CardTitle>
           <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-xs">
             <button
               onClick={() => setChartView('balance')}
@@ -119,17 +147,22 @@ export function TransactionChart({ transactions }: { transactions: DashboardCash
               <span className="w-2.5 h-0.5 bg-emerald-500 rounded inline-block" />
               Garis Hijau: Target Aman ({targetSurplus > 0 ? formatCurrency(targetSurplus) : '20%'})
             </span>
-            <span className="flex items-center gap-1 text-rose-600 font-medium">
+            <span className="flex items-center gap-1 text-rose-700 dark:text-rose-400 font-medium">
               <span className="w-2.5 h-0.5 bg-rose-500 rounded inline-block" />
               Garis Merah: Batas Impas / Defisit (Rp 0)
             </span>
           </div>
-          <span className="text-[10px] text-slate-400 hidden md:inline">Klik titik grafik untuk filter transaksi</span>
+          <span className="text-[10px] text-muted-foreground hidden md:inline">Klik titik grafik untuk filter transaksi</span>
         </div>
       )}
 
-      <CardContent className="h-80 pt-4 px-2">
+      <CardContent className="pt-4 px-2">
         {isMounted && chartData.length > 0 ? (
+          <figure aria-labelledby="transaction-chart-title" className="m-0">
+            <p id="transaction-chart-title" className="sr-only">
+              {chartSummary}
+            </p>
+            <div className="h-80" role="img" aria-label={chartSummary}>
           <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
             <AreaChart data={chartData} margin={{ top: 15, right: 25, left: 15, bottom: 0 }} onClick={handleChartClick} style={{ cursor: 'pointer' }}>
               <defs>
@@ -192,8 +225,11 @@ export function TransactionChart({ transactions }: { transactions: DashboardCash
               )}
             </AreaChart>
           </ResponsiveContainer>
+            </div>
+            <ChartDataTable caption="Data grafik arus kas per tanggal" rows={chartDataRows} />
+          </figure>
         ) : (
-          <div className="h-full flex flex-col items-center justify-center text-slate-400 p-8 text-center space-y-4">
+          <div className="h-80 flex flex-col items-center justify-center text-muted-foreground p-8 text-center space-y-4">
             <div className="bg-slate-100 p-4 rounded-full">
               <TrendingUp className="w-8 h-8 text-slate-300" />
             </div>

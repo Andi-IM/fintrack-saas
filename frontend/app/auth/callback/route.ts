@@ -23,6 +23,8 @@ function resolveNextUrl(next: string | null, baseUrl: URL): URL {
     !candidate.startsWith('/') ||
     candidate.startsWith('//') ||
     candidate.startsWith('/\\') ||
+    // Control characters are rejected on purpose.
+    // eslint-disable-next-line no-control-regex
     /[\\\u0000-\u001f\u007f]/.test(candidate)
   ) {
     return new URL('/', baseUrl)

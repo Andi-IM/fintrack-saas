@@ -7,6 +7,14 @@ import type { StatementPeriodDate } from './types'
 export const STATEMENT_ACCOUNT_REQUIRED_ERROR =
   'Akun bank wajib dipilih sebelum menyimpan statement.'
 
+const IDEMPOTENCY_CONFLICT_ERROR =
+  'Permintaan simpan ini sudah pernah dipakai untuk data yang berbeda. Tutup tinjauan lalu ulangi scan.'
+
+type StatementRowWithRequest = Tables<'bank_statements'> & {
+  request_id?: string | null
+  request_fingerprint?: string | null
+}
+
 export function duplicateStatementPeriodError(period: string): string {
   return `Statement untuk akun ini dengan periode ${period} sudah ada. Hapus statement lama dulu bila ingin menggantinya.`
 }
@@ -40,19 +48,56 @@ export class FakeStatementRepository implements StatementRepository {
     closingBalance: number | null
     items: any[]
     file: File
+    requestId?: string
+    replaceStatementIds?: string[]
   }): Promise<{ id: string }> {
     if (!data.accountId?.trim()) throw new Error(STATEMENT_ACCOUNT_REQUIRED_ERROR)
-    const id = `stmt-${Date.now()}`
     const db = readDB()
+    const statements = db.statements as StatementRowWithRequest[]
+    const replaceIds = new Set(data.replaceStatementIds ?? [])
+    // Excludes derived values (as the repository does). Ceiling: the file is keyed by name and size, not the
+    // SHA-256 of its bytes, so a same-key retry with different bytes of equal size replays here but conflicts in production.
+    const fingerprint = JSON.stringify({
+      statement: {
+        accountId: data.accountId,
+        statementPeriod: data.statementPeriod,
+        openingBalance: data.openingBalance ?? 0,
+        closingBalance: data.closingBalance ?? 0,
+      },
+      items: data.items.map((item) => ({
+        date: item.date,
+        description: item.name,
+        amount: item.amount,
+        type: item.type,
+        category: item.category || 'Other',
+      })),
+      file: `${data.file.name}:${data.file.size}`,
+    })
+
+    if (data.requestId) {
+      const existing = statements.find(
+        (statement) =>
+          statement.user_id === MOCK_USER_ID && statement.request_id === data.requestId
+      )
+      if (existing) {
+        if (existing.request_fingerprint !== fingerprint) {
+          throw new Error(IDEMPOTENCY_CONFLICT_ERROR)
+        }
+        return { id: existing.id }
+      }
+    }
+
     assertStatementPeriodDate(data.statementPeriod)
-    const duplicate = db.statements.some(
+    const duplicate = statements.some(
       (statement) =>
+        !replaceIds.has(statement.id) &&
         statement.account_id === data.accountId &&
         statement.statement_period === data.statementPeriod
     )
     if (duplicate) throw new Error(duplicateStatementPeriodError(data.statementPeriod))
-    
-    db.statements.push({
+
+    const id = `stmt-${crypto.randomUUID()}`
+    const newStatement: StatementRowWithRequest = {
       id,
       account_id: data.accountId ?? null,
       bank_name: data.bankName,
@@ -64,10 +109,12 @@ export class FakeStatementRepository implements StatementRepository {
       metadata: {},
       created_at: new Date().toISOString(),
       user_id: MOCK_USER_ID,
-    })
+      request_id: data.requestId ?? null,
+      request_fingerprint: fingerprint,
+    }
 
     const newItems = data.items.map((item, index) => ({
-      id: `item-${Date.now()}-${index}`,
+      id: `item-${id}-${index}`,
       statement_id: id,
       date: item.date,
       description: item.name,
@@ -79,7 +126,13 @@ export class FakeStatementRepository implements StatementRepository {
       cash_flow_id: null,
     }))
 
-    db.statementItems.push(...newItems)
+    // Single mutation: replacement, header and items commit together.
+    const remainingStatements = statements.filter((statement) => !replaceIds.has(statement.id))
+    const remainingItems = db.statementItems.filter(
+      (item) => !item.statement_id || !replaceIds.has(item.statement_id)
+    )
+    db.statements = [...remainingStatements, newStatement]
+    db.statementItems = [...remainingItems, ...newItems]
     writeDB(db)
 
     return { id }
@@ -212,8 +265,14 @@ export class FakeStatementRepository implements StatementRepository {
 
   async checkExistingForAccount(accountId: string): Promise<Pick<Tables<'bank_statements'>, 'id' | 'statement_period' | 'file_path'>[]> {
     const db = readDB()
-    return db.statements
+    const rows = (db.statements as StatementRowWithRequest[])
       .filter((s) => s.account_id === accountId)
-      .map((s) => ({ id: s.id, statement_period: s.statement_period, file_path: s.file_path }))
+      .map((s) => ({
+        id: s.id,
+        statement_period: s.statement_period,
+        file_path: s.file_path,
+        request_id: s.request_id ?? null,
+      }))
+    return rows
   }
 }

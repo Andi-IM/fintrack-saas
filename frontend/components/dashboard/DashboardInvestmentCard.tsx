@@ -53,7 +53,7 @@ export function DashboardInvestmentCard({ overview }: DashboardInvestmentCardPro
               <Wallet className="w-4 h-4" />
             </span>
             <span className="text-xs font-bold uppercase tracking-wider text-indigo-300">Portofolio Investasi</span>
-            <span className="text-xs text-slate-400">· {accounts.length} Akun Terhubung</span>
+            <span className="text-xs text-muted-foreground">· {accounts.length} Akun Terhubung</span>
           </div>
 
           <div className="flex items-baseline gap-3 flex-wrap">
@@ -88,7 +88,7 @@ export function DashboardInvestmentCard({ overview }: DashboardInvestmentCardPro
                   className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-xs backdrop-blur-sm"
                 >
                   <span className="font-bold text-slate-200">{h.symbol}</span>
-                  <span className="ml-1.5 text-slate-400">{formatCurrency(h.marketValue)}</span>
+                  <span className="ml-1.5 text-muted-foreground">{formatCurrency(h.marketValue)}</span>
                 </div>
               ))}
             </div>

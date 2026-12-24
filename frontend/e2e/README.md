@@ -27,9 +27,9 @@ Pastikan Anda berada di direktori `frontend/e2e` dan telah menjalankan `pnpm ins
 
 Proyek ini mendesain *testing environment* yang **sepenuhnya terisolasi** dari internet (Supabase), membuat tes berjalan super cepat dan terhindar dari *flaky network errors*.
 
-1. **Auth Bypass:** 
-   E2E tidak mencoba memanggil Github OAuth sungguhan. WebdriverIO secara otomatis menyuntikkan *dummy cookie* (`fintrack_fake_session`) saat inisialisasi, dan backend otomatis menganggap *user* sebagai *Mock User* berkat *environment variable* `BYPASS_AUTH='true'`.
-2. **File-System Mock Database (`.e2e-db.json`):** 
-   Setiap kali sebelum sebuah *test suite* berjalan, `wdio.conf.js` akan membersihkan dan me-reset file `../.e2e-db.json` dengan data bawaan. UI berinteraksi murni ke file ini menggunakan `FakeRepository` milik Repository Pattern, berkat kondisi `NEXT_PUBLIC_IS_TESTING='true'`.
+1. **Auth Bypass (dev server saja):**
+   E2E tidak memanggil Github OAuth sungguhan. WebdriverIO menyuntikkan *dummy cookie* (`fintrack_fake_session`), dan server `next dev` mengaktifkan `FakeAuthService` karena `FINTRACK_E2E='true'` (lihat ADR-097). Flag ini server-only dan ditolak oleh build/start produksi.
+2. **File-System Mock Database (`.e2e-db.json`):**
+   Sebelum setiap *suite*, `wdio.conf.js` memanggil `POST /api/e2e/reset` dengan header `Authorization: Bearer $FINTRACK_E2E_RESET_SECRET` plus cookie sesi fake; reset yang gagal menggagalkan suite. UI berinteraksi murni ke file ini menggunakan `FakeRepository`.
 
-> **Catatan:** Jika Anda ingin melakukan integrasi dengan *environment* API sungguhan secara *end-to-end*, Anda dapat menyesuaikan flag `BYPASS_AUTH` dan `NEXT_PUBLIC_IS_TESTING` pada file `.env.ci`.
+> **Catatan:** `NEXT_PUBLIC_IS_TESTING` dan `BYPASS_AUTH` sudah tidak dipakai lagi. Performa produksi diukur oleh runner terpisah dengan build normal dan Supabase disposable, bukan dari server fake.

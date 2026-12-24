@@ -274,7 +274,7 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
         <form onSubmit={handleSubmit(onSubmit)} className="p-6 space-y-6 max-h-[70vh] overflow-y-auto">
           {/* Section 1: Basic Metadata */}
           <div className="space-y-4 bg-white p-5 rounded-2xl border border-slate-100 shadow-sm">
-            <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Informasi Utama</h3>
+            <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Informasi Utama</h3>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
@@ -293,7 +293,7 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
               <div className="space-y-2">
                 <Label htmlFor="date" className="text-xs font-semibold text-slate-700">Tanggal & Waktu</Label>
                 <div className="relative">
-                  <Calendar className="absolute left-3 top-3 w-4 h-4 text-slate-400 pointer-events-none" />
+                  <Calendar className="absolute left-3 top-3 w-4 h-4 text-muted-foreground pointer-events-none" />
                   <Input
                     id="date"
                     type="datetime-local"
@@ -336,7 +336,7 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
 
               <div className="space-y-2 md:col-span-2">
                 <Label htmlFor="bankStatementItemId" className="text-xs font-semibold text-slate-700 flex items-center gap-1">
-                  <LinkIcon className="w-3.5 h-3.5 text-slate-400" />
+                  <LinkIcon className="w-3.5 h-3.5 text-muted-foreground" />
                   Kaitkan dengan Mutasi Rekening
                 </Label>
                 <Controller
@@ -359,7 +359,7 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
 
               <div className="space-y-2 md:col-span-2">
                 <Label htmlFor="storeAddress" className="text-xs font-semibold text-slate-700 flex items-center gap-1">
-                  <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                  <MapPin className="w-3.5 h-3.5 text-muted-foreground" />
                   Alamat / Lokasi
                 </Label>
                 <Input
@@ -377,11 +377,11 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
             <>
               {/* Shopping Metadata */}
               <div className="space-y-4 bg-white p-5 rounded-2xl border border-slate-100 shadow-sm">
-                <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Detail Pembayaran</h3>
+                <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Detail Pembayaran</h3>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="paymentMethod" className="text-xs font-semibold text-slate-700 flex items-center gap-1">
-                      <CreditCard className="w-3.5 h-3.5 text-slate-400" />
+                      <CreditCard className="w-3.5 h-3.5 text-muted-foreground" />
                       Metode Pembayaran
                     </Label>
                     <Input
@@ -422,7 +422,7 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
               {/* Shopping items list */}
               <div className="space-y-4 bg-white p-5 rounded-2xl border border-slate-100 shadow-sm">
                 <div className="flex justify-between items-center">
-                  <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Daftar Barang Belanja</h3>
+                  <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Daftar Barang Belanja</h3>
                   <Button
                     type="button"
                     variant="outline"
@@ -436,7 +436,7 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
                 </div>
 
                 {fields.length === 0 ? (
-                  <div className="text-center py-6 text-slate-400 text-xs border border-dashed border-slate-200 rounded-xl">
+                  <div className="text-center py-6 text-muted-foreground text-xs border border-dashed border-slate-200 rounded-xl">
                     Belum ada barang. Klik tombol di atas untuk menambahkan barang belanjaan.
                   </div>
                 ) : (
@@ -444,7 +444,7 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
                     {fields.map((field, idx) => (
                       <div key={field.id} className="flex flex-col md:flex-row gap-3 items-start md:items-end border-b border-slate-50 pb-3 md:pb-0 md:border-none">
                         <div className="w-full md:flex-1 space-y-1.5">
-                          <Label className="text-[10px] text-slate-400 font-semibold md:hidden">Nama Barang</Label>
+                          <Label className="text-[10px] text-muted-foreground font-semibold md:hidden">Nama Barang</Label>
                           <Input
                             placeholder="Nama Barang"
                             {...register(`items.${idx}.productName` as const)}
@@ -456,7 +456,7 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
                         </div>
 
                         <div className="w-full md:w-20 space-y-1.5">
-                          <Label className="text-[10px] text-slate-400 font-semibold md:hidden">Jumlah</Label>
+                          <Label className="text-[10px] text-muted-foreground font-semibold md:hidden">Jumlah</Label>
                           <Input
                             type="number"
                             placeholder="Qty"
@@ -469,7 +469,7 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
                         </div>
 
                         <div className="w-full md:w-32 space-y-1.5">
-                          <Label className="text-[10px] text-slate-400 font-semibold md:hidden">Harga Satuan</Label>
+                          <Label className="text-[10px] text-muted-foreground font-semibold md:hidden">Harga Satuan</Label>
                           <Input
                             type="number"
                             placeholder="Harga"
@@ -482,7 +482,7 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
                         </div>
 
                         <div className="w-full md:w-32 text-right hidden md:block pb-2">
-                          <p className="text-[10px] text-slate-400">Subtotal</p>
+                          <p className="text-[10px] text-muted-foreground">Subtotal</p>
                           <p className="text-xs font-semibold text-slate-800 font-mono">
                             {formatCurrency((Number(watchedItems[idx]?.quantity) || 0) * (Number(watchedItems[idx]?.price) || 0))}
                           </p>
@@ -493,7 +493,7 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
                           variant="ghost"
                           size="icon"
                           onClick={() => remove(idx)}
-                          className="text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg md:mb-0.5 h-9 w-9 shrink-0 align-bottom self-end md:self-auto"
+                          className="text-muted-foreground hover:text-rose-700 dark:text-rose-400 hover:bg-rose-50 rounded-lg md:mb-0.5 h-9 w-9 shrink-0 align-bottom self-end md:self-auto"
                         >
                           <Trash2 className="w-4 h-4" />
                         </Button>
@@ -511,11 +511,11 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
           ) : (
             /* ATM Metadata */
             <div className="space-y-4 bg-white p-5 rounded-2xl border border-slate-100 shadow-sm">
-              <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Detail Transaksi ATM</h3>
+              <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Detail Transaksi ATM</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="atmId" className="text-xs font-semibold text-slate-700 flex items-center gap-1">
-                    <Hash className="w-3.5 h-3.5 text-slate-400" />
+                    <Hash className="w-3.5 h-3.5 text-muted-foreground" />
                     ATM Terminal ID
                   </Label>
                   <Input
@@ -575,7 +575,7 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
               variant="ghost"
               onClick={handleDelete}
               disabled={isPending}
-              className="rounded-xl text-xs px-3 text-rose-600 hover:text-rose-700 hover:bg-rose-50"
+              className="rounded-xl text-xs px-3 text-rose-700 dark:text-rose-400 hover:text-rose-700 hover:bg-rose-50"
             >
               <Trash2 className="w-3.5 h-3.5 mr-1.5" />
               Hapus

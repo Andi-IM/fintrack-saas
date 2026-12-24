@@ -90,6 +90,7 @@ describe('FakeStatementRepository.save guards', () => {
 
 describe('saveBankStatement guards', () => {
   const validSave = {
+    requestId: '11111111-1111-4111-8111-111111111111',
     accountId: ACCOUNT_ID,
     bankName: 'BNI',
     statementPeriod: 'Jun 2026',

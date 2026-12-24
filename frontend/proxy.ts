@@ -1,8 +1,28 @@
-import { type NextRequest } from 'next/server'
+import { NextRequest } from 'next/server'
 import { getAuthService } from '@/lib/auth'
+import { buildCsp, cspResponseHeaderName, generateNonce } from '@/lib/csp'
 
 export async function proxy(request: NextRequest) {
   const authService = getAuthService()
+
+  // Production only: per-request nonce so Next can stamp its inline scripts.
+  if (process.env.NODE_ENV === 'production') {
+    const nonce = generateNonce()
+    const csp = buildCsp(nonce)
+
+    const requestHeaders = new Headers(request.headers)
+    requestHeaders.set('x-nonce', nonce)
+    requestHeaders.set('content-security-policy', csp)
+
+    const patched = new NextRequest(request.nextUrl.clone(), {
+      method: request.method,
+      headers: requestHeaders,
+    })
+    const response = await authService.updateSession(patched)
+    response.headers.set(cspResponseHeaderName(), csp)
+    return response
+  }
+
   return await authService.updateSession(request)
 }
 

@@ -136,7 +136,7 @@ export function ExtensionApiKeyManager() {
                 variant="outline"
                 className="border-amber-300 text-amber-900 dark:text-amber-200 hover:bg-amber-100"
               >
-                {hasCopied ? <Check className="w-4 h-4 text-green-600" /> : <Copy className="w-4 h-4" />}
+                {hasCopied ? <Check className="w-4 h-4 text-green-700 dark:text-green-400" /> : <Copy className="w-4 h-4" />}
                 <span className="ml-1 text-xs">{hasCopied ? 'Tersalin' : 'Salin'}</span>
               </Button>
               <Button
@@ -172,7 +172,7 @@ export function ExtensionApiKeyManager() {
                       {k.keyPrefix}
                     </code>
                   </div>
-                  <div className="text-[11px] text-slate-400">
+                  <div className="text-[11px] text-muted-foreground">
                     Dibuat: {new Date(k.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
                     {k.lastUsedAt
                       ? ` • Terakhir digunakan: ${new Date(k.lastUsedAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`

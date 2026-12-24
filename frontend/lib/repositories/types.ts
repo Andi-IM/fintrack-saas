@@ -275,14 +275,14 @@ export interface HoldingWithValue {
 
 export interface InvestmentRepository {
   // Accounts
-  findAccounts(): Promise<InvestmentAccount[]>
+  findAccounts(limit?: number, offset?: number): Promise<InvestmentAccount[]>
   findAccountById(id: string): Promise<InvestmentAccount | null>
   createAccount(data: Omit<InvestmentAccount, 'id' | 'created_at' | 'updated_at' | 'user_id'>): Promise<InvestmentAccount>
   updateAccount(id: string, data: Partial<Omit<InvestmentAccount, 'id' | 'created_at' | 'updated_at' | 'user_id'>>): Promise<void>
   deleteAccount(id: string): Promise<void>
 
   // Holdings
-  findHoldingsByAccount(accountId: string): Promise<InvestmentHolding[]>
+  findHoldingsByAccount(accountId: string, limit?: number, offset?: number): Promise<InvestmentHolding[]>
   findHoldingById(id: string): Promise<InvestmentHolding | null>
   createHolding(data: Omit<InvestmentHolding, 'id' | 'created_at' | 'updated_at' | 'user_id'>): Promise<InvestmentHolding>
   updateHolding(id: string, data: Partial<Omit<InvestmentHolding, 'id' | 'created_at' | 'updated_at' | 'user_id'>>): Promise<void>
@@ -302,7 +302,7 @@ export interface InvestmentRepository {
 
   // Portfolio Snapshots
   findLatestPortfolioSnapshot(userId: string): Promise<PortfolioSnapshot | null>
-  findPortfolioSnapshots(userId: string, limit?: number): Promise<PortfolioSnapshot[]>
+  findPortfolioSnapshots(userId: string, limit?: number, offset?: number): Promise<PortfolioSnapshot[]>
   upsertPortfolioSnapshot(data: Omit<PortfolioSnapshot, 'id' | 'total_gain_loss' | 'total_gain_loss_pct'>): Promise<PortfolioSnapshot>
 
   // Analytics

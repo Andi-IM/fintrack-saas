@@ -1,7 +1,8 @@
+import { useState } from 'react'
 import { CheckCircle2, Trash2, Plus } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import { NumericFormat } from 'react-number-format'
+import { MoneyInput, canonicalToNumber } from '@/components/ui/money-input'
 import { useScanStore } from '@/features/receipts/hooks/use-scan-store'
 import { useSubmitScannedData } from '@/features/receipts/hooks/use-submit-scanned-data'
 import { isReceiptItem } from '../utils/scan-mapper'
@@ -18,7 +19,37 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
     resetScan,
   } = useScanStore()
 
-  const { handleSaveScannedItems } = useSubmitScannedData('Receipt')
+  const { handleSaveScannedItems, saving, saveError } = useSubmitScannedData('Receipt')
+  const [moneyErrors, setMoneyErrors] = useState<Record<string, boolean>>({})
+  const hasMoneyError = Object.values(moneyErrors).some(Boolean)
+  const [itemPriceInvalid, setItemPriceInvalid] = useState<Record<number, boolean>>({})
+  const hasItemPriceError = Object.values(itemPriceInvalid).some(Boolean)
+
+  // Keeps the per-row error keyed to the right row after a delete shifts indexes.
+  const removeItemPriceError = (index: number) =>
+    setItemPriceInvalid((prev) => {
+      const next: Record<number, boolean> = {}
+      for (const [key, hasError] of Object.entries(prev)) {
+        const rowIndex = Number(key)
+        if (rowIndex === index) continue
+        next[rowIndex > index ? rowIndex - 1 : rowIndex] = hasError
+      }
+      return next
+    })
+
+  // Blank stays undefined, never 0: a silently zeroed total would be saved as a real value.
+  const toMoneyNumber = (canonical: string): number | undefined =>
+    canonical === '' ? undefined : (canonicalToNumber(canonical) ?? undefined)
+  const toMoneyValue = (amount: number | undefined): string =>
+    amount == null ? '' : String(amount)
+
+  // Explicit price, else amount spread over quantity. Undefined when both are blank, so blanks never become 0.
+  const derivedPrice = (item: { price?: number | null; amount?: number | null; quantity?: number | null }): number | undefined => {
+    if (item.price != null) return item.price
+    if (item.amount == null) return undefined
+    const qty = item.quantity ?? 1
+    return qty > 0 ? item.amount / qty : item.amount
+  }
 
   if (!scanResult) return null
 
@@ -49,7 +80,7 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
             />
           </div>
           <div>
-            <label htmlFor="receipt-type" className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Receipt Type</label>
+            <label htmlFor="receipt-type" className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Receipt Type</label>
             <select
               id="receipt-type"
               aria-label="Receipt Type"
@@ -62,7 +93,7 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
             </select>
           </div>
           <div>
-            <label htmlFor="merchant" className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Merchant / Bank</label>
+            <label htmlFor="merchant" className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Merchant / Bank</label>
             <Input
               id="merchant"
               aria-label="Merchant / Bank"
@@ -72,7 +103,7 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
             />
           </div>
           <div>
-            <label htmlFor="receipt-date" className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Date & Time</label>
+            <label htmlFor="receipt-date" className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Date & Time</label>
             <Input
               id="receipt-date"
               type="datetime-local"
@@ -83,23 +114,19 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
             />
           </div>
           <div>
-            <label htmlFor="total-amount" className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1 sm:text-right">Total Amount</label>
-            <NumericFormat
-              customInput={Input}
+            <label htmlFor="total-amount" className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1 sm:text-right">Total Amount</label>
+            <MoneyInput
               id="total-amount"
-              aria-label="Total Amount"
-              value={scanResult.total || 0}
-              onValueChange={(values) => updateScanResultField('total', values.floatValue || 0)}
-              thousandSeparator="."
-              decimalSeparator=","
-              className="h-8 text-sm font-bold text-right text-indigo-600 font-mono"
+              value={toMoneyValue(scanResult.total)}
+              onValueChange={(value) => updateScanResultField('total', toMoneyNumber(value) ?? null)}
+              onErrorChange={(hasError) => setMoneyErrors((prev) => ({ ...prev, total: hasError }))}
             />
           </div>
 
           {(scanResult.type || 'shopping') === 'atm' ? (
             <>
               <div>
-                <label htmlFor="atm-id" className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">ATM ID / Terminal</label>
+                <label htmlFor="atm-id" className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">ATM ID / Terminal</label>
                 <Input
                   id="atm-id"
                   aria-label="ATM ID / Terminal"
@@ -110,7 +137,7 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
                 />
               </div>
               <div>
-                <label htmlFor="transaction-type" className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Transaction Type</label>
+                <label htmlFor="transaction-type" className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Transaction Type</label>
                 <select
                   id="transaction-type"
                   aria-label="Transaction Type"
@@ -124,20 +151,16 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
                 </select>
               </div>
               <div>
-                <label htmlFor="admin-fee" className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1 sm:text-right">Admin Fee</label>
-                <NumericFormat
-                  customInput={Input}
+                <label htmlFor="admin-fee" className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1 sm:text-right">Admin Fee</label>
+                <MoneyInput
                   id="admin-fee"
-                  aria-label="Admin Fee"
-                  value={scanResult.fee || 0}
-                  onValueChange={(values) => updateScanResultField('fee', values.floatValue || 0)}
-                  thousandSeparator="."
-                  decimalSeparator=","
-                  className="h-8 text-xs font-bold font-mono text-right"
+                  value={toMoneyValue(scanResult.fee)}
+                  onValueChange={(value) => updateScanResultField('fee', toMoneyNumber(value) ?? null)}
+                  onErrorChange={(hasError) => setMoneyErrors((prev) => ({ ...prev, fee: hasError }))}
                 />
               </div>
               <div>
-                <label htmlFor="atm-reference" className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Nomor Referensi</label>
+                <label htmlFor="atm-reference" className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Nomor Referensi</label>
                 <Input
                   id="atm-reference"
                   aria-label="Nomor Referensi"
@@ -151,7 +174,7 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
           ) : (
             <>
               <div className="sm:col-span-2">
-                <label htmlFor="store-address" className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Store Address</label>
+                <label htmlFor="store-address" className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Store Address</label>
                 <Input
                   id="store-address"
                   aria-label="Store Address"
@@ -162,7 +185,7 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
                 />
               </div>
               <div>
-                <label htmlFor="payment-method" className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Payment Method</label>
+                <label htmlFor="payment-method" className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Payment Method</label>
                 <Input
                   id="payment-method"
                   aria-label="Payment Method"
@@ -172,33 +195,25 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
                 />
               </div>
               <div>
-                <label htmlFor="cash-paid" className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1 sm:text-right">Cash Paid</label>
-                <NumericFormat
-                  customInput={Input}
+                <label htmlFor="cash-paid" className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1 sm:text-right">Cash Paid</label>
+                <MoneyInput
                   id="cash-paid"
-                  aria-label="Cash Paid"
-                  value={scanResult.amountPaid || scanResult.total || 0}
-                  onValueChange={(values) => updateScanResultField('amountPaid', values.floatValue || 0)}
-                  thousandSeparator="."
-                  decimalSeparator=","
-                  className="h-8 text-xs font-bold text-right font-mono"
+                  value={toMoneyValue(scanResult.amountPaid ?? scanResult.total)}
+                  onValueChange={(value) => updateScanResultField('amountPaid', toMoneyNumber(value) ?? null)}
+                  onErrorChange={(hasError) => setMoneyErrors((prev) => ({ ...prev, amountPaid: hasError }))}
                 />
               </div>
               <div>
-                <label htmlFor="change-amount" className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1 sm:text-right">Change (Kembalian)</label>
-                <NumericFormat
-                  customInput={Input}
+                <label htmlFor="change-amount" className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1 sm:text-right">Change (Kembalian)</label>
+                <MoneyInput
                   id="change-amount"
-                  aria-label="Change"
-                  value={scanResult.change || 0}
-                  onValueChange={(values) => updateScanResultField('change', values.floatValue || 0)}
-                  thousandSeparator="."
-                  decimalSeparator=","
-                  className="h-8 text-xs font-bold text-right font-mono"
+                  value={toMoneyValue(scanResult.change)}
+                  onValueChange={(value) => updateScanResultField('change', toMoneyNumber(value) ?? null)}
+                  onErrorChange={(hasError) => setMoneyErrors((prev) => ({ ...prev, change: hasError }))}
                 />
               </div>
               <div>
-                <label htmlFor="shopping-reference" className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Nomor Referensi</label>
+                <label htmlFor="shopping-reference" className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Nomor Referensi</label>
                 <Input
                   id="shopping-reference"
                   aria-label="Nomor Referensi"
@@ -215,7 +230,7 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
         {(scanResult.type || 'shopping') !== 'atm' && (
           <div className="bg-slate-50 rounded-lg p-3 space-y-2 border border-slate-100 max-h-none overflow-y-visible sm:max-h-[200px] sm:overflow-y-auto overflow-x-hidden shadow-inner">
             <div className="flex items-center justify-between">
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Identified Items</p>
+              <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Identified Items</p>
               <button
                 onClick={() => addScanResultItem()}
                 className="flex items-center gap-1 text-[10px] font-bold text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 px-2 py-0.5 rounded transition-colors"
@@ -241,8 +256,11 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
                        placeholder="Nama produk"
                      />
                      <button
-                       onClick={() => deleteScanResultItem(i)}
-                       className="p-1.5 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-lg transition-colors sm:p-1"
+                       onClick={() => {
+                         removeItemPriceError(i)
+                         deleteScanResultItem(i)
+                       }}
+                       className="p-1.5 text-muted-foreground hover:text-rose-500 hover:bg-rose-50 rounded-lg transition-colors sm:p-1"
                        aria-label="Hapus item ini"
                      >
                        <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
@@ -251,49 +269,49 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
 
                    <div className="flex items-center gap-2 w-full sm:w-auto">
                      <div className="flex items-center gap-1.5 flex-1 sm:flex-none">
-                       <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider sm:hidden">QTY</span>
+                       <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider sm:hidden">QTY</span>
                        <Input
                          aria-label={`Jumlah item ${i + 1}`}
                          type="number"
                          value={item.quantity ?? 1}
                          onChange={(e) => {
-                           const qty = parseFloat(e.target.value) || 0
-                           const oldQty = item.quantity ?? 1
-                           const price = item.price ?? (oldQty > 0 ? (item.amount ?? 0) / oldQty : (item.amount ?? 0))
+                           const qty = Number(e.target.value)
+                           if (!Number.isFinite(qty) || qty <= 0) return
+                           const price = derivedPrice(item)
                            updateScanResultItem(i, 'quantity', qty)
+                           if (price == null) return
                            updateScanResultItem(i, 'price', price)
                            updateScanResultItem(i, 'amount', qty * price)
                          }}
                          className="h-8 text-xs w-full text-center bg-slate-50 border-slate-200 focus-visible:ring-1 font-mono sm:h-7 sm:text-[11px] sm:w-12 sm:bg-transparent sm:border-none rounded-lg"
                          placeholder="Qty"
                        />
-                       <span className="text-slate-400 text-[10px] px-0.5 hidden sm:inline">×</span>
+                       <span className="text-muted-foreground text-[10px] px-0.5 hidden sm:inline">×</span>
                      </div>
 
                      <div className="flex items-center gap-1.5 flex-2 sm:flex-none">
-                       <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider sm:hidden">HARGA</span>
-                       <NumericFormat
-                         customInput={Input}
-                         aria-label={`Harga satuan item ${i + 1}`}
-                         value={item.price ?? ((item.quantity ?? 1) > 0 ? (item.amount ?? 0) / (item.quantity ?? 1) : (item.amount ?? 0))}
-                         onValueChange={(values) => {
-                           const price = values.floatValue || 0
+                       <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider sm:hidden">HARGA</span>
+                       <label htmlFor={`receipt-item-price-${i}`} className="sr-only">Harga satuan item {i + 1}</label>
+                       <MoneyInput
+                         id={`receipt-item-price-${i}`}
+                         value={toMoneyValue(derivedPrice(item))}
+                         onValueChange={(value) => {
+                           const price = toMoneyNumber(value)
                            const qty = item.quantity ?? 1
-                           updateScanResultItem(i, 'price', price)
+                           updateScanResultItem(i, 'price', price ?? null)
                            updateScanResultItem(i, 'quantity', qty)
-                           updateScanResultItem(i, 'amount', qty * price)
+                           updateScanResultItem(i, 'amount', price == null ? null : qty * price)
                          }}
-                         thousandSeparator="."
-                         decimalSeparator=","
-                         className="h-8 text-xs w-full text-right bg-slate-50 border-slate-200 focus-visible:ring-1 font-mono sm:h-7 sm:text-[11px] sm:w-20 sm:bg-transparent sm:border-none rounded-lg"
+                         onErrorChange={(hasError) => setItemPriceInvalid((prev) => ({ ...prev, [i]: hasError }))}
+                         className="w-full sm:w-20"
                          placeholder="Harga"
                        />
-                       <span className="text-slate-400 text-[10px] px-0.5 hidden sm:inline">=</span>
+                       <span className="text-muted-foreground text-[10px] px-0.5 hidden sm:inline">=</span>
                      </div>
                    </div>
 
                    <div className="flex items-center justify-between w-full border-t border-slate-100 pt-1.5 mt-0.5 sm:w-auto sm:border-none sm:pt-0 sm:mt-0 sm:justify-end">
-                     <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider sm:hidden">TOTAL</span>
+                     <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider sm:hidden">TOTAL</span>
                      <span
                        aria-label={`Subtotal item ${i + 1}`}
                        className="text-xs font-bold text-slate-700 font-mono w-20 text-right px-1 sm:text-[11px] sm:text-slate-600 sm:font-bold"
@@ -304,17 +322,34 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
                  </div>
                ))
              ) : (
-               <p className="text-[11px] text-slate-400 italic text-center py-2">Belum ada item terdeteksi. Klik &quot;Tambah Item&quot; untuk menambahkan.</p>
+               <p className="text-[11px] text-muted-foreground italic text-center py-2">Belum ada item terdeteksi. Klik &quot;Tambah Item&quot; untuk menambahkan.</p>
              )}
           </div>
         )}
 
+        {saveError && (
+          <p role="alert" className="text-xs font-medium text-rose-700">
+            {saveError}
+          </p>
+        )}
+
         <div className="pt-2 flex gap-3">
-          <Button variant="outline" className="flex-1 font-bold h-10 shadow-sm" onClick={resetScan}>
+          <Button variant="outline" className="flex-1 font-bold h-10 shadow-sm" onClick={resetScan} disabled={saving}>
             Discard
           </Button>
-          <Button className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-10 shadow-md shadow-emerald-100" onClick={handleSaveScannedItems}>
-            Confirm & Save
+          <Button
+            className="flex-1 bg-emerald-700 hover:bg-emerald-800 text-white font-bold h-10 shadow-md shadow-emerald-100"
+            onClick={handleSaveScannedItems}
+            disabled={
+              saving ||
+              scanResult.total == null ||
+              hasMoneyError ||
+              hasItemPriceError ||
+              receiptItems.some((item) => item.price == null && item.amount == null)
+            }
+            aria-busy={saving}
+          >
+            {saving ? 'Saving…' : 'Confirm & Save'}
           </Button>
         </div>
       </div>

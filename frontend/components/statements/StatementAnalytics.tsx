@@ -1,6 +1,8 @@
 'use client'
 
 import { StatementAnalyticsSkeleton } from '@/components/ui/statements-skeleton'
+import { QueryErrorAlert } from '@/components/feedback/QueryErrorAlert'
+import { ChartDataTable, type ChartDataRow as ChartTableRow } from '@/components/charts/ChartDataTable'
 import { useState, useMemo, useCallback } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getStatementAnalytics } from '@/features/bank-statements/actions/statements'
@@ -66,7 +68,7 @@ function OverviewCards({ data }: { data: StatementAnalyticsData }) {
           <p className="text-2xl xl:text-3xl font-bold tracking-tight text-emerald-700">
             {formatCurrency(data.totalIncome)}
           </p>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-muted-foreground mt-1">
             From all bank statement items
           </p>
         </CardContent>
@@ -78,10 +80,10 @@ function OverviewCards({ data }: { data: StatementAnalyticsData }) {
             <TrendingDown className="w-4 h-4 mr-2 text-rose-500" />
             Total Expense
           </p>
-          <p className="text-2xl xl:text-3xl font-bold tracking-tight text-rose-600">
+          <p className="text-2xl xl:text-3xl font-bold tracking-tight text-rose-700 dark:text-rose-400">
             {formatCurrency(data.totalExpense)}
           </p>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-muted-foreground mt-1">
             From all bank statement items
           </p>
         </CardContent>
@@ -232,20 +234,40 @@ function BalanceChart({ data }: { data: StatementAnalyticsData }) {
           )
         })}
         {payload.filter(p => p.value != null && visibleBanks.has(p.name)).length === 0 && (
-          <p className="text-slate-400 italic">No data</p>
+          <p className="text-muted-foreground italic">No data</p>
         )}
       </div>
     )
   }, [txLookup, visibleBanks])
 
+  const visibleTotals = useMemo(() => {
+    const shown = banks.filter((bank) => visibleBanks.has(bank))
+    return chartData.map((row) => ({
+      date: String(row.date),
+      total: shown.reduce((sum, bank) => sum + (Number(row[bank]) || 0), 0),
+    }))
+  }, [banks, chartData, visibleBanks])
+
+  const balanceSummary = useMemo(() => {
+    if (visibleTotals.length === 0) return ''
+    const first = visibleTotals[0]
+    const last = visibleTotals[visibleTotals.length - 1]
+    return `Grafik riwayat saldo untuk ${visibleTotals.length} tanggal, dari ${formatCurrency(first.total)} pada ${first.date} menjadi ${formatCurrency(last.total)} pada ${last.date}.`
+  }, [visibleTotals])
+
+  const balanceRows = useMemo<ChartTableRow[]>(
+    () => visibleTotals.map((point) => ({ period: point.date, value: formatCurrency(point.total), unit: 'IDR' })),
+    [visibleTotals]
+  )
+
   if (chartData.length < 2) return null
 
   return (
-    <Card className="shadow-sm border-slate-200 rounded-xl bg-white">
+    <Card className="shadow-sm border-border rounded-xl bg-card">
       <CardContent className="p-5">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-sm font-bold text-slate-800 flex items-center gap-2">
-            <Landmark className="w-4 h-4 text-indigo-500" />
+          <h3 id="balance-history-heading" className="text-sm font-bold text-foreground flex items-center gap-2">
+            <Landmark className="w-4 h-4 text-primary" aria-hidden="true" />
             Balance History
           </h3>
           <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200">
@@ -265,7 +287,8 @@ function BalanceChart({ data }: { data: StatementAnalyticsData }) {
             ))}
           </div>
         </div>
-        <div className="h-75">
+        <figure aria-labelledby="balance-history-heading" className="m-0">
+        <div className="h-75" role="img" aria-label={balanceSummary}>
           <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
             <LineChart data={chartData} margin={{ top: 10, right: 20, left: 20, bottom: 20 }}>
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
@@ -308,6 +331,8 @@ function BalanceChart({ data }: { data: StatementAnalyticsData }) {
             </LineChart>
           </ResponsiveContainer>
         </div>
+        <ChartDataTable caption="Riwayat saldo per tanggal" rows={balanceRows} />
+        </figure>
       </CardContent>
     </Card>
   )
@@ -330,14 +355,26 @@ function TotalSaldoChart({ data }: { data: StatementAnalyticsData }) {
     })
   }, [data.balanceHistory, data.bankSummaries, range])
 
+  const totalSummary = useMemo(() => {
+    if (chartData.length === 0) return ''
+    const first = chartData[0]
+    const last = chartData[chartData.length - 1]
+    return `Grafik total saldo untuk ${chartData.length} tanggal, dari ${formatCurrency(first.total)} pada ${first.date} menjadi ${formatCurrency(last.total)} pada ${last.date}.`
+  }, [chartData])
+
+  const totalRows = useMemo<ChartTableRow[]>(
+    () => chartData.map((point) => ({ period: point.date, value: formatCurrency(point.total), unit: 'IDR' })),
+    [chartData]
+  )
+
   if (chartData.length < 2) return null
 
   return (
-    <Card className="shadow-sm border-slate-200 rounded-xl bg-white">
+    <Card className="shadow-sm border-border rounded-xl bg-card">
       <CardContent className="p-5">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-sm font-bold text-slate-800 flex items-center gap-2">
-            <Wallet className="w-4 h-4 text-indigo-500" />
+          <h3 id="total-saldo-heading" className="text-sm font-bold text-foreground flex items-center gap-2">
+            <Wallet className="w-4 h-4 text-primary" aria-hidden="true" />
             Total Saldo
           </h3>
           <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200">
@@ -357,7 +394,8 @@ function TotalSaldoChart({ data }: { data: StatementAnalyticsData }) {
             ))}
           </div>
         </div>
-        <div className="h-50">
+        <figure aria-labelledby="total-saldo-heading" className="m-0">
+        <div className="h-50" role="img" aria-label={totalSummary}>
           <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
             <AreaChart data={chartData} margin={{ top: 10, right: 20, left: 20, bottom: 20 }}>
               <defs>
@@ -410,6 +448,8 @@ function TotalSaldoChart({ data }: { data: StatementAnalyticsData }) {
             </AreaChart>
           </ResponsiveContainer>
         </div>
+        <ChartDataTable caption="Total saldo per tanggal" rows={totalRows} />
+        </figure>
       </CardContent>
     </Card>
   )
@@ -447,7 +487,7 @@ function BankSummaryGrid({ data }: { data: StatementAnalyticsData }) {
               {formatCurrency(bank.latestBalance)}
             </p>
             <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-100">
-              <span className="text-[10px] text-slate-400 font-medium">
+              <span className="text-[10px] text-muted-foreground font-medium">
                 {bank.statementsCount} statement{bank.statementsCount !== 1 ? 's' : ''}
               </span>
               {bank.latestPeriod && (
@@ -464,7 +504,7 @@ function BankSummaryGrid({ data }: { data: StatementAnalyticsData }) {
 }
 
 export default function StatementAnalytics() {
-  const { data: analytics, isLoading } = useQuery({
+  const { data: analytics, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['bank-statement-analytics'],
     queryFn: async () => {
       const result = await getStatementAnalytics()
@@ -475,6 +515,10 @@ export default function StatementAnalytics() {
 
   if (isLoading) {
     return <StatementAnalyticsSkeleton />
+  }
+
+  if (isError) {
+    return <QueryErrorAlert error={error} onRetry={() => { void refetch() }} subject="statement analytics" />
   }
 
   if (!analytics || analytics.bankSummaries.length === 0) {

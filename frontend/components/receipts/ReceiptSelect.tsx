@@ -1,5 +1,6 @@
 'use client'
 
+import { logError } from '@/lib/logging/log-error'
 import * as React from "react"
 import { Check, ChevronsUpDown, Calendar as CalendarIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -60,7 +61,7 @@ export function ReceiptSelect({ value, onChange, onSelect, disabled }: ReceiptSe
           setReceipts(availableReceipts)
         }
       } catch (error) {
-        console.error("Failed to fetch data for ReceiptSelect", error)
+        logError("Failed to fetch data for ReceiptSelect", error)
       } finally {
         setLoading(false)
       }
@@ -86,7 +87,7 @@ export function ReceiptSelect({ value, onChange, onSelect, disabled }: ReceiptSe
           {selectedItem ? (
             <div className="flex items-center gap-2 truncate">
               <span className="font-semibold text-indigo-600 truncate max-w-[120px]">{selectedItem.store_name}</span>
-              <span className="text-slate-400 font-mono text-xs">({formatCurrency(selectedItem.total_price)})</span>
+              <span className="text-muted-foreground font-mono text-xs">({formatCurrency(selectedItem.total_price)})</span>
             </div>
           ) : (
             <span className="text-slate-500">Pilih resit terkait (Opsional)...</span>

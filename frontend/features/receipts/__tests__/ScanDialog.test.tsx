@@ -100,18 +100,19 @@ describe('ScanDialog Component', () => {
     expect(screen.getByRole('button', { name: /Extract with AI/i })).toBeInTheDocument()
   })
 
-  it('shows scanning progress', () => {
+  it('shows an indeterminate scanning status without an invented percentage', () => {
     vi.mocked(useScanStore).mockReturnValue({
       ...mockStore,
       fileToScan: new File([''], 'test-receipt.jpg', { type: 'image/jpeg' }),
       scanStatus: 'scanning',
-      scanProgress: 45
     } as any)
 
     render(<ScanDialog scanContext="Receipt" />)
-    
-    expect(screen.getByText('Analyzing Document...')).toBeInTheDocument()
-    expect(screen.getByText('45%')).toBeInTheDocument()
+
+    const status = screen.getByRole('status', { name: /uploading and extracting document/i })
+    expect(status).toHaveAttribute('aria-live', 'polite')
+    expect(screen.queryByText(/%/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
   })
 
   it('shows error state and allows retry', () => {
@@ -312,19 +313,54 @@ describe('ScanDialog Component', () => {
     })
   })
 
-  it('rejects PDF file larger than 1MB', async () => {
+  it('rejects a PDF dropped in receipt context', async () => {
     render(<ScanDialog scanContext="Receipt" />)
-    const file = new File(['a'.repeat(1024 * 1024 + 1)], 'hello.pdf', { type: 'application/pdf' })
+    const file = new File(['%PDF-1.7'], 'hello.pdf', { type: 'application/pdf' })
     const inputEl = document.querySelector('input[type="file"]')!
     Object.defineProperty(inputEl, 'files', {
       value: [file]
     })
     fireEvent.change(inputEl)
-    
+
     await waitFor(() => {
-      expect(mockStore.setErrorMessage).toHaveBeenCalledWith('File size exceeds the 1MB limit for PDFs.')
       expect(mockStore.setScanStatus).toHaveBeenCalledWith('error')
     })
+    expect(mockStore.setFileToScan).toHaveBeenLastCalledWith(null)
+  })
+
+  it('accepts a statement PDF up to the 4 MB server limit', async () => {
+    render(<ScanDialog scanContext="BankStatement" />)
+    const file = new File(['%PDF-1.7'], 'statement.pdf', { type: 'application/pdf' })
+    const inputEl = document.querySelector('input[type="file"]')!
+    Object.defineProperty(inputEl, 'files', {
+      value: [file]
+    })
+    fireEvent.change(inputEl)
+
+    await waitFor(() => {
+      expect(mockStore.setFileToScan).toHaveBeenCalledWith(file)
+    })
+    expect(mockStore.setScanStatus).toHaveBeenCalledWith('idle')
+  })
+
+  it('rejects an image that stays above 4 MB after compression', async () => {
+    const { compressImageIfNeeded } = await import('@/lib/ocr/compress-image')
+    vi.mocked(compressImageIfNeeded).mockResolvedValueOnce(
+      new File(['a'.repeat(4 * 1024 * 1024 + 1)], 'huge.jpg', { type: 'image/jpeg' })
+    )
+    render(<ScanDialog scanContext="Receipt" />)
+    const file = new File(['a'.repeat(1024 * 1024 + 1)], 'huge.png', { type: 'image/png' })
+    const inputEl = document.querySelector('input[type="file"]')!
+    Object.defineProperty(inputEl, 'files', {
+      value: [file]
+    })
+    fireEvent.change(inputEl)
+
+    await waitFor(() => {
+      expect(mockStore.setErrorMessage).toHaveBeenCalledWith(expect.stringContaining('4 MB'))
+      expect(mockStore.setScanStatus).toHaveBeenCalledWith('error')
+    })
+    expect(mockStore.setFileToScan).toHaveBeenLastCalledWith(null)
   })
 
   it('compresses non-PDF file larger than 1MB', async () => {
@@ -374,7 +410,6 @@ describe('ScanProgressIndicator Component', () => {
     const { container } = render(
       <ScanProgressIndicator
         scanStatus={'idle' as any}
-        scanProgress={0}
         errorMessage={null}
         onRetry={vi.fn()}
       />
@@ -386,21 +421,19 @@ describe('ScanProgressIndicator Component', () => {
     render(
       <ScanProgressIndicator
         scanStatus="scanning"
-        scanProgress={50}
         errorMessage={null}
         onRetry={vi.fn()}
       />
     )
     const statusElement = screen.getByRole('status')
     expect(statusElement).toHaveAttribute('aria-live', 'polite')
-    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50')
+    expect(statusElement).toHaveAttribute('aria-label', 'Uploading and extracting document')
   })
 
   it('has role alert for error state', () => {
     render(
       <ScanProgressIndicator
         scanStatus="error"
-        scanProgress={0}
         errorMessage="Test error message"
         onRetry={vi.fn()}
       />

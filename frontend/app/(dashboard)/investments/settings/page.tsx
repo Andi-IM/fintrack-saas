@@ -1,18 +1,100 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { useQueryClient } from '@tanstack/react-query'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
+import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Separator } from '@/components/ui/separator'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { AlertCircle, RefreshCw, Database, Shield, Palette, Bell, Trash2, Download, Upload, Settings } from 'lucide-react'
 import { toast } from 'sonner'
 import { ExtensionApiKeyManager } from '@/components/investments/ExtensionApiKeyManager'
+import { MAX_INVESTMENT_BACKUP_BYTES } from '@/lib/investments/backup-limits'
+
+const DELETE_CONFIRMATION = 'DELETE'
+
+interface ImportPreview {
+  file: File
+  fileName: string
+  accounts: number
+  holdings: number
+  transactions: number
+  portfolioSnapshots: number
+  error?: string
+}
+
+async function readApiError(response: Response, fallback: string): Promise<string> {
+  try {
+    const body = (await response.json()) as { error?: unknown } | null
+    if (body && typeof body.error === 'string' && body.error.trim().length > 0 && body.error.length <= 300) {
+      return body.error
+    }
+  } catch {
+    // fall back to a safe generic message
+  }
+  if (response.status === 401) return 'Please sign in again to continue.'
+  if (response.status === 403) return 'You do not have access to this action.'
+  return fallback
+}
+
+async function previewImportFile(file: File): Promise<ImportPreview> {
+  const base: ImportPreview = {
+    file,
+    fileName: file.name,
+    accounts: 0,
+    holdings: 0,
+    transactions: 0,
+    portfolioSnapshots: 0,
+  }
+  if (file.size > MAX_INVESTMENT_BACKUP_BYTES) {
+    return { ...base, error: 'Import file is too large (maximum 4 MiB).' }
+  }
+
+  let parsed: unknown
+  try {
+    parsed = JSON.parse((await file.text()).replace(/^\uFEFF/, ''))
+  } catch {
+    return { ...base, error: 'File is not valid JSON.' }
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return { ...base, error: 'File is not a FinTrack investment export.' }
+  }
+
+  const document = parsed as Record<string, unknown>
+  if (document.version !== 1) {
+    return { ...base, error: 'Unsupported investment export version.' }
+  }
+  const arrayKeys = ['accounts', 'holdings', 'transactions', 'portfolioSnapshots'] as const
+  if (!arrayKeys.every((key) => Array.isArray(document[key]))) {
+    return { ...base, error: 'File is not a FinTrack investment export.' }
+  }
+
+  return {
+    ...base,
+    accounts: (document.accounts as unknown[]).length,
+    holdings: (document.holdings as unknown[]).length,
+    transactions: (document.transactions as unknown[]).length,
+    portfolioSnapshots: (document.portfolioSnapshots as unknown[]).length,
+  }
+}
 
 export default function InvestmentsSettingsPage() {
+  const router = useRouter()
+  const queryClient = useQueryClient()
+  const importInputRef = useRef<HTMLInputElement>(null)
   const [autoRefresh, setAutoRefresh] = useState(true)
   const [refreshInterval, setRefreshInterval] = useState(300000) // 5 minutes
   const [showGainLossColors, setShowGainLossColors] = useState(true)
@@ -22,13 +104,30 @@ export default function InvestmentsSettingsPage() {
   const [dividendAlerts, setDividendAlerts] = useState(true)
   const [isExporting, setIsExporting] = useState(false)
   const [isImporting, setIsImporting] = useState(false)
+  const [importPreview, setImportPreview] = useState<ImportPreview | null>(null)
+  const [importError, setImportError] = useState<string | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [deleteConfirmation, setDeleteConfirmation] = useState('')
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+
+  const refreshInvestmentViews = async () => {
+    await queryClient.invalidateQueries({
+      predicate: (query) =>
+        typeof query.queryKey[0] === 'string' && query.queryKey[0].startsWith('investment'),
+    })
+    router.refresh()
+  }
 
   const handleExport = async () => {
+    if (isExporting) return
     setIsExporting(true)
     try {
-      // In a real app, this would fetch all data and generate a CSV/JSON export
       const response = await fetch('/api/investments/export')
-      if (!response.ok) throw new Error('Export failed')
+      if (!response.ok) {
+        toast.error(await readApiError(response, 'Failed to export data'))
+        return
+      }
       const blob = await response.blob()
       const url = window.URL.createObjectURL(blob)
       const a = document.createElement('a')
@@ -46,36 +145,91 @@ export default function InvestmentsSettingsPage() {
     }
   }
 
-  const handleImport = async (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImportFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
+    event.target.value = ''
     if (!file) return
+    const preview = await previewImportFile(file)
+    setImportError(null)
+    setImportPreview(preview)
+  }
 
+  const closeImportDialog = () => {
+    if (isImporting) return
+    setImportPreview(null)
+    setImportError(null)
+  }
+
+  const handleConfirmImport = async () => {
+    if (!importPreview || importPreview.error || isImporting) return
     setIsImporting(true)
+    setImportError(null)
     try {
       const formData = new FormData()
-      formData.append('file', file)
+      formData.append('file', importPreview.file)
       const response = await fetch('/api/investments/import', {
         method: 'POST',
         body: formData,
       })
-      if (!response.ok) throw new Error('Import failed')
+      if (!response.ok) {
+        setImportError(await readApiError(response, 'Failed to import investment data'))
+        return
+      }
+      const body = (await response.json().catch(() => null)) as { success?: boolean; error?: string } | null
+      if (!body?.success) {
+        setImportError(body?.error || 'Failed to import investment data')
+        return
+      }
+      setImportPreview(null)
       toast.success('Investment data imported successfully')
-      window.location.reload()
+      await refreshInvestmentViews()
     } catch {
-      toast.error('Failed to import data')
+      setImportError('Failed to import investment data')
     } finally {
       setIsImporting(false)
-      event.target.value = ''
     }
   }
 
-  const handleRefreshPrices = async () => {
+  const openDeleteDialog = () => {
+    setDeleteConfirmation('')
+    setDeleteError(null)
+    setDeleteDialogOpen(true)
+  }
+
+  const closeDeleteDialog = () => {
+    if (isDeleting) return
+    setDeleteDialogOpen(false)
+    setDeleteConfirmation('')
+    setDeleteError(null)
+  }
+
+  const handleDeleteAll = async () => {
+    if (deleteConfirmation !== DELETE_CONFIRMATION || isDeleting) return
+    setIsDeleting(true)
+    setDeleteError(null)
     try {
-      const response = await fetch('/api/investments/refresh-prices', { method: 'POST' })
-      if (!response.ok) throw new Error('Refresh failed')
-      toast.success('Prices refreshed successfully')
+      const response = await fetch('/api/investments/data', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confirmation: deleteConfirmation }),
+      })
+      if (!response.ok) {
+        setDeleteError(await readApiError(response, 'Failed to delete investment data'))
+        return
+      }
+      const body = (await response.json().catch(() => null)) as { success?: boolean; error?: string } | null
+      if (!body?.success) {
+        setDeleteError(body?.error || 'Failed to delete investment data')
+        return
+      }
+      setDeleteDialogOpen(false)
+      setDeleteConfirmation('')
+      toast.success('All investment data deleted')
+      await refreshInvestmentViews()
     } catch {
-      toast.error('Failed to refresh prices')
+      setDeleteError('Failed to delete investment data')
+    } finally {
+      setIsDeleting(false)
     }
   }
 
@@ -99,7 +253,7 @@ export default function InvestmentsSettingsPage() {
           <CardDescription>Basic investment tracking preferences</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
               <Label>Auto Refresh Prices</Label>
               <p className="text-sm text-muted-foreground">
@@ -114,7 +268,7 @@ export default function InvestmentsSettingsPage() {
 
           <Separator />
 
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
               <Label>Refresh Interval</Label>
               <p className="text-sm text-muted-foreground">
@@ -122,7 +276,7 @@ export default function InvestmentsSettingsPage() {
               </p>
             </div>
             <Select value={refreshInterval.toString()} onValueChange={e => setRefreshInterval(Number(e))}>
-              <SelectTrigger className="w-50">
+              <SelectTrigger className="w-full sm:w-50">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -137,7 +291,7 @@ export default function InvestmentsSettingsPage() {
 
           <Separator />
 
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
               <Label>Show Gain/Loss Colors</Label>
               <p className="text-sm text-muted-foreground">
@@ -152,7 +306,7 @@ export default function InvestmentsSettingsPage() {
 
           <Separator />
 
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
               <Label>Compact Mode</Label>
               <p className="text-sm text-muted-foreground">
@@ -177,7 +331,7 @@ export default function InvestmentsSettingsPage() {
           <CardDescription>Configure price and portfolio alerts</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
               <Label>Enable Notifications</Label>
               <p className="text-sm text-muted-foreground">
@@ -192,7 +346,7 @@ export default function InvestmentsSettingsPage() {
 
           <Separator />
 
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
               <Label>Price Alerts</Label>
               <p className="text-sm text-muted-foreground">
@@ -208,7 +362,7 @@ export default function InvestmentsSettingsPage() {
 
           <Separator />
 
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
               <Label>Dividend Alerts</Label>
               <p className="text-sm text-muted-foreground">
@@ -272,14 +426,14 @@ export default function InvestmentsSettingsPage() {
             <Database className="w-5 h-5" />
             Data Management
           </CardTitle>
-          <CardDescription>Export, import, or reset your investment data</CardDescription>
+          <CardDescription>Export, restore, or delete your investment data</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
               <Label>Export Data</Label>
               <p className="text-sm text-muted-foreground">
-                Download all your investment data as JSON (accounts, holdings, transactions, prices)
+                Download all your investment data as JSON (accounts, holdings, transactions, portfolio snapshots)
               </p>
             </div>
             <Button
@@ -303,41 +457,46 @@ export default function InvestmentsSettingsPage() {
 
           <Separator />
 
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
               <Label>Import Data</Label>
               <p className="text-sm text-muted-foreground">
-                Upload a previously exported JSON file to restore your data
+                Preview a previously exported JSON file, then confirm to restore it into an empty investment
+                portfolio
               </p>
             </div>
-            <label className="cursor-pointer">
-              <Button variant="outline">
+            <div>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => importInputRef.current?.click()}
+                disabled={isImporting}
+              >
                 <Upload className="w-4 h-4 mr-2" />
                 Import JSON
               </Button>
               <input
+                ref={importInputRef}
+                id="investment-import-file"
                 type="file"
-                accept=".json"
-                onChange={handleImport}
+                accept=".json,application/json"
+                onChange={handleImportFileChange}
                 className="hidden"
                 disabled={isImporting}
               />
-            </label>
+            </div>
           </div>
 
           <Separator />
 
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
-              <Label>Refresh Prices Now</Label>
+              <Label>Automatic Price Updates</Label>
               <p className="text-sm text-muted-foreground">
-                Manually trigger a price fetch for all your holdings
+                Market prices are refreshed by the scheduled price-ingestion job. Manual refresh is not
+                available from this page.
               </p>
             </div>
-            <Button variant="outline" onClick={handleRefreshPrices}>
-              <RefreshCw className="w-4 h-4 mr-2" />
-              Refresh Now
-            </Button>
           </div>
         </CardContent>
       </Card>
@@ -360,14 +519,19 @@ export default function InvestmentsSettingsPage() {
               Make sure you have exported a backup before proceeding.
             </AlertDescription>
           </Alert>
-          <div className="flex items-center justify-between pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
             <div className="space-y-1">
               <Label className="text-destructive">Delete All Investment Data</Label>
               <p className="text-sm text-muted-foreground">
-                Remove all accounts, holdings, transactions, and price history
+                Remove all accounts, holdings, transactions, and portfolio snapshots
               </p>
             </div>
-            <Button variant="destructive" className="bg-destructive/10 border-destructive/20 hover:bg-destructive/20">
+            <Button
+              type="button"
+              variant="destructive"
+              className="bg-destructive/10 border-destructive/20 hover:bg-destructive/20"
+              onClick={openDeleteDialog}
+            >
               <Trash2 className="w-4 h-4 mr-2" />
               Delete Everything
             </Button>
@@ -407,9 +571,120 @@ export default function InvestmentsSettingsPage() {
           <p>
             Investment tracking data is stored securely in your Supabase database with Row Level Security.
             Price data is fetched from public APIs and cached. Past performance does not guarantee future results.
+            Shared market price history is not removed when you delete your portfolio data.
           </p>
         </CardContent>
       </Card>
+
+      <Dialog
+        open={importPreview !== null}
+        onOpenChange={(open) => {
+          if (!open) closeImportDialog()
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Restore investment data</DialogTitle>
+            <DialogDescription>
+              Restoring only works when your investment portfolio is empty. Existing data is never merged
+              or overwritten.
+            </DialogDescription>
+          </DialogHeader>
+
+          {importPreview?.error ? (
+            <Alert variant="destructive">
+              <AlertCircle className="w-4 h-4" />
+              <AlertTitle>Cannot import this file</AlertTitle>
+              <AlertDescription>{importPreview.error}</AlertDescription>
+            </Alert>
+          ) : importPreview ? (
+            <div className="space-y-3 text-sm">
+              <p className="font-medium break-all">{importPreview.fileName}</p>
+              <ul className="grid grid-cols-2 gap-2">
+                <li>{importPreview.accounts} accounts</li>
+                <li>{importPreview.holdings} holdings</li>
+                <li>{importPreview.transactions} transactions</li>
+                <li>{importPreview.portfolioSnapshots} portfolio snapshots</li>
+              </ul>
+              <p className="text-muted-foreground">
+                The server validates the file again before any data is written.
+              </p>
+            </div>
+          ) : null}
+
+          {importError && (
+            <Alert variant="destructive">
+              <AlertCircle className="w-4 h-4" />
+              <AlertTitle>Import failed</AlertTitle>
+              <AlertDescription>{importError}</AlertDescription>
+            </Alert>
+          )}
+
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={closeImportDialog} disabled={isImporting}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={handleConfirmImport}
+              disabled={!importPreview || Boolean(importPreview.error) || isImporting}
+            >
+              {isImporting ? 'Importing...' : 'Confirm Import'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={deleteDialogOpen}
+        onOpenChange={(open) => {
+          if (!open) closeDeleteDialog()
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete all investment data</DialogTitle>
+            <DialogDescription>
+              This permanently deletes your investment accounts, holdings, transactions, and portfolio
+              snapshots. Shared market price history, cash-flow accounts, and extension keys are kept.
+              Export a backup first if you may need this data again.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-2">
+            <Label htmlFor="investments-delete-confirmation">Type DELETE to confirm</Label>
+            <Input
+              id="investments-delete-confirmation"
+              value={deleteConfirmation}
+              onChange={(event) => setDeleteConfirmation(event.target.value)}
+              autoComplete="off"
+              disabled={isDeleting}
+            />
+          </div>
+
+          {deleteError && (
+            <Alert variant="destructive">
+              <AlertCircle className="w-4 h-4" />
+              <AlertTitle>Delete failed</AlertTitle>
+              <AlertDescription>{deleteError}</AlertDescription>
+            </Alert>
+          )}
+
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={closeDeleteDialog} disabled={isDeleting}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleDeleteAll}
+              disabled={isDeleting || deleteConfirmation !== DELETE_CONFIRMATION}
+            >
+              {isDeleting ? 'Deleting...' : 'Delete Everything'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
