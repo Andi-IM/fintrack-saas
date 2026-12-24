@@ -299,7 +299,7 @@ export default function InvestmentsHoldingsPage() {
         <Card>
           <CardContent className="py-12 text-center">
             <ChevronDown className="w-12 h-12 mx-auto text-muted-foreground/50 mb-4" />
-            <h3 className="text-lg font-medium mb-2">Select an account to view holdings</h3>
+            <h2 className="text-lg font-medium mb-2">Select an account to view holdings</h2>
             <p className="text-muted-foreground">Choose an investment account from the dropdown above</p>
           </CardContent>
         </Card>
@@ -319,7 +319,7 @@ export default function InvestmentsHoldingsPage() {
         <Card>
           <CardContent className="py-12 text-center">
             <ChevronUp className="w-12 h-12 mx-auto text-muted-foreground/50 mb-4" />
-            <h3 className="text-lg font-medium mb-2">No holdings found</h3>
+            <h2 className="text-lg font-medium mb-2">No holdings found</h2>
             <p className="text-muted-foreground mb-4">
               {searchQuery ? 'Try adjusting your search' : 'Add your first holding to this account'}
             </p>
@@ -335,7 +335,7 @@ export default function InvestmentsHoldingsPage() {
         <Card>
           <CardHeader>
             <CardTitle>
-              {selectedAccount?.name} Holdings ({filteredHoldings.length})
+              <h2>{selectedAccount?.name} Holdings ({filteredHoldings.length})</h2>
             </CardTitle>
           </CardHeader>
           <CardContent className="pt-0">
