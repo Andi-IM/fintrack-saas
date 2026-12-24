@@ -86,7 +86,7 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
               size="sm" 
               onClick={handleResetFilters}
               aria-label="Bersihkan semua filter aktif"
-              className="h-7 px-2.5 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 font-bold flex items-center gap-1 rounded-md"
+              className="h-7 px-2.5 text-xs text-rose-700 dark:text-rose-400 hover:text-rose-700 hover:bg-rose-50 font-bold flex items-center gap-1 rounded-md"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" /> Bersihkan Filter
             </Button>
@@ -210,23 +210,28 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
 
               return (
                 <article key={tx.id}>
-                  <Card 
-                    className="overflow-hidden border border-slate-100 shadow-none bg-white hover:border-indigo-100 hover:bg-slate-50/30 transition-all cursor-pointer active:scale-[0.99]"
+                  <button
+                    type="button"
                     onClick={() => setActiveMobileTx(tx)}
+                    aria-label={`Lihat detail transaksi ${tx.description || 'tanpa deskripsi'}, ${isIncome ? 'pemasukan' : 'pengeluaran'} ${formatCurrency(nominal)}`}
+                    className="w-full text-left rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  >
+                  <Card
+                    className="overflow-hidden border border-border shadow-none bg-card hover:border-primary/40 hover:bg-muted/40 transition-all cursor-pointer active:scale-[0.99]"
                   >
                   <CardContent className="p-4 space-y-3">
                     <div className="flex justify-between items-start">
                       <div>
-                        <p className="text-[10px] font-bold text-slate-500">
+                        <p className="text-[10px] font-bold text-muted-foreground">
                           {format(new Date(tx.date), "dd MMM yyyy, HH:mm")}
                         </p>
-                        <h4 className="font-bold text-slate-800 text-sm mt-1 leading-relaxed break-words">
+                        <p className="font-bold text-foreground text-sm mt-1 leading-relaxed break-words">
                           {tx.description || "Tanpa Deskripsi"}
-                        </h4>
+                        </p>
                       </div>
                       <span className={cn(
                         "font-bold font-mono text-sm whitespace-nowrap",
-                        isIncome ? "text-emerald-600" : "text-rose-600"
+                        isIncome ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"
                       )}>
                         {isIncome ? "+" : "-"} {formatCurrency(nominal)}
                       </span>
@@ -259,6 +264,7 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
                     </div>
                   </CardContent>
                 </Card>
+                  </button>
                 </article>
               )
             })
@@ -331,7 +337,7 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className={cn("px-6 py-4 text-right font-bold whitespace-nowrap align-top font-mono", isIncome ? 'text-emerald-600' : 'text-rose-600')}>
+                      <TableCell className={cn("px-6 py-4 text-right font-bold whitespace-nowrap align-top font-mono", isIncome ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400')}>
                         <div className="flex items-center justify-end gap-1">
                           <span className="sr-only">{isIncome ? 'Pemasukan' : 'Pengeluaran'}</span>
                           {isIncome ? <Plus className="w-3 h-3" aria-hidden="true" /> : <Minus className="w-3 h-3" aria-hidden="true" />}
@@ -467,7 +473,7 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
                 <span className="text-xs text-slate-500 font-medium">Nominal Transaksi</span>
                 <span className={cn(
                   "font-bold font-mono text-base",
-                  Number(activeMobileTx.income) > 0 ? "text-emerald-600" : "text-rose-600"
+                  Number(activeMobileTx.income) > 0 ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"
                 )}>
                   {Number(activeMobileTx.income) > 0 ? "+" : "-"} {formatCurrency(Number(activeMobileTx.income) > 0 ? Number(activeMobileTx.income) : Number(activeMobileTx.expense))}
                 </span>

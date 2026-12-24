@@ -1,10 +1,12 @@
 'use server'
 
+import { logError } from '@/lib/logging/log-error'
 import { z } from 'zod'
 import { invalidateCache } from '@/lib/cache'
 import { ActionResponse } from '@/lib/actions/types'
 import { Account, AccountType } from '@/lib/repositories/types'
 import { getAccountRepository } from '@/lib/repositories/accounts'
+import { isE2EMode } from '@/lib/e2e-mode'
 import { createClient } from '@/lib/supabase/server'
 import {
   reconstructTransfer,
@@ -69,7 +71,7 @@ export async function getAccounts(options?: {
   try {
     return await getAccountRepository().findAll(options)
   } catch (error) {
-    console.error('Error fetching accounts:', error)
+    logError('Error fetching accounts:', error)
     return []
   }
 }
@@ -78,7 +80,7 @@ export async function getAccountById(id: string): Promise<Account | null> {
   try {
     return await getAccountRepository().findById(id)
   } catch (error) {
-    console.error('Error fetching account by id:', error)
+    logError('Error fetching account by id:', error)
     return null
   }
 }
@@ -98,7 +100,7 @@ export async function insertAccount(input: AccountInput): Promise<ActionResponse
     invalidateCache(CACHE_PATHS)
     return { success: true, data: inserted }
   } catch (error: any) {
-    console.error('Error inserting account:', error)
+    logError('Error inserting account:', error)
     return { success: false, error: error.message || 'Database error occurred' }
   }
 }
@@ -118,7 +120,7 @@ export async function updateAccount(id: string, input: AccountInput): Promise<Ac
     invalidateCache(CACHE_PATHS)
     return { success: true, data: updated }
   } catch (error: any) {
-    console.error('Error updating account:', error)
+    logError('Error updating account:', error)
     return { success: false, error: error.message || 'Database error occurred' }
   }
 }
@@ -129,7 +131,7 @@ export async function archiveAccount(id: string): Promise<ActionResponse<Account
     invalidateCache(CACHE_PATHS)
     return { success: true, data: archived }
   } catch (error: any) {
-    console.error('Error archiving account:', error)
+    logError('Error archiving account:', error)
     return { success: false, error: error.message || 'Database error occurred' }
   }
 }
@@ -142,7 +144,7 @@ export async function getAccountsWithBalance(options?: {
   try {
     return await getAccountRepository().findAllWithBalance(options)
   } catch (error) {
-    console.error('Error fetching accounts with balance:', error)
+    logError('Error fetching accounts with balance:', error)
     return []
   }
 }
@@ -177,7 +179,7 @@ export type TransferInput = z.input<typeof transferSchema>
  * there is no session.
  */
 async function resolveTransferUserId(): Promise<string | null | undefined> {
-  if (process.env.NEXT_PUBLIC_IS_TESTING === 'true') return null
+  if (isE2EMode()) return null
   const supabase = await createClient()
   const { data: auth } = await supabase.auth.getUser()
   return auth.user?.id
@@ -202,7 +204,7 @@ export async function getAccountTransfer(
     const legs = await getAccountRepository().findTransferLegs(transferGroupId)
     return reconstructTransfer(legs)
   } catch (error) {
-    console.error('Error fetching account transfer:', error)
+    logError('Error fetching account transfer:', error)
     return null
   }
 }
@@ -221,7 +223,7 @@ export async function createTransfer(
     invalidateCache(CACHE_PATHS)
     return { success: true, data: result }
   } catch (error: any) {
-    console.error('Error creating transfer:', error)
+    logError('Error creating transfer:', error)
     return { success: false, error: error.message || 'Database error occurred' }
   }
 }
@@ -248,7 +250,7 @@ export async function updateTransfer(
     invalidateCache(CACHE_PATHS)
     return { success: true, data: result }
   } catch (error: any) {
-    console.error('Error updating transfer:', error)
+    logError('Error updating transfer:', error)
     return { success: false, error: error.message || 'Database error occurred' }
   }
 }
@@ -268,7 +270,7 @@ export async function deleteTransfer(
     invalidateCache(CACHE_PATHS)
     return { success: true, data: result }
   } catch (error: any) {
-    console.error('Error deleting transfer:', error)
+    logError('Error deleting transfer:', error)
     return { success: false, error: error.message || 'Database error occurred' }
   }
 }

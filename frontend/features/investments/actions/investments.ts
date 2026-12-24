@@ -89,7 +89,7 @@ export async function getInvestmentOverview(): Promise<ActionResponse<Investment
   try {
     const overview = await auth.repo.getInvestmentOverview()
     return { success: true, data: overview }
-  } catch (error: unknown) {
+  } catch {
     console.error('Error fetching investment overview')
     return { success: false, error: 'Failed to fetch investment overview' }
   }
@@ -155,7 +155,7 @@ export async function getAccountWithHoldings(accountId: string): Promise<ActionR
         holdings: enrichedHoldings,
       },
     }
-  } catch (error: unknown) {
+  } catch {
     console.error('Error fetching account with holdings')
     return { success: false, error: 'Failed to fetch account details' }
   }
@@ -214,7 +214,7 @@ export async function updateInvestmentAccount(
     })
     invalidateCache(['/investments'])
     return { success: true }
-  } catch (error: unknown) {
+  } catch {
     console.error('Error updating investment account')
     return { success: false, error: 'Failed to update investment account' }
   }
@@ -227,7 +227,7 @@ export async function deleteInvestmentAccount(id: string): Promise<ActionRespons
     await auth.repo.deleteAccount(id)
     invalidateCache(['/investments'])
     return { success: true }
-  } catch (error: unknown) {
+  } catch {
     console.error('Error deleting investment account')
     return { success: false, error: 'Failed to delete investment account' }
   }
@@ -310,7 +310,7 @@ export async function updateHolding(
     })
     invalidateCache(['/investments'])
     return { success: true }
-  } catch (error: unknown) {
+  } catch {
     console.error('Error updating holding')
     return { success: false, error: 'Failed to update holding' }
   }
@@ -323,7 +323,7 @@ export async function deleteHolding(id: string): Promise<ActionResponse<void>> {
     await auth.repo.deleteHolding(id)
     invalidateCache(['/investments'])
     return { success: true }
-  } catch (error: unknown) {
+  } catch {
     console.error('Error deleting holding')
     return { success: false, error: 'Failed to delete holding' }
   }
@@ -340,7 +340,7 @@ export async function recalculateHoldingAvgPrice(holdingId: string): Promise<Act
     const avgPrice = await auth.repo.recalculateHoldingAvgPrice(holdingId)
     invalidateCache(['/investments'])
     return { success: true, data: avgPrice }
-  } catch (error: unknown) {
+  } catch {
     console.error('Error recalculating avg price')
     return { success: false, error: 'Failed to recalculate average price' }
   }
@@ -445,7 +445,7 @@ export async function updateTransaction(
 
     invalidateCache(['/investments'])
     return { success: true }
-  } catch (error: unknown) {
+  } catch {
     console.error('Error updating transaction')
     return { success: false, error: 'Failed to update transaction' }
   }
@@ -470,7 +470,7 @@ export async function deleteTransaction(
     await auth.repo.recalculateHoldingAvgPrice(existing.holding_id)
     invalidateCache(['/investments'])
     return { success: true }
-  } catch (error: unknown) {
+  } catch {
     console.error('Error deleting transaction')
     return { success: false, error: 'Failed to delete transaction' }
   }
@@ -485,7 +485,7 @@ export async function refreshPortfolioSnapshot(): Promise<ActionResponse<{ snaps
     const snapshot = await auth.repo.refreshPortfolioSnapshot(auth.userId)
     invalidateCache(['/investments'])
     return { success: true, data: { snapshotDate: snapshot.snapshot_date } }
-  } catch (error: unknown) {
+  } catch {
     console.error('Error refreshing portfolio snapshot')
     return { success: false, error: 'Failed to refresh portfolio snapshot' }
   }
@@ -518,7 +518,7 @@ export async function upsertPriceSnapshot(
       timestamp: input.timestamp ?? new Date().toISOString(),
     })
     return { success: true }
-  } catch (error: unknown) {
+  } catch {
     console.error('Error upserting price snapshot')
     return { success: false, error: 'Failed to save price snapshot' }
   }

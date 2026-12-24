@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useScanStore } from '@/features/receipts/hooks/use-scan-store'
 import { saveReceipt } from '@/features/receipts/actions/receipts'
@@ -9,55 +10,68 @@ const POST_SAVE_REDIRECTS = {
   BankStatement: '/statements',
 } as const
 
+const GENERIC_SAVE_ERROR = 'Failed to save data. Please try again.'
+
 export function useSubmitScannedData(scanContext: 'Receipt' | 'BankStatement') {
   const router = useRouter()
   const {
     fileToScan,
     scanResult,
-    setScanStatus,
-    setErrorMessage,
     resetScan,
   } = useScanStore()
 
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
+  // Synchronous guard: `saving` state only updates after a render, so a fast
+  // double click could otherwise fire two saves.
+  const inFlight = useRef(false)
+
   const handleSaveScannedItems = async () => {
+    if (inFlight.current) return
     if (!scanResult || !fileToScan) return
     if (scanContext === 'BankStatement' && !scanResult.accountId) {
       // Keep the review form open (status stays 'success') so the user can
       // pick or create the account instead of losing the extraction.
-      setErrorMessage('Pilih akun bank yang sudah ada atau buat akun baru dulu — statement tidak dapat disimpan tanpa akun.')
+      setSaveError('Pilih akun bank yang sudah ada atau buat akun baru dulu — statement tidak dapat disimpan tanpa akun.')
       return
     }
-    setScanStatus('scanning') // Use scanning as loading state for save
+
+    inFlight.current = true
+    setSaving(true)
+    setSaveError(null)
 
     try {
       if (scanContext === 'Receipt') {
         const payload = mapReceiptResultToPayload(scanResult, fileToScan)
         const result = await saveReceipt(payload)
         if (!result.success) {
-          setScanStatus('error')
-          setErrorMessage(result.error)
+          // Review stays mounted with the same file, items and account.
+          setSaveError(result.error || GENERIC_SAVE_ERROR)
           return
         }
-      } else if (scanContext === 'BankStatement') {
+      } else {
         const payload = mapBankStatementResultToPayload(scanResult, fileToScan)
         const result = await saveBankStatement({ ...payload, accountId: scanResult.accountId as string })
         if (!result.success) {
-          setScanStatus('error')
-          setErrorMessage(result.error)
+          setSaveError(result.error || GENERIC_SAVE_ERROR)
           return
         }
       }
 
+      // Only after a confirmed commit: clear the review and leave the page.
       resetScan()
       router.push(POST_SAVE_REDIRECTS[scanContext])
-    } catch (err) {
-      setScanStatus('error')
-      const message = err instanceof Error ? err.message : 'Failed to save data.'
-      setErrorMessage(message)
+    } catch {
+      setSaveError(GENERIC_SAVE_ERROR)
+    } finally {
+      inFlight.current = false
+      setSaving(false)
     }
   }
 
   return {
     handleSaveScannedItems,
+    saving,
+    saveError,
   }
 }

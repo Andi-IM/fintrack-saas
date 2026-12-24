@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { useScanStore } from '@/features/receipts/hooks/use-scan-store'
 import { scanDocumentWithAI } from '@/features/receipts/actions/ocr'
 import {
@@ -22,23 +23,17 @@ export function useOcrScanner(scanContext: 'Receipt' | 'BankStatement') {
     setPilotStartedAt,
   } = useScanStore()
 
+  // Synchronous lock: `scanStatus` alone cannot stop a second click that lands
+  // before React re-renders the disabled button.
+  const scanInFlight = useRef(false)
+
   const handleProcessScan = async () => {
-    if (!fileToScan) return
+    if (!fileToScan || scanInFlight.current) return
+    scanInFlight.current = true
     setScanStatus('scanning')
     setScanProgress(0)
     setScanToken(null)
     setErrorMessage(null)
-
-    // Animate progress up to 90% while waiting for API response
-    const progressInterval = setInterval(() => {
-      setScanProgress((prev) => {
-        if (prev >= 90) {
-          clearInterval(progressInterval)
-          return 90
-        }
-        return prev + 5
-      })
-    }, 150)
 
     try {
       const formData = new FormData()
@@ -51,10 +46,8 @@ export function useOcrScanner(scanContext: 'Receipt' | 'BankStatement') {
 
       const result = await scanDocumentWithAI(formData)
 
-      clearInterval(progressInterval)
-      setScanProgress(100)
-
       if (result.success) {
+        setScanProgress(100)
         const { scanToken, ...ocrResult } = result.data ?? {}
         setScanResult(result.data ? ocrResult : null)
         setScanToken(scanToken ?? null)
@@ -64,9 +57,10 @@ export function useOcrScanner(scanContext: 'Receipt' | 'BankStatement') {
         setErrorMessage(result.error)
       }
     } catch (err) {
-      clearInterval(progressInterval)
       setScanStatus('error')
       setErrorMessage(err instanceof Error ? err.message : 'An unexpected error occurred during scan.')
+    } finally {
+      scanInFlight.current = false
     }
   }
 

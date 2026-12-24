@@ -20,6 +20,8 @@ import { cn } from '@/lib/utils'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Badge } from '@/components/ui/badge'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table'
+import { QueryErrorAlert } from '@/components/feedback/QueryErrorAlert'
+import { apiErrorFrom } from '@/lib/api-error'
 
 interface Transaction {
   id: string
@@ -105,7 +107,7 @@ const TYPE_COLORS: Record<string, string> = {
 
 async function fetchHoldings(): Promise<HoldingWithValue[]> {
   const response = await fetch('/api/investments/holdings/all')
-  if (!response.ok) throw new Error('Failed to fetch holdings')
+  if (!response.ok) throw await apiErrorFrom(response)
   const result = await response.json()
   if (!result.success) throw new Error(result.error)
   return result.data
@@ -116,7 +118,7 @@ async function fetchTransactions(holdingId?: string): Promise<Transaction[]> {
     ? `/api/investments/transactions?holdingId=${holdingId}`
     : '/api/investments/transactions'
   const response = await fetch(url)
-  if (!response.ok) throw new Error('Failed to fetch transactions')
+  if (!response.ok) throw await apiErrorFrom(response)
   const result = await response.json()
   if (!result.success) throw new Error(result.error)
   return result.data
@@ -159,12 +161,24 @@ export default function InvestmentsTransactionsPage() {
   const [searchQuery, setSearchQuery] = useState('')
   const [typeFilter, setTypeFilter] = useState<string>('all')
 
-  const { data: holdings, isLoading: holdingsLoading } = useQuery({
+  const {
+    data: holdings,
+    isLoading: holdingsLoading,
+    isError: holdingsError,
+    error: holdingsErrorValue,
+    refetch: refetchHoldings,
+  } = useQuery({
     queryKey: ['investment-holdings-all'],
     queryFn: fetchHoldings,
   })
 
-  const { data: transactions, isLoading: transactionsLoading } = useQuery({
+  const {
+    data: transactions,
+    isLoading: transactionsLoading,
+    isError: transactionsError,
+    error: transactionsErrorValue,
+    refetch: refetchTransactions,
+  } = useQuery({
     queryKey: ['investment-transactions', selectedHoldingId],
     queryFn: () => fetchTransactions(selectedHoldingId || undefined),
     enabled: true,
@@ -266,14 +280,14 @@ export default function InvestmentsTransactionsPage() {
       <Card>
         <CardContent className="pt-6">
           <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
-            <div className="flex items-center gap-4 flex-wrap">
+            <div className="flex items-center gap-4 flex-wrap w-full sm:w-auto">
               <Label htmlFor="holding-filter" className="text-sm font-medium">Holding:</Label>
               <Select
                 value={selectedHoldingId}
                 onValueChange={setSelectedHoldingId}
                 disabled={holdingsLoading}
               >
-                <SelectTrigger id="holding-filter" className="w-75">
+                <SelectTrigger id="holding-filter" className="w-full min-w-0 sm:max-w-72">
                   <SelectValue placeholder="All holdings" />
                 </SelectTrigger>
                 <SelectContent>
@@ -291,7 +305,7 @@ export default function InvestmentsTransactionsPage() {
                 value={typeFilter}
                 onValueChange={setTypeFilter}
               >
-                <SelectTrigger id="type-filter" className="w-45">
+                <SelectTrigger id="type-filter" className="w-full min-w-0 sm:max-w-44">
                   <SelectValue placeholder="All types" />
                 </SelectTrigger>
                 <SelectContent>
@@ -303,19 +317,25 @@ export default function InvestmentsTransactionsPage() {
               </Select>
             </div>
             <div className="flex items-center gap-2">
+              <Label htmlFor="transactions-search" className="text-sm font-medium">Search</Label>
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
                 <Input
+                  id="transactions-search"
                   placeholder="Search transactions..."
                   value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
-                  className="pl-10 w-64"
+                  className="pl-10 w-full sm:w-64"
                 />
               </div>
             </div>
           </div>
         </CardContent>
       </Card>
+
+      {holdingsError ? (
+        <QueryErrorAlert error={holdingsErrorValue} onRetry={() => refetchHoldings()} subject="holdings" />
+      ) : null}
 
       {transactionsLoading ? (
         <Card>
@@ -327,6 +347,8 @@ export default function InvestmentsTransactionsPage() {
             </div>
           </CardContent>
         </Card>
+      ) : transactionsError ? (
+        <QueryErrorAlert error={transactionsErrorValue} onRetry={() => refetchTransactions()} subject="transactions" />
       ) : sortedTransactions.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center">
@@ -440,11 +462,24 @@ function TransactionTableRow({
       </TableCell>
       <TableCell className="text-right">
         <div className="flex items-center justify-end gap-1">
-          <Button variant="ghost" size="icon" onClick={onEdit} className="h-7 w-7">
-            <Edit className="w-4 h-4" />
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onEdit}
+            className="h-11 w-11"
+            aria-label={`Edit transaction ${TYPE_LABELS[transaction.type] ?? transaction.type} ${transaction.transaction_date.slice(0, 10)}`}
+          >
+            <Edit className="w-4 h-4" aria-hidden="true" />
           </Button>
-          <Button variant="ghost" size="icon" onClick={onDelete} disabled={isDeleting} className="h-7 w-7 text-destructive hover:text-destructive">
-            <Trash2 className="w-4 h-4" />
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onDelete}
+            disabled={isDeleting}
+            className="h-11 w-11 text-destructive hover:text-destructive"
+            aria-label={`Delete transaction ${TYPE_LABELS[transaction.type] ?? transaction.type} ${transaction.transaction_date.slice(0, 10)}`}
+          >
+            <Trash2 className="w-4 h-4" aria-hidden="true" />
           </Button>
         </div>
       </TableCell>

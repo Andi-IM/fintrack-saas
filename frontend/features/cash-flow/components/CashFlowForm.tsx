@@ -15,17 +15,18 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { StatementItemSelect } from '@/components/receipts/StatementItemSelect'
 import { ReceiptSelect } from '@/components/receipts/ReceiptSelect'
+import { MoneyInput, canonicalToNumber } from '@/components/ui/money-input'
+
+/** Canonical decimal string: no grouping, '.' decimal, max 2 fraction digits. Blank is allowed and means "not set". */
+const moneyString = z
+  .string()
+  .regex(/^(\d+(\.\d{1,2})?)?$/, 'Nominal tidak valid')
+  .optional()
 
 const cashFlowFormSchema = z.object({
   date: z.string().min(1, 'Tanggal & Waktu diperlukan'),
-  income: z.preprocess(
-    (val) => (val === '' ? undefined : val),
-    z.coerce.number().nonnegative('Nominal harus 0 atau lebih besar').optional()
-  ),
-  expense: z.preprocess(
-    (val) => (val === '' ? undefined : val),
-    z.coerce.number().nonnegative('Nominal harus 0 atau lebih besar').optional()
-  ),
+  income: moneyString,
+  expense: moneyString,
   main_category: z.string().min(1, 'Kategori Besar diperlukan'),
   sub_category: z.string().optional(),
   description: z.string().optional(),
@@ -67,8 +68,8 @@ export function CashFlowForm({
     resolver: zodResolver(cashFlowFormSchema as any),
     defaultValues: {
       date: defaultDate,
-      income: undefined as any,
-      expense: undefined as any,
+      income: '',
+      expense: '',
       main_category: 'Kebutuhan (Needs)',
       sub_category: '',
       description: '',
@@ -83,8 +84,8 @@ export function CashFlowForm({
     if (initialData) {
       reset({
         date: initialData.date ? initialData.date.slice(0, 16) : new Date().toISOString().slice(0, 16),
-        income: initialData.income ? Number(initialData.income) : undefined,
-        expense: initialData.expense ? Number(initialData.expense) : undefined,
+        income: initialData.income ? String(initialData.income) : '',
+        expense: initialData.expense ? String(initialData.expense) : '',
         main_category: initialData.main_category,
         sub_category: initialData.sub_category || '',
         description: initialData.description || '',
@@ -100,10 +101,19 @@ export function CashFlowForm({
     setLoading(true)
     setServerError(null)
     try {
+      // Convert exact decimal strings only when the number round-trips.
+      const income = canonicalToNumber(data.income ?? '')
+      const expense = canonicalToNumber(data.expense ?? '')
+      if (income === null || expense === null) {
+        setServerError('Nominal terlalu presisi untuk disimpan.')
+        setLoading(false)
+        return
+      }
+
       const payload = {
         date: new Date(data.date).toISOString(),
-        income: data.income || 0,
-        expense: data.expense || 0,
+        income,
+        expense,
         main_category: data.main_category,
         sub_category: data.sub_category || '',
         description: data.description || '',
@@ -218,34 +228,42 @@ export function CashFlowForm({
 
             <div className="grid grid-cols-2 gap-4 p-4 bg-slate-50 rounded-xl border border-slate-200">
               <div className="space-y-2">
-                <Label htmlFor="income" className="text-xs font-bold text-emerald-600 uppercase tracking-wider flex items-center gap-1">
+                <Label htmlFor="income" className="text-xs font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider flex items-center gap-1">
                   <Plus className="w-3 h-3" aria-hidden="true" /> Arus Masuk (Income)
                 </Label>
-                <Input 
-                  id="income"
-                  type="number" 
-                  {...register('income')}
-                  className="h-11 rounded-lg border-emerald-200 font-mono focus-visible:ring-emerald-500" 
-                  placeholder="0"
-                  aria-invalid={!!errors.income}
-                  aria-describedby={errors.income ? 'income-error' : undefined}
+                <Controller
+                  name="income"
+                  control={control}
+                  render={({ field }) => (
+                    <MoneyInput
+                      id="income"
+                      value={field.value ?? ''}
+                      onValueChange={field.onChange}
+                      onBlur={field.onBlur}
+                      currency="IDR"
+                      error={errors.income?.message}
+                    />
+                  )}
                 />
-                {errors.income && <p id="income-error" className="text-[11px] text-rose-500 font-semibold" role="alert">{errors.income.message}</p>}
               </div>
               <div className="space-y-2">
-                <Label htmlFor="expense" className="text-xs font-bold text-rose-600 uppercase tracking-wider flex items-center gap-1">
+                <Label htmlFor="expense" className="text-xs font-bold text-rose-700 dark:text-rose-400 uppercase tracking-wider flex items-center gap-1">
                   <Minus className="w-3 h-3" aria-hidden="true" /> Arus Keluar (Expense)
                 </Label>
-                <Input 
-                  id="expense"
-                  type="number" 
-                  {...register('expense')}
-                  className="h-11 rounded-lg border-rose-200 font-mono focus-visible:ring-rose-500" 
-                  placeholder="0"
-                  aria-invalid={!!errors.expense}
-                  aria-describedby={errors.expense ? 'expense-error' : undefined}
+                <Controller
+                  name="expense"
+                  control={control}
+                  render={({ field }) => (
+                    <MoneyInput
+                      id="expense"
+                      value={field.value ?? ''}
+                      onValueChange={field.onChange}
+                      onBlur={field.onBlur}
+                      currency="IDR"
+                      error={errors.expense?.message}
+                    />
+                  )}
                 />
-                {errors.expense && <p id="expense-error" className="text-[11px] text-rose-500 font-semibold" role="alert">{errors.expense.message}</p>}
               </div>
             </div>
 
@@ -336,7 +354,7 @@ export function CashFlowForm({
                             }
                           }
                           if (!getValues('description')) setValue('description', item.store_name)
-                          if (!getValues('expense') && !getValues('income')) setValue('expense', item.total_price)
+                          if (!getValues('expense') && !getValues('income')) setValue('expense', String(item.total_price))
                         }}
                       />
                     )}
@@ -370,8 +388,8 @@ export function CashFlowForm({
                           }
                           if (!getValues('description')) setValue('description', item.description)
                           if (!getValues('expense') && !getValues('income')) {
-                            if (item.type === 'income') setValue('income', item.amount)
-                            else setValue('expense', item.amount)
+                            if (item.type === 'income') setValue('income', String(item.amount))
+                            else setValue('expense', String(item.amount))
                           }
                         }}
                       />

@@ -136,7 +136,7 @@ export function ExtensionApiKeyManager() {
                 variant="outline"
                 className="border-amber-300 text-amber-900 dark:text-amber-200 hover:bg-amber-100"
               >
-                {hasCopied ? <Check className="w-4 h-4 text-green-600" /> : <Copy className="w-4 h-4" />}
+                {hasCopied ? <Check className="w-4 h-4 text-green-700 dark:text-green-400" /> : <Copy className="w-4 h-4" />}
                 <span className="ml-1 text-xs">{hasCopied ? 'Tersalin' : 'Salin'}</span>
               </Button>
               <Button

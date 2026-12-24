@@ -19,6 +19,8 @@ import { cn } from '@/lib/utils'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Badge } from '@/components/ui/badge'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table'
+import { QueryErrorAlert } from '@/components/feedback/QueryErrorAlert'
+import { apiErrorFrom } from '@/lib/api-error'
 
 interface HoldingWithValue {
   id: string
@@ -66,7 +68,7 @@ type HoldingFormData = z.infer<typeof holdingSchema>
 
 async function fetchAccounts(): Promise<AccountWithHoldings[]> {
   const response = await fetch('/api/investments/accounts')
-  if (!response.ok) throw new Error('Failed to fetch accounts')
+  if (!response.ok) throw await apiErrorFrom(response)
   const result = await response.json()
   if (!result.success) throw new Error(result.error)
   return result.data
@@ -74,7 +76,7 @@ async function fetchAccounts(): Promise<AccountWithHoldings[]> {
 
 async function fetchAccountWithHoldings(accountId: string): Promise<AccountWithHoldings> {
   const response = await fetch(`/api/investments/accounts/${accountId}`)
-  if (!response.ok) throw new Error('Failed to fetch account')
+  if (!response.ok) throw await apiErrorFrom(response)
   const result = await response.json()
   if (!result.success) throw new Error(result.error)
   return result.data
@@ -116,12 +118,24 @@ export default function InvestmentsHoldingsPage() {
   const [selectedAccountId, setSelectedAccountId] = useState<string>('')
   const [searchQuery, setSearchQuery] = useState('')
 
-  const { data: accounts, isLoading: accountsLoading } = useQuery({
+  const {
+    data: accounts,
+    isLoading: accountsLoading,
+    isError: accountsError,
+    error: accountsErrorValue,
+    refetch: refetchAccounts,
+  } = useQuery({
     queryKey: ['investment-accounts'],
     queryFn: fetchAccounts,
   })
 
-  const { data: selectedAccount, isLoading: holdingsLoading } = useQuery({
+  const {
+    data: selectedAccount,
+    isLoading: holdingsLoading,
+    isError: holdingsError,
+    error: holdingsErrorValue,
+    refetch: refetchHoldings,
+  } = useQuery({
     queryKey: ['investment-account-holdings', selectedAccountId],
     queryFn: () => fetchAccountWithHoldings(selectedAccountId!),
     enabled: !!selectedAccountId,
@@ -216,14 +230,14 @@ export default function InvestmentsHoldingsPage() {
       <Card>
         <CardContent className="pt-6">
           <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center gap-4 w-full sm:w-auto">
               <Label htmlFor="account-select" className="text-sm font-medium">Account:</Label>
               <Select
                 value={selectedAccountId}
                 onValueChange={setSelectedAccountId}
                 disabled={accountsLoading}
               >
-                <SelectTrigger id="account-select" className="w-62.5">
+                <SelectTrigger id="account-select" className="w-full min-w-0 sm:max-w-72">
                   <SelectValue placeholder="Select an account" />
                 </SelectTrigger>
                 <SelectContent>
@@ -239,7 +253,7 @@ export default function InvestmentsHoldingsPage() {
                   {selectedAccount.holdingsCount} holdings
                   <span className={cn(
                     'font-medium',
-                    selectedAccount.gainLoss >= 0 ? 'text-green-600' : 'text-red-600'
+                    selectedAccount.gainLoss >= 0 ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'
                   )}>
                     {selectedAccount.gainLoss >= 0 ? '+' : ''}{selectedAccount.gainLossPct.toFixed(2)}%
                   </span>
@@ -248,13 +262,15 @@ export default function InvestmentsHoldingsPage() {
             </div>
             {selectedAccount && (
               <div className="flex items-center gap-2">
+                <Label htmlFor="holdings-search" className="text-sm font-medium">Search</Label>
                 <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
                   <Input
+                    id="holdings-search"
                     placeholder="Search holdings..."
                     value={searchQuery}
                     onChange={e => setSearchQuery(e.target.value)}
-                    className="pl-10 w-64"
+                    className="pl-10 w-full sm:w-64"
                   />
                 </div>
               </div>
@@ -273,6 +289,8 @@ export default function InvestmentsHoldingsPage() {
             </div>
           </CardContent>
         </Card>
+      ) : accountsError ? (
+        <QueryErrorAlert error={accountsErrorValue} onRetry={() => refetchAccounts()} subject="accounts" />
       ) : !selectedAccountId ? (
         <Card>
           <CardContent className="py-12 text-center">
@@ -291,6 +309,8 @@ export default function InvestmentsHoldingsPage() {
             </div>
           </CardContent>
         </Card>
+      ) : holdingsError ? (
+        <QueryErrorAlert error={holdingsErrorValue} onRetry={() => refetchHoldings()} subject="holdings" />
       ) : filteredHoldings.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center">
@@ -420,11 +440,24 @@ function HoldingTableRow({
       </TableCell>
       <TableCell className="text-right">
         <div className="flex items-center justify-end gap-1">
-          <Button variant="ghost" size="icon" onClick={onEdit} className="h-7 w-7">
-            <Edit className="w-4 h-4" />
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onEdit}
+            className="h-11 w-11"
+            aria-label={`Edit holding ${holding.symbol}`}
+          >
+            <Edit className="w-4 h-4" aria-hidden="true" />
           </Button>
-          <Button variant="ghost" size="icon" onClick={onDelete} disabled={isDeleting} className="h-7 w-7 text-destructive hover:text-destructive">
-            <Trash2 className="w-4 h-4" />
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onDelete}
+            disabled={isDeleting}
+            className="h-11 w-11 text-destructive hover:text-destructive"
+            aria-label={`Delete holding ${holding.symbol}`}
+          >
+            <Trash2 className="w-4 h-4" aria-hidden="true" />
           </Button>
         </div>
       </TableCell>

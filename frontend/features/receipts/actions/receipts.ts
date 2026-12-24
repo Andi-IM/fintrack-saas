@@ -1,5 +1,6 @@
 'use server'
 
+import { logError } from '@/lib/logging/log-error'
 import { z } from 'zod'
 import { invalidateCache } from '@/lib/cache'
 import { getReceiptRepository } from '@/lib/repositories/receipts'
@@ -86,7 +87,7 @@ export async function saveReceipt(input: SaveReceiptInput): Promise<ActionRespon
 
     return { success: true, data: { receiptId: receipt.id } }
   } catch (error: any) {
-    console.error('Error saving receipt:', error)
+    logError('Error saving receipt:', error)
     return { success: false, error: error.message || 'Database error occurred' }
   }
 }
@@ -104,7 +105,7 @@ const _fetchReceipts = async (userId: string): Promise<ActionResponse<ReceiptWit
     const data = await repo.findAll()
     return { success: true, data: data as ReceiptWithItems[] }
   } catch (error: any) {
-    console.error('Error fetching receipts:', error)
+    logError('Error fetching receipts:', error)
     return { success: false, error: `Failed to fetch receipts: ${error.message}` }
   }
 }
@@ -133,7 +134,7 @@ export async function deleteReceipt(id: string): Promise<ActionResponse<void>> {
 
     return { success: true }
   } catch (error: any) {
-    console.error('Error deleting receipt:', error)
+    logError('Error deleting receipt:', error)
     return { success: false, error: `Failed to delete receipt: ${error.message}` }
   }
 }
@@ -144,7 +145,7 @@ export async function getReceiptFileUrl(path: string): Promise<ActionResponse<st
     const url = await repo.getSignedUrl(path)
     return { success: true, data: url }
   } catch (error: any) {
-    console.error('Error creating signed URL for receipt:', error)
+    logError('Error creating signed URL for receipt:', error)
     return { success: false, error: 'Failed to get file access' }
   }
 }
@@ -202,7 +203,7 @@ export async function updateReceipt(
 
     return { success: true, data: { receiptId: id } }
   } catch (error: any) {
-    console.error('Error updating receipt:', error)
+    logError('Error updating receipt:', error)
     return { success: false, error: error.message || 'Database error occurred' }
   }
 }

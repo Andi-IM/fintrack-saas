@@ -25,7 +25,7 @@ function TrendBadge({
       "inline-flex items-center gap-0.5 text-xs font-semibold shrink-0",
       light 
         ? (isPositive ? "text-emerald-300" : "text-rose-300")
-        : (isPositive ? "text-emerald-600" : "text-rose-600")
+        : (isPositive ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400")
     )}>
       {isUp ? '↑' : '↓'} {trend.formatted} <span className={cn("text-[10px] font-normal", light ? "text-indigo-200" : "text-slate-400")}>vs lalu</span>
     </span>
@@ -155,7 +155,7 @@ export function OverviewCards({
             </span>
             <TrendBadge trend={expenseTrend} invert />
           </div>
-          <CardTitle className="text-2xl xl:text-3xl font-bold tracking-tight text-rose-600">{formatCurrency(realExpense)}</CardTitle>
+          <CardTitle className="text-2xl xl:text-3xl font-bold tracking-tight text-rose-700 dark:text-rose-400">{formatCurrency(realExpense)}</CardTitle>
           {hasTransfers && (
             <p className="flex items-center gap-1 text-[11px] text-slate-500 mt-1">
               <ArrowLeftRight className="w-3 h-3" /> Pemindahan dana: {formatCurrency(transferOut)}

@@ -4,8 +4,8 @@ import './globals.css';
 import { cn } from "@/lib/utils";
 import { QueryProvider } from '@/components/providers/QueryProvider';
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
-import { SpeedInsights } from '@vercel/speed-insights/next';
-import { Analytics } from '@vercel/analytics/next';
+import { Telemetry } from '@/components/providers/Telemetry';
+import { Toaster } from 'sonner';
 
 const inter = Inter({subsets:['latin'],variable:'--font-sans'});
 const poppins = Poppins({ weight: ['400', '500', '600', '700'], subsets: ['latin'], variable: '--font-poppins' });
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({children}: {children: React.ReactNode}) {
   return (
-    <html lang="en" className={cn(poppins.variable, "font-sans", inter.variable)} suppressHydrationWarning>
+    <html lang="id" className={cn(poppins.variable, "font-sans", inter.variable)} suppressHydrationWarning>
       <head>
         {/* Preconnect to Supabase to speed up client-side network requests (DNS + SSL Handshake) */}
         {process.env.NEXT_PUBLIC_SUPABASE_URL && (
@@ -28,12 +28,8 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
         <NuqsAdapter>
           <QueryProvider>{children}</QueryProvider>
         </NuqsAdapter>
-        {process.env.VERCEL === '1' && (
-          <>
-            <SpeedInsights />
-            <Analytics />
-          </>
-        )}
+        <Toaster richColors />
+        {process.env.VERCEL === '1' && <Telemetry />}
       </body>
     </html>
   );

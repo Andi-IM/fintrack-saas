@@ -1,6 +1,8 @@
+import { logError } from '@/lib/logging/log-error'
 import { Tables } from '@/lib/database.types'
 import { createClient } from '@/lib/supabase/server'
 import { assertStatementPeriodDate } from '@/lib/utils/statement-period'
+import { isE2EMode } from '@/lib/e2e-mode'
 import {
   FakeStatementRepository,
   STATEMENT_ACCOUNT_REQUIRED_ERROR,
@@ -17,7 +19,7 @@ export class SupabaseStatementsRepository implements StatementRepository {
       .eq('bank_name', bankName)
 
     if (error) {
-      console.error('Error checking for duplicate statements:', error)
+      logError('Error checking for duplicate statements:', error)
       throw new Error(`Failed to check for duplicate statements: ${error.message}`)
     }
     return data || []
@@ -31,7 +33,7 @@ export class SupabaseStatementsRepository implements StatementRepository {
       .eq('account_id', accountId)
 
     if (error) {
-      console.error('Error checking for duplicate statements:', error)
+      logError('Error checking for duplicate statements:', error)
       throw new Error(`Failed to check for duplicate statements: ${error.message}`)
     }
     return data || []
@@ -47,7 +49,7 @@ export class SupabaseStatementsRepository implements StatementRepository {
       `)
 
     if (error) {
-      console.error('Error fetching bank statements:', error)
+      logError('Error fetching bank statements:', error)
       throw new Error(`Failed to fetch bank statements: ${error.message}`)
     }
     return data || []
@@ -73,7 +75,7 @@ export class SupabaseStatementsRepository implements StatementRepository {
       .eq('id', id)
 
     if (error) {
-      console.error('Error deleting statement from DB:', error)
+      logError('Error deleting statement from DB:', error)
       throw new Error(`Failed to delete statement from database: ${error.message}`)
     }
   }
@@ -106,7 +108,7 @@ export class SupabaseStatementsRepository implements StatementRepository {
       .eq('statement_period', actualPeriod)
       .limit(1)
     if (duplicateError) {
-      console.error('Error checking duplicate statement period:', duplicateError)
+      logError('Error checking duplicate statement period:', duplicateError)
       throw new Error(`Failed to check for duplicate statements: ${duplicateError.message}`)
     }
     if (duplicates && duplicates.length > 0) {
@@ -129,7 +131,7 @@ export class SupabaseStatementsRepository implements StatementRepository {
       })
 
     if (uploadError) {
-      console.error('Error uploading statement file:', uploadError)
+      logError('Error uploading statement file:', uploadError)
       throw new Error('Failed to upload bank statement file')
     }
 
@@ -153,7 +155,7 @@ export class SupabaseStatementsRepository implements StatementRepository {
       .single()
 
     if (statementError) {
-      console.error('Error creating bank statement record:', statementError)
+      logError('Error creating bank statement record:', statementError)
       await supabase.storage.from('statements').remove([uploadedPath])
       throw new Error('Failed to save statement records')
     }
@@ -173,7 +175,7 @@ export class SupabaseStatementsRepository implements StatementRepository {
         })))
 
       if (itemsError) {
-        console.error('Error saving statement items:', itemsError)
+        logError('Error saving statement items:', itemsError)
         await supabase.from('bank_statements').delete().eq('id', statement.id)
         await supabase.storage.from('statements').remove([uploadedPath])
         throw new Error('Failed to save statement items records')
@@ -190,7 +192,7 @@ export class SupabaseStatementsRepository implements StatementRepository {
       .insert(items)
 
     if (error) {
-      console.error('Error inserting statement items:', error)
+      logError('Error inserting statement items:', error)
       throw new Error(`Failed to insert statement items: ${error.message}`)
     }
   }
@@ -211,7 +213,7 @@ export class SupabaseStatementsRepository implements StatementRepository {
       .eq('id', itemId)
 
     if (deleteErr) {
-      console.error('Error deleting statement item:', deleteErr)
+      logError('Error deleting statement item:', deleteErr)
       throw new Error(`Failed to delete statement item: ${deleteErr.message}`)
     }
 
@@ -262,7 +264,7 @@ export class SupabaseStatementsRepository implements StatementRepository {
       .eq('id', itemId)
 
     if (updateErr) {
-      console.error('Error updating statement item:', updateErr)
+      logError('Error updating statement item:', updateErr)
       throw new Error('Failed to update statement item')
     }
 
@@ -296,7 +298,7 @@ export class SupabaseStatementsRepository implements StatementRepository {
       })
 
     if (insertErr) {
-      console.error('Error adding statement item:', insertErr)
+      logError('Error adding statement item:', insertErr)
       throw new Error('Failed to add statement item')
     }
   }
@@ -322,7 +324,7 @@ export class SupabaseStatementsRepository implements StatementRepository {
       .eq('id', itemId)
 
     if (error) {
-      console.error('Error updating item balance:', error)
+      logError('Error updating item balance:', error)
       throw new Error('Failed to update item balance')
     }
   }
@@ -335,7 +337,7 @@ export class SupabaseStatementsRepository implements StatementRepository {
       .eq('id', statementId)
 
     if (error) {
-      console.error('Error updating statement closing balance:', error)
+      logError('Error updating statement closing balance:', error)
     }
   }
 
@@ -346,7 +348,7 @@ export class SupabaseStatementsRepository implements StatementRepository {
       .createSignedUrl(path, 3600)
 
     if (error) {
-      console.error('Error creating signed URL:', error)
+      logError('Error creating signed URL:', error)
       throw new Error('Failed to get file access')
     }
     return data.signedUrl
@@ -359,7 +361,7 @@ export class SupabaseStatementsRepository implements StatementRepository {
       .upload(path, buffer, { contentType, duplex: 'half' })
 
     if (error) {
-      console.error('Error uploading file:', error)
+      logError('Error uploading file:', error)
       throw new Error(`Failed to upload file: ${error.message}`)
     }
   }
@@ -371,7 +373,7 @@ export class SupabaseStatementsRepository implements StatementRepository {
       .remove([path])
 
     if (error) {
-      console.error('Error deleting file from storage:', error)
+      logError('Error deleting file from storage:', error)
       throw new Error(`Failed to delete file from storage: ${error.message}`)
     }
   }
@@ -388,7 +390,7 @@ export class SupabaseStatementsRepository implements StatementRepository {
       .remove(paths)
 
     if (error) {
-      console.error('Error removing files:', error)
+      logError('Error removing files:', error)
       throw new Error(`Failed to remove files: ${error.message}`)
     }
   }
@@ -403,7 +405,7 @@ export function getStatementRepository(): StatementRepository {
     return globalForStatements.statementRepoInstance
   }
 
-  if (process.env.NEXT_PUBLIC_IS_TESTING === 'true') {
+  if (isE2EMode()) {
     globalForStatements.statementRepoInstance = new FakeStatementRepository()
   } else {
     globalForStatements.statementRepoInstance = new SupabaseStatementsRepository()

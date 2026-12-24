@@ -99,7 +99,7 @@ export default function InvestmentsSettingsPage() {
           <CardDescription>Basic investment tracking preferences</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
               <Label>Auto Refresh Prices</Label>
               <p className="text-sm text-muted-foreground">
@@ -114,7 +114,7 @@ export default function InvestmentsSettingsPage() {
 
           <Separator />
 
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
               <Label>Refresh Interval</Label>
               <p className="text-sm text-muted-foreground">
@@ -122,7 +122,7 @@ export default function InvestmentsSettingsPage() {
               </p>
             </div>
             <Select value={refreshInterval.toString()} onValueChange={e => setRefreshInterval(Number(e))}>
-              <SelectTrigger className="w-50">
+              <SelectTrigger className="w-full sm:w-50">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -137,7 +137,7 @@ export default function InvestmentsSettingsPage() {
 
           <Separator />
 
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
               <Label>Show Gain/Loss Colors</Label>
               <p className="text-sm text-muted-foreground">
@@ -152,7 +152,7 @@ export default function InvestmentsSettingsPage() {
 
           <Separator />
 
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
               <Label>Compact Mode</Label>
               <p className="text-sm text-muted-foreground">
@@ -177,7 +177,7 @@ export default function InvestmentsSettingsPage() {
           <CardDescription>Configure price and portfolio alerts</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
               <Label>Enable Notifications</Label>
               <p className="text-sm text-muted-foreground">
@@ -192,7 +192,7 @@ export default function InvestmentsSettingsPage() {
 
           <Separator />
 
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
               <Label>Price Alerts</Label>
               <p className="text-sm text-muted-foreground">
@@ -208,7 +208,7 @@ export default function InvestmentsSettingsPage() {
 
           <Separator />
 
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
               <Label>Dividend Alerts</Label>
               <p className="text-sm text-muted-foreground">
@@ -275,7 +275,7 @@ export default function InvestmentsSettingsPage() {
           <CardDescription>Export, import, or reset your investment data</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
               <Label>Export Data</Label>
               <p className="text-sm text-muted-foreground">
@@ -303,7 +303,7 @@ export default function InvestmentsSettingsPage() {
 
           <Separator />
 
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
               <Label>Import Data</Label>
               <p className="text-sm text-muted-foreground">
@@ -327,7 +327,7 @@ export default function InvestmentsSettingsPage() {
 
           <Separator />
 
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
               <Label>Refresh Prices Now</Label>
               <p className="text-sm text-muted-foreground">

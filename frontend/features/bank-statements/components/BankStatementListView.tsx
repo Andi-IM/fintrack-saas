@@ -27,6 +27,7 @@ import { Button } from '@/components/ui/button'
 import ItemEditDialog from '@/components/statements/ItemEditDialog'
 import type { ItemFormData } from '@/components/statements/ItemEditDialog'
 import { BankStatementListSkeleton } from '@/components/ui/statements-skeleton'
+import { QueryErrorAlert } from '@/components/feedback/QueryErrorAlert'
 import { formatDateForInput } from '@/lib/utils/date'
 import { formatStatementPeriodLabel, getStatementYearKey, groupStatementsByYear } from '@/lib/utils/statement-period'
 import { cn } from '@/lib/utils'
@@ -34,6 +35,9 @@ import { cn } from '@/lib/utils'
 export function BankStatementListView({
   groupedData,
   loading,
+  isError,
+  error,
+  refetch,
   expandedBanks,
   expandedPeriods,
   expandedYears,
@@ -56,6 +60,10 @@ export function BankStatementListView({
 }: UseBankStatementsReturn) {
   if (loading) {
     return <BankStatementListSkeleton />
+  }
+
+  if (isError) {
+    return <QueryErrorAlert error={error} onRetry={refetch} subject="bank statements" />
   }
 
   if (!groupedData || Object.keys(groupedData).length === 0) {
@@ -192,9 +200,17 @@ export function BankStatementListView({
                         </div>
 
                         {/* Desktop Table View */}
-                        <div className="hidden md:block rounded-lg border border-slate-200 bg-white overflow-hidden shadow-sm">
+                        <div
+                          className="hidden md:block rounded-lg border border-border bg-card shadow-sm overflow-x-auto"
+                          role="region"
+                          aria-label={`Tabel transaksi statement ${statement.bank_name} ${statement.statement_period}`}
+                          tabIndex={0}
+                        >
                           <table className="w-full text-left text-xs">
-                            <thead className="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider border-b border-slate-200">
+                            <caption className="sr-only">
+                              Transaksi statement {statement.bank_name} periode {statement.statement_period}
+                            </caption>
+                            <thead className="bg-muted text-muted-foreground font-bold uppercase tracking-wider border-b border-border">
                               <tr>
                                 <th scope="col" className="px-4 py-2">Date</th>
                                 <th scope="col" className="px-4 py-2">Description</th>
@@ -217,7 +233,7 @@ export function BankStatementListView({
                                     <p className="text-[10px] text-slate-400">{item.category}</p>
                                   </td>
                                   <td className="px-4 py-2.5 text-right whitespace-nowrap">
-                                    <div className={cn("flex items-center justify-between w-full tabular-nums font-bold", item.type === 'income' ? 'text-emerald-600' : 'text-rose-600')}>
+                                    <div className={cn("flex items-center justify-between w-full tabular-nums font-bold", item.type === 'income' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400')}>
                                       <div className="flex items-center gap-1 opacity-80">
                                         {item.type === 'income' ? <ArrowDownLeft className="w-3 h-3" /> : <ArrowUpRight className="w-3 h-3" />}
                                         <span className="text-xs">Rp</span>
@@ -312,7 +328,7 @@ export function BankStatementListView({
                                   )}
                                 </div>
                                 <div className="text-right">
-                                    <div className={cn("flex items-center justify-between w-full tabular-nums font-bold text-xs", item.type === 'income' ? 'text-emerald-600' : 'text-rose-600')}>
+                                    <div className={cn("flex items-center justify-between w-full tabular-nums font-bold text-xs", item.type === 'income' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400')}>
                                       <div className="flex items-center gap-0.5 opacity-80">
                                         {item.type === 'income' ? <ArrowDownLeft className="w-2.5 h-2.5" /> : <ArrowUpRight className="w-2.5 h-2.5" />}
                                         <span className="text-[10px]">Rp</span>
@@ -410,7 +426,7 @@ export function BankStatementListView({
             <div className="space-y-4 my-2">
               <div className="flex justify-between items-center bg-slate-50 p-3 rounded-lg border border-slate-100">
                 <span className="text-xs text-slate-500 font-medium">Nominal Mutasi</span>
-                <div className={cn("flex items-baseline gap-1 font-bold tabular-nums text-base", activeMobileItem.item.type === 'income' ? 'text-emerald-600' : 'text-rose-600')}>
+                <div className={cn("flex items-baseline gap-1 font-bold tabular-nums text-base", activeMobileItem.item.type === 'income' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400')}>
                   <span className="text-xs opacity-70 font-medium">{activeMobileItem.item.type === 'income' ? '+' : '-'} Rp</span>
                   <span>{activeMobileItem.item.amount.toLocaleString('id-ID')}</span>
                 </div>

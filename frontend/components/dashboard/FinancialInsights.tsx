@@ -229,7 +229,7 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
               {/* Deficit Alert Card */}
               <div className="p-4 rounded-xl border border-rose-100 bg-rose-50/30 flex flex-col justify-between">
                 <div>
-                  <div className="flex items-center gap-2 text-rose-600 font-bold text-xs uppercase tracking-wider mb-2">
+                  <div className="flex items-center gap-2 text-rose-700 dark:text-rose-400 font-bold text-xs uppercase tracking-wider mb-2">
                     <AlertTriangle className="w-4 h-4" /> Risiko Defisit
                   </div>
                   <p className="text-slate-600 text-xs leading-relaxed">
@@ -238,7 +238,7 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
                 </div>
                 <div className="mt-4 pt-3 border-t border-rose-100 flex items-center justify-between text-xs">
                   <span className="text-slate-500">Defisit Terparah ({formatMonthName(worstMonth)})</span>
-                  <span className="font-bold text-rose-600">{formatCurrency(worstNet)}</span>
+                  <span className="font-bold text-rose-700 dark:text-rose-400">{formatCurrency(worstNet)}</span>
                 </div>
               </div>
             </div>
@@ -329,7 +329,7 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
                         </p>
                       </div>
                     </div>
-                    <span className="font-bold text-rose-600">-{formatCurrency(Number(t.expense))}</span>
+                    <span className="font-bold text-rose-700 dark:text-rose-400">-{formatCurrency(Number(t.expense))}</span>
                   </div>
                 ))}
               </div>
@@ -379,40 +379,52 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
               }
             ].map((rec) => {
               const isDone = !!completedRecommendations[rec.id]
+              const descriptionId = `recommendation-detail-${rec.id}`
               return (
-                <div 
+                <button
                   key={rec.id}
+                  type="button"
                   onClick={() => toggleRecommendation(rec.id)}
+                  aria-expanded={!isDone}
+                  aria-controls={descriptionId}
                   className={cn(
-                    "p-4 rounded-xl border transition-all cursor-pointer flex gap-3.5 select-none",
-                    isDone 
-                      ? 'border-indigo-100 bg-indigo-50/10 shadow-sm opacity-75' 
-                      : 'border-slate-100 bg-white hover:border-indigo-100 hover:shadow-sm'
+                    "w-full text-left p-4 rounded-xl border transition-all cursor-pointer flex gap-3.5 select-none min-h-11",
+                    "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                    isDone
+                      ? 'border-primary/20 bg-muted/30 shadow-sm opacity-75'
+                      : 'border-border bg-card hover:border-primary/40 hover:shadow-sm'
                   )}
                 >
-                  <input 
-                    type="checkbox" 
-                    checked={isDone}
-                    onChange={() => {}} // Handled by parent div click
-                    className="w-4.5 h-4.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 mt-0.5 cursor-pointer shrink-0"
-                  />
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "mt-0.5 size-4.5 shrink-0 rounded border flex items-center justify-center",
+                      isDone ? 'border-primary bg-primary text-primary-foreground' : 'border-input'
+                    )}
+                  >
+                    {isDone ? <CheckCircle2 className="size-3" aria-hidden="true" /> : null}
+                  </span>
+                  <span className="space-y-1">
+                    <span className="flex flex-wrap items-center gap-2">
                       <span className={cn(
                         "text-xs font-bold transition-all",
-                        isDone ? 'text-slate-500 line-through' : 'text-slate-800'
+                        isDone ? 'text-muted-foreground line-through' : 'text-foreground'
                       )}>
                         {rec.title}
                       </span>
                       <span className={cn("inline-flex px-2 py-0.5 rounded text-[9px] font-bold border shrink-0", rec.badgeColor)}>
                         {rec.badge}
                       </span>
-                    </div>
-                    <p className="text-[11px] text-slate-500 leading-relaxed">
+                    </span>
+                    <span
+                      id={descriptionId}
+                      hidden={isDone}
+                      className="block text-[11px] text-muted-foreground leading-relaxed"
+                    >
                       {rec.desc}
-                    </p>
-                  </div>
-                </div>
+                    </span>
+                  </span>
+                </button>
               )
             })}
           </div>

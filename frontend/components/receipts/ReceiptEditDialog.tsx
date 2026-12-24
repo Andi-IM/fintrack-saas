@@ -493,7 +493,7 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
                           variant="ghost"
                           size="icon"
                           onClick={() => remove(idx)}
-                          className="text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg md:mb-0.5 h-9 w-9 shrink-0 align-bottom self-end md:self-auto"
+                          className="text-slate-400 hover:text-rose-700 dark:text-rose-400 hover:bg-rose-50 rounded-lg md:mb-0.5 h-9 w-9 shrink-0 align-bottom self-end md:self-auto"
                         >
                           <Trash2 className="w-4 h-4" />
                         </Button>
@@ -575,7 +575,7 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
               variant="ghost"
               onClick={handleDelete}
               disabled={isPending}
-              className="rounded-xl text-xs px-3 text-rose-600 hover:text-rose-700 hover:bg-rose-50"
+              className="rounded-xl text-xs px-3 text-rose-700 dark:text-rose-400 hover:text-rose-700 hover:bg-rose-50"
             >
               <Trash2 className="w-3.5 h-3.5 mr-1.5" />
               Hapus

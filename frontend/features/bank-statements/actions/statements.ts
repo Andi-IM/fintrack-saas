@@ -1,5 +1,6 @@
 'use server'
 
+import { logError } from '@/lib/logging/log-error'
 import { z } from 'zod'
 import { invalidateCache } from '@/lib/cache'
 import { getStatementRepository } from '@/lib/repositories/statements'
@@ -31,7 +32,7 @@ async function getAccountsById(): Promise<Map<string, Account>> {
     const accounts = await getAccountRepository().findAll({ status: 'all' })
     return new Map(accounts.map((account) => [account.id, account]))
   } catch (error) {
-    console.error('Error fetching accounts for statements:', error)
+    logError('Error fetching accounts for statements:', error)
     return new Map()
   }
 }
@@ -83,7 +84,7 @@ export async function getGroupedBankStatements(): Promise<ActionResponse<Record<
 
     return { success: true, data: grouped }
   } catch (error: any) {
-    console.error('Error fetching bank statements:', error)
+    logError('Error fetching bank statements:', error)
     return { success: false, error: 'Failed to fetch bank statements' }
   }
 }
@@ -94,7 +95,7 @@ export async function getFileUrl(path: string): Promise<ActionResponse<string>> 
     const url = await repo.getSignedUrl(path)
     return { success: true, data: url }
   } catch (error: any) {
-    console.error('Error creating signed URL:', error)
+    logError('Error creating signed URL:', error)
     return { success: false, error: 'Failed to get file access' }
   }
 }
@@ -403,7 +404,7 @@ export async function saveBankStatement({
 
     return { success: true, data: { statementId: statement.id } }
   } catch (error: any) {
-    console.error('Error saving bank statement:', error)
+    logError('Error saving bank statement:', error)
     return { success: false, error: error.message || 'Failed to save bank statement' }
   }
 }
@@ -475,7 +476,7 @@ export async function updateStatementItem(
     invalidateCache(['/'])
     return { success: true }
   } catch (error: any) {
-    console.error('Error updating statement item:', error)
+    logError('Error updating statement item:', error)
     return { success: false, error: 'Failed to update statement item' }
   }
 }
@@ -496,7 +497,7 @@ export async function deleteStatementItem(itemId: string): Promise<ActionRespons
     invalidateCache(['/'])
     return { success: true }
   } catch (error: any) {
-    console.error('Error deleting statement item:', error)
+    logError('Error deleting statement item:', error)
     return { success: false, error: 'Failed to delete statement item' }
   }
 }
@@ -530,7 +531,7 @@ export async function addStatementItem(
     invalidateCache(['/'])
     return { success: true }
   } catch (error: any) {
-    console.error('Error adding statement item:', error)
+    logError('Error adding statement item:', error)
     return { success: false, error: 'Failed to add statement item' }
   }
 }

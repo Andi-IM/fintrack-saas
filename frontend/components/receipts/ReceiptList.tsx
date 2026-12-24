@@ -518,26 +518,28 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
                             Buka Berkas PDF Struk
                           </a>
                         ) : (
-                          <div 
+                          <button
+                            type="button"
                             onClick={() => setIsZoomed(true)}
-                            className="relative group w-full h-64 overflow-hidden rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-center cursor-pointer"
+                            aria-label={`Perbesar gambar struk ${selectedReceipt.store_name}`}
+                            className="relative group w-full h-64 overflow-hidden rounded-xl bg-muted border border-border flex items-center justify-center cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                           >
-                            <Image 
-                              src={receiptFileUrl} 
-                              alt="Struk Fisik" 
+                            <Image
+                              src={receiptFileUrl}
+                              alt={`Struk ${selectedReceipt.store_name}`}
                               fill
                               sizes="(max-width: 768px) 100vw, 500px"
                               className="object-contain rounded-xl transition-all duration-300 group-hover:scale-[1.02]"
                               loading="lazy"
                               unoptimized
                             />
-                            <div className="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex flex-col items-center justify-center gap-1.5 text-white">
-                              <div className="bg-white/20 p-2 rounded-full backdrop-blur-md border border-white/20 shadow-lg">
-                                <Maximize2 className="w-5 h-5 text-white" />
-                              </div>
-                              <span className="text-[11px] font-semibold tracking-wide">Klik untuk memperbesar</span>
-                            </div>
-                          </div>
+                            <span className="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-200 flex flex-col items-center justify-center gap-1.5 text-white">
+                              <span className="bg-white/20 p-2 rounded-full backdrop-blur-md border border-white/20 shadow-lg">
+                                <Maximize2 className="w-5 h-5 text-white" aria-hidden="true" />
+                              </span>
+                              <span className="text-[11px] font-semibold tracking-wide">Perbesar gambar</span>
+                            </span>
+                          </button>
                         )
                       ) : (
                         <p className="text-xs text-slate-400 py-4">Gagal memuat berkas struk.</p>
@@ -747,7 +749,7 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
                   variant="ghost"
                   disabled={isPending}
                   onClick={(e) => handleDelete(selectedReceipt.id, e)}
-                  className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-xl text-xs flex items-center gap-1.5"
+                  className="text-rose-700 dark:text-rose-400 hover:text-rose-700 hover:bg-rose-50 rounded-xl text-xs flex items-center gap-1.5"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   Hapus Struk

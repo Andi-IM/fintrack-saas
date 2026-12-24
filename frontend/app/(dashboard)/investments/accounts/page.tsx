@@ -257,11 +257,24 @@ function AccountCard({
             <CardTitle className="text-base font-medium">{account.name}</CardTitle>
           </div>
           <div className="flex items-center gap-1">
-            <Button variant="ghost" size="icon" onClick={onEdit} className="h-7 w-7">
-              <Edit className="w-4 h-4" />
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={onEdit}
+              className="h-11 w-11"
+              aria-label={`Edit account ${account.name}`}
+            >
+              <Edit className="w-4 h-4" aria-hidden="true" />
             </Button>
-            <Button variant="ghost" size="icon" onClick={onDelete} disabled={isDeleting} className="h-7 w-7 text-destructive hover:text-destructive">
-              <Trash2 className="w-4 h-4" />
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={onDelete}
+              disabled={isDeleting}
+              className="h-11 w-11 text-destructive hover:text-destructive"
+              aria-label={`Delete account ${account.name}`}
+            >
+              <Trash2 className="w-4 h-4" aria-hidden="true" />
             </Button>
           </div>
         </div>

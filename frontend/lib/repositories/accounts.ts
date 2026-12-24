@@ -9,6 +9,7 @@ import type {
   TransferLeg,
 } from '@/features/accounts/types'
 import { FakeAccountRepository } from './fake-accounts'
+import { isE2EMode } from '@/lib/e2e-mode'
 
 function normalizeCreateInput(data: AccountInput) {
   const ownership = data.ownership ?? 'own'
@@ -211,10 +212,9 @@ const globalForRepos = globalThis as unknown as {
 export function getAccountRepository(): AccountRepositoryWithBalance {
   if (globalForRepos.accountRepositoryInstance) return globalForRepos.accountRepositoryInstance
 
-  globalForRepos.accountRepositoryInstance =
-    process.env.NEXT_PUBLIC_IS_TESTING === 'true'
-      ? new FakeAccountRepository()
-      : new SupabaseAccountRepository()
+  globalForRepos.accountRepositoryInstance = isE2EMode()
+    ? new FakeAccountRepository()
+    : new SupabaseAccountRepository()
   return globalForRepos.accountRepositoryInstance
 }
 

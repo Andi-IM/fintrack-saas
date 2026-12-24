@@ -18,7 +18,7 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
     resetScan,
   } = useScanStore()
 
-  const { handleSaveScannedItems } = useSubmitScannedData('Receipt')
+  const { handleSaveScannedItems, saving, saveError } = useSubmitScannedData('Receipt')
 
   if (!scanResult) return null
 
@@ -309,12 +309,23 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
           </div>
         )}
 
+        {saveError && (
+          <p role="alert" className="text-xs font-medium text-rose-700">
+            {saveError}
+          </p>
+        )}
+
         <div className="pt-2 flex gap-3">
-          <Button variant="outline" className="flex-1 font-bold h-10 shadow-sm" onClick={resetScan}>
+          <Button variant="outline" className="flex-1 font-bold h-10 shadow-sm" onClick={resetScan} disabled={saving}>
             Discard
           </Button>
-          <Button className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-10 shadow-md shadow-emerald-100" onClick={handleSaveScannedItems}>
-            Confirm & Save
+          <Button
+            className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-10 shadow-md shadow-emerald-100"
+            onClick={handleSaveScannedItems}
+            disabled={saving}
+            aria-busy={saving}
+          >
+            {saving ? 'Saving…' : 'Confirm & Save'}
           </Button>
         </div>
       </div>

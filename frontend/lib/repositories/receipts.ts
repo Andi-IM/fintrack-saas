@@ -1,5 +1,7 @@
+import { logError } from '@/lib/logging/log-error'
 import { Tables } from '@/lib/database.types'
 import { createClient } from '@/lib/supabase/server'
+import { isE2EMode } from '@/lib/e2e-mode'
 
 export function buildReceiptStoragePath(input: {
   userId: string
@@ -88,7 +90,7 @@ export class SupabaseReceiptsRepository implements ReceiptRepository {
         })
 
       if (uploadError) {
-        console.error('Error uploading receipt file:', uploadError)
+        logError('Error uploading receipt file:', uploadError)
         throw new Error(`Failed to upload receipt file: ${uploadError.message}`)
       }
       filePath = fullPath
@@ -116,7 +118,7 @@ export class SupabaseReceiptsRepository implements ReceiptRepository {
       .single()
 
     if (receiptError) {
-      console.error('Error creating receipt record:', receiptError)
+      logError('Error creating receipt record:', receiptError)
       if (filePath) {
         await supabase.storage.from('receipts').remove([filePath])
       }
@@ -136,7 +138,7 @@ export class SupabaseReceiptsRepository implements ReceiptRepository {
         .insert(itemsToInsert)
 
       if (itemsError) {
-        console.error('Error inserting receipt items:', itemsError)
+        logError('Error inserting receipt items:', itemsError)
         await supabase.from('receipts').delete().eq('id', receipt.id)
         if (filePath) {
           await supabase.storage.from('receipts').remove([filePath])
@@ -165,7 +167,7 @@ export class SupabaseReceiptsRepository implements ReceiptRepository {
       .order('date', { ascending: false })
 
     if (error) {
-      console.error('Error fetching receipts:', error)
+      logError('Error fetching receipts:', error)
       throw new Error(`Failed to fetch receipts: ${error.message}`)
     }
     return data || []
@@ -193,7 +195,7 @@ export class SupabaseReceiptsRepository implements ReceiptRepository {
       .eq('id', id)
 
     if (error) {
-      console.error('Error deleting receipt:', error)
+      logError('Error deleting receipt:', error)
       throw new Error(`Failed to delete receipt: ${error.message}`)
     }
   }
@@ -236,7 +238,7 @@ export class SupabaseReceiptsRepository implements ReceiptRepository {
       .single()
 
     if (receiptError) {
-      console.error('Error updating receipt record:', receiptError)
+      logError('Error updating receipt record:', receiptError)
       throw new Error(`Failed to update receipt: ${receiptError.message}`)
     }
     return receipt
@@ -249,7 +251,7 @@ export class SupabaseReceiptsRepository implements ReceiptRepository {
       .insert(items)
 
     if (itemsError) {
-      console.error('Error inserting receipt items:', itemsError)
+      logError('Error inserting receipt items:', itemsError)
       throw new Error(`Failed to insert receipt items: ${itemsError.message}`)
     }
   }
@@ -262,7 +264,7 @@ export class SupabaseReceiptsRepository implements ReceiptRepository {
       .eq('receipt_id', id)
 
     if (error) {
-      console.error('Error deleting receipt items:', error)
+      logError('Error deleting receipt items:', error)
       throw new Error(`Failed to delete receipt items: ${error.message}`)
     }
   }
@@ -288,7 +290,7 @@ export class SupabaseReceiptsRepository implements ReceiptRepository {
       .createSignedUrl(path, 3600)
 
     if (error) {
-      console.error('Error creating signed URL for receipt:', error)
+      logError('Error creating signed URL for receipt:', error)
       throw new Error('Failed to get file access')
     }
     return data.signedUrl
@@ -301,7 +303,7 @@ export class SupabaseReceiptsRepository implements ReceiptRepository {
       .upload(path, buffer, { contentType, duplex: 'half' })
 
     if (error) {
-      console.error('Error uploading receipt file:', error)
+      logError('Error uploading receipt file:', error)
       throw new Error(`Failed to upload receipt file: ${error.message}`)
     }
   }
@@ -313,7 +315,7 @@ export class SupabaseReceiptsRepository implements ReceiptRepository {
       .remove([path])
 
     if (error) {
-      console.error('Error deleting receipt file from storage:', error)
+      logError('Error deleting receipt file from storage:', error)
       throw new Error(`Failed to delete file from storage: ${error.message}`)
     }
   }
@@ -328,7 +330,7 @@ export function getReceiptRepository(): ReceiptRepository {
     return globalForReceipts.receiptRepoInstance
   }
 
-  if (process.env.NEXT_PUBLIC_IS_TESTING === 'true') {
+  if (isE2EMode()) {
     const { FakeReceiptRepository } = require('./fake-receipts')
     globalForReceipts.receiptRepoInstance = new FakeReceiptRepository()
   } else {

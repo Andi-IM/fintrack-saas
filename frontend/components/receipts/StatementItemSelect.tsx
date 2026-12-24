@@ -1,5 +1,6 @@
 'use client'
 
+import { logError } from '@/lib/logging/log-error'
 import * as React from "react"
 import { Check, ChevronsUpDown, Calendar as CalendarIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -72,7 +73,7 @@ export function StatementItemSelect({ value, onChange, onSelect, disabled, filte
           setStatements(availableStatements)
         }
       } catch (error) {
-        console.error("Failed to fetch data for StatementItemSelect", error)
+        logError("Failed to fetch data for StatementItemSelect", error)
       } finally {
         setLoading(false)
       }
@@ -179,7 +180,7 @@ export function StatementItemSelect({ value, onChange, onSelect, disabled, filte
                             <span className="font-medium truncate">{item.description}</span>
                             <span className={cn(
                               "text-[10px] font-bold px-1.5 py-0.5 rounded",
-                              item.type === 'income' ? "bg-emerald-50 text-emerald-600" : "bg-rose-50 text-rose-600"
+                              item.type === 'income' ? "bg-emerald-50 text-emerald-700 dark:text-emerald-400" : "bg-rose-50 text-rose-700 dark:text-rose-400"
                             )}>
                               {item.type === 'income' ? '+' : '-'} {formatCurrency(item.amount)}
                             </span>

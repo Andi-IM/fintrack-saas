@@ -1,5 +1,6 @@
 'use client'
 
+import { logError } from '@/lib/logging/log-error'
 import * as React from "react"
 import { Check, ChevronsUpDown, Calendar as CalendarIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -60,7 +61,7 @@ export function ReceiptSelect({ value, onChange, onSelect, disabled }: ReceiptSe
           setReceipts(availableReceipts)
         }
       } catch (error) {
-        console.error("Failed to fetch data for ReceiptSelect", error)
+        logError("Failed to fetch data for ReceiptSelect", error)
       } finally {
         setLoading(false)
       }

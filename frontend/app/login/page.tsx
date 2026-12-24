@@ -1,7 +1,7 @@
 import { login } from '@/features/auth/actions/auth'
 import { LoginForm } from '@/features/auth/components/LoginForm'
 import { isLocalCredentialLoginEnabled } from '@/lib/auth/local-login'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { LockIcon } from 'lucide-react'
 
@@ -15,7 +15,7 @@ export default async function LoginPage({
   const localCredentialLogin = isLocalCredentialLoginEnabled()
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-900 p-4 font-sans relative overflow-hidden">
+    <main className="min-h-screen flex items-center justify-center bg-slate-900 p-4 font-sans relative overflow-hidden">
       {/* Background gradients for premium glassmorphic feel */}
       <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-indigo-500 rounded-full mix-blend-multiply filter blur-3xl opacity-10 animate-pulse"></div>
       <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-emerald-500 rounded-full mix-blend-multiply filter blur-3xl opacity-10 animate-pulse delay-1000"></div>
@@ -25,7 +25,7 @@ export default async function LoginPage({
           <div className="mx-auto bg-slate-800 w-16 h-16 rounded-2xl flex items-center justify-center mb-2 border border-slate-700 shadow-inner">
             <LockIcon className="w-7 h-7 text-indigo-400" />
           </div>
-          <CardTitle className="text-3xl font-bold tracking-tight text-white font-poppins">Private Vault</CardTitle>
+          <h1 data-slot="card-title" className="text-3xl font-bold tracking-tight text-white font-poppins">Private Vault</h1>
           <CardDescription className="text-base text-slate-400">Secure financial gateway.</CardDescription>
         </CardHeader>
         <CardContent className="pb-10 px-8">
@@ -59,6 +59,6 @@ export default async function LoginPage({
           )}
         </CardContent>
       </Card>
-    </div>
+    </main>
   )
 }

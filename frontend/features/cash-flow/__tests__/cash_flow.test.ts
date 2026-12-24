@@ -112,6 +112,15 @@ describe('cash_flow server actions', () => {
       receipt_id: null,
     }
 
+    it.each([
+      ['both positive', { income: 1000, expense: 1000 }],
+      ['both zero', { income: 0, expense: 0 }],
+    ])('rejects a manual entry where income and expense are %s', async (_label, amounts) => {
+      const result = await insertCashFlow({ ...validArgs, ...amounts } as any)
+      expect(result.success).toBe(false)
+      expect(mockRepo.create).not.toHaveBeenCalled()
+    })
+
     it('fails validation when mandatory parameters are missing', async () => {
       const result = await insertCashFlow({} as any)
       expect(result.success).toBe(false)

@@ -88,8 +88,8 @@ export default function ItemEditDialog({
         </DialogHeader>
  
         <div className="space-y-4">
-          <div className="flex gap-3">
-            <div className="flex-1 space-y-1.5">
+          <div className="flex flex-wrap gap-3">
+            <div className="min-w-0 flex-1 space-y-1.5">
               <Label htmlFor="item-date">Tanggal</Label>
               <Input
                 id="item-date"
@@ -99,7 +99,7 @@ export default function ItemEditDialog({
               />
               {errors.date && <p className="text-xs text-rose-500">{errors.date}</p>}
             </div>
-            <div className="w-35 space-y-1.5">
+            <div className="w-full space-y-1.5 sm:w-35">
               <Label htmlFor="item-time">Waktu</Label>
               <Input
                 id="item-time"

@@ -302,7 +302,7 @@ export interface InvestmentRepository {
 
   // Portfolio Snapshots
   findLatestPortfolioSnapshot(userId: string): Promise<PortfolioSnapshot | null>
-  findPortfolioSnapshots(userId: string, limit?: number): Promise<PortfolioSnapshot[]>
+  findPortfolioSnapshots(userId: string, limit?: number, offset?: number): Promise<PortfolioSnapshot[]>
   upsertPortfolioSnapshot(data: Omit<PortfolioSnapshot, 'id' | 'total_gain_loss' | 'total_gain_loss_pct'>): Promise<PortfolioSnapshot>
 
   // Analytics

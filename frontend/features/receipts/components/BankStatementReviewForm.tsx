@@ -23,7 +23,7 @@ export function BankStatementReviewForm({ accounts = [] }: { accounts?: Account[
     resetScan,
   } = useScanStore()
 
-  const { handleSaveScannedItems } = useSubmitScannedData('BankStatement')
+  const { handleSaveScannedItems, saving, saveError } = useSubmitScannedData('BankStatement')
   const { handleReparseBankStatement, isRescanning, canReparseBankStatement } = useBankStatementRescan()
 
   // Accounts created inline during this review, merged into the prop list so
@@ -346,7 +346,7 @@ export function BankStatementReviewForm({ accounts = [] }: { accounts?: Account[
                   aria-label="Transaction Type"
                   value={item.type}
                   onChange={(e) => updateScanResultItem(i, 'type', e.target.value)}
-                  className={cn("h-7 w-20 text-[10px] font-bold rounded-md border border-slate-200 bg-white px-1 focus:outline-none focus:ring-1 focus:ring-indigo-500", item.type === 'income' ? 'text-emerald-600' : 'text-rose-600')}
+                  className={cn("h-7 w-20 text-[10px] font-bold rounded-md border border-slate-200 bg-white px-1 focus:outline-none focus:ring-1 focus:ring-indigo-500", item.type === 'income' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400')}
                   disabled={isRescanning}
                 >
                   <option value="income">INCOME</option>
@@ -383,12 +383,23 @@ export function BankStatementReviewForm({ accounts = [] }: { accounts?: Account[
           ))}
         </div>
 
+        {saveError && (
+          <p role="alert" className="text-xs font-medium text-rose-700">
+            {saveError}
+          </p>
+        )}
+
         <div className="pt-2 flex gap-3">
-          <Button variant="outline" className="flex-1 font-bold h-10 shadow-sm" onClick={resetScan} disabled={isRescanning}>
+          <Button variant="outline" className="flex-1 font-bold h-10 shadow-sm" onClick={resetScan} disabled={isRescanning || saving}>
             Discard
           </Button>
-          <Button className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-10 shadow-md shadow-emerald-100" onClick={handleSaveScannedItems} disabled={isRescanning || !selectedAccountId}>
-            Confirm & Save
+          <Button
+            className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-10 shadow-md shadow-emerald-100"
+            onClick={handleSaveScannedItems}
+            disabled={isRescanning || saving || !selectedAccountId}
+            aria-busy={saving}
+          >
+            {saving ? 'Saving…' : 'Confirm & Save'}
           </Button>
         </div>
         {!selectedAccountId && (
