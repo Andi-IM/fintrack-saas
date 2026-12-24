@@ -88,6 +88,14 @@ describe('scan-mapper utilities', () => {
       expect(payload.items).toEqual([])
     })
 
+    it('sends a cleared balance as undefined, never null, so the server schema accepts it', () => {
+      const scanResult = { openingBalance: null, closingBalance: 200000 } as unknown as OCRResult
+      const payload = mapBankStatementResultToPayload(scanResult, fakeFile)
+
+      expect(payload.openingBalance).toBeUndefined()
+      expect(payload.closingBalance).toBe(200000)
+    })
+
     it('normalizes Indonesian AI period labels to first-day date input format', () => {
       const scanResult: OCRResult = {
         bank: 'BCA',

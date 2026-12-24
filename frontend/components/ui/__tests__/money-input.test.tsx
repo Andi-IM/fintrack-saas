@@ -42,6 +42,8 @@ describe('canonicalToNumber', () => {
     expect(canonicalToNumber('')).toBe(0)
     // 16 significant digits cannot round-trip through a JS number.
     expect(canonicalToNumber('999999999999999.99')).toBeNull()
+    // Trailing zeros are exact: "1.000,50" must not be rejected.
+    expect(canonicalToNumber('1000.50')).toBe(1000.5)
   })
 })
 
@@ -67,7 +69,7 @@ describe('MoneyInput', () => {
     const input = screen.getByRole('textbox')
     fireEvent.change(input, { target: { value: '12a' } })
 
-    expect(onValueChange).toHaveBeenLastCalledWith('')
+    expect(onValueChange).not.toHaveBeenCalled()
     expect(screen.getByRole('alert')).toBeInTheDocument()
     expect(input).toHaveAttribute('aria-invalid', 'true')
   })

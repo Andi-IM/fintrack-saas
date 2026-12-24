@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils'
 /** Digits the DB numeric column can hold without losing precision in JS. */
 const MAX_INTEGER_DIGITS = 15
 const MAX_FRACTION_DIGITS = 2
+const MAX_SIGNIFICANT_DIGITS = 15
 
 export interface MoneyParseResult {
   canonical: string
@@ -59,8 +60,8 @@ export function parseMoneyInput(display: string, options: { allowNegative?: bool
   }
 
   const canonical = `${negative ? '-' : ''}${normalizedInteger}${fractionRaw ? `.${fractionRaw}` : ''}`
-  if (!Number.isFinite(Number(canonical))) {
-    return { canonical: '', error: 'Nominal tidak valid.' }
+  if (canonicalToNumber(canonical) === null) {
+    return { canonical: '', error: `Nominal melebihi ${MAX_SIGNIFICANT_DIGITS} digit yang dapat disimpan tepat.` }
   }
 
   return { canonical }
@@ -84,7 +85,9 @@ export function canonicalToNumber(canonical: string): number | null {
   if (canonical === '') return 0
   const asNumber = Number(canonical)
   if (!Number.isFinite(asNumber)) return null
-  return formatMoneyInput(String(asNumber)) === formatMoneyInput(canonical) ? asNumber : null
+  // Decimal strings with at most 15 significant digits round-trip exactly through a double.
+  const significant = canonical.replace('-', '').replace('.', '').replace(/^0+/, '').replace(/0+$/, '')
+  return significant.length <= MAX_SIGNIFICANT_DIGITS ? asNumber : null
 }
 
 interface MoneyInputProps {
@@ -100,6 +103,7 @@ interface MoneyInputProps {
   disabled?: boolean
   name?: string
   onBlur?: () => void
+  onErrorChange?: (hasError: boolean) => void
 }
 
 /**
@@ -121,6 +125,7 @@ export function MoneyInput({
   disabled,
   name,
   onBlur,
+  onErrorChange,
 }: MoneyInputProps) {
   const [display, setDisplay] = React.useState(() => formatMoneyInput(value))
   const [localError, setLocalError] = React.useState<string | null>(null)
@@ -142,11 +147,10 @@ export function MoneyInput({
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const raw = event.target.value
     const parsed = parseMoneyInput(raw, { allowNegative })
+    onErrorChange?.(Boolean(parsed.error))
     setDisplay(raw)
     if (parsed.error) {
       setLocalError(parsed.error)
-      lastCanonical.current = ''
-      onValueChange('')
       return
     }
     setLocalError(null)

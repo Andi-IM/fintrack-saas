@@ -86,8 +86,8 @@ export function mapBankStatementResultToPayload(
     accountId: scanResult.accountId ?? null,
     bankName: scanResult.bank || 'Unknown Bank',
     statementPeriod: formatStatementPeriodInputDate(scanResult.statementPeriod) || scanResult.statementPeriod || 'Unknown Period',
-    openingBalance: scanResult.openingBalance,
-    closingBalance: scanResult.closingBalance,
+    openingBalance: scanResult.openingBalance ?? undefined,
+    closingBalance: scanResult.closingBalance ?? undefined,
     items: bankTransactions,
     file: fileToScan
   }

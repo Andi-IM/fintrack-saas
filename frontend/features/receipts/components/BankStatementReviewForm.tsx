@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { AlertCircle, CheckCircle2, RefreshCw, Trash2 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
+import { MoneyInput } from '@/components/ui/money-input'
 import { useScanStore } from '@/features/receipts/hooks/use-scan-store'
 import { useSubmitScannedData } from '@/features/receipts/hooks/use-submit-scanned-data'
 import { useBankStatementRescan } from '@/features/receipts/hooks/use-bank-statement-rescan'
@@ -12,6 +13,16 @@ import { Account } from '@/lib/repositories/types'
 import { AccountSelect } from '@/features/accounts/components/AccountSelect'
 import { insertAccount } from '@/features/accounts/actions/accounts'
 import { splitBankLabel, suggestAccount } from '../utils/account-suggestion'
+
+// Balances are optional: blank stays undefined (server applies its 0 default),
+// never coerced to zero.
+function toBalanceValue(balance: number | undefined): string {
+  return balance == null ? '' : String(balance)
+}
+
+function toBalanceNumber(canonical: string): number | null {
+  return canonical === '' ? null : Number(canonical)
+}
 
 export function BankStatementReviewForm({ accounts = [] }: { accounts?: Account[] }) {
   const {
@@ -32,6 +43,7 @@ export function BankStatementReviewForm({ accounts = [] }: { accounts?: Account[
   const [showCreateAccount, setShowCreateAccount] = useState(false)
   const [isCreatingAccount, setIsCreatingAccount] = useState(false)
   const [createAccountError, setCreateAccountError] = useState<string | null>(null)
+  const [balanceInvalid, setBalanceInvalid] = useState({ openingBalance: false, closingBalance: false })
   type AccountDraft = {
     institution?: string
     displayName?: string
@@ -201,7 +213,7 @@ export function BankStatementReviewForm({ accounts = [] }: { accounts?: Account[
                 <div className="space-y-3">
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label htmlFor="new-account-institution" className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Institusi</label>
+                      <label htmlFor="new-account-institution" className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Institusi</label>
                       <Input
                         id="new-account-institution"
                         value={draftInstitution}
@@ -212,7 +224,7 @@ export function BankStatementReviewForm({ accounts = [] }: { accounts?: Account[
                       />
                     </div>
                     <div>
-                      <label htmlFor="new-account-display-name" className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Nama Akun</label>
+                      <label htmlFor="new-account-display-name" className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Nama Akun</label>
                       <Input
                         id="new-account-display-name"
                         value={draftDisplayName}
@@ -223,7 +235,7 @@ export function BankStatementReviewForm({ accounts = [] }: { accounts?: Account[
                       />
                     </div>
                     <div>
-                      <label htmlFor="new-account-last4" className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">4 Digit Terakhir</label>
+                      <label htmlFor="new-account-last4" className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">4 Digit Terakhir</label>
                       <Input
                         id="new-account-last4"
                         value={draftLast4}
@@ -238,7 +250,7 @@ export function BankStatementReviewForm({ accounts = [] }: { accounts?: Account[
                       />
                     </div>
                     <div>
-                      <label htmlFor="new-account-currency" className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Mata Uang</label>
+                      <label htmlFor="new-account-currency" className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Mata Uang</label>
                       <select
                         id="new-account-currency"
                         aria-label="Mata Uang Akun Baru"
@@ -284,7 +296,7 @@ export function BankStatementReviewForm({ accounts = [] }: { accounts?: Account[
             </div>
           )}
           <div>
-            <label htmlFor="bank-name" className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Bank Name</label>
+            <label htmlFor="bank-name" className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Bank Name</label>
             <Input
               id="bank-name"
               aria-label="Bank Name"
@@ -295,7 +307,7 @@ export function BankStatementReviewForm({ accounts = [] }: { accounts?: Account[
             />
           </div>
           <div>
-            <label htmlFor="statement-period" className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1 text-right">Period</label>
+            <label htmlFor="statement-period" className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1 text-right">Period</label>
             <Input
               id="statement-period"
               aria-label="Period"
@@ -306,26 +318,24 @@ export function BankStatementReviewForm({ accounts = [] }: { accounts?: Account[
             />
           </div>
           <div>
-            <label htmlFor="opening-balance" className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Saldo Awal</label>
-            <Input
+            <label htmlFor="opening-balance" className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Saldo Awal</label>
+            <MoneyInput
               id="opening-balance"
-              type="number"
-              aria-label="Opening Balance"
-              value={scanResult.openingBalance ?? 0}
-              onChange={(e) => updateScanResultField('openingBalance', parseFloat(e.target.value) || 0)}
-              className="h-8 text-xs font-bold font-mono"
+              value={toBalanceValue(scanResult.openingBalance)}
+              onValueChange={(value) => updateScanResultField('openingBalance', toBalanceNumber(value))}
+              onErrorChange={(hasError) => setBalanceInvalid((prev) => ({ ...prev, openingBalance: hasError }))}
+              allowNegative
               disabled={isRescanning}
             />
           </div>
           <div>
-            <label htmlFor="closing-balance" className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1 text-right">Saldo Akhir</label>
-            <Input
+            <label htmlFor="closing-balance" className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1 text-right">Saldo Akhir</label>
+            <MoneyInput
               id="closing-balance"
-              type="number"
-              aria-label="Closing Balance"
-              value={scanResult.closingBalance ?? 0}
-              onChange={(e) => updateScanResultField('closingBalance', parseFloat(e.target.value) || 0)}
-              className="h-8 text-xs font-bold text-right font-mono text-indigo-600"
+              value={toBalanceValue(scanResult.closingBalance)}
+              onValueChange={(value) => updateScanResultField('closingBalance', toBalanceNumber(value))}
+              onErrorChange={(hasError) => setBalanceInvalid((prev) => ({ ...prev, closingBalance: hasError }))}
+              allowNegative
               disabled={isRescanning}
             />
           </div>
@@ -372,7 +382,7 @@ export function BankStatementReviewForm({ accounts = [] }: { accounts?: Account[
                 />
                 <button
                   onClick={() => deleteScanResultItem(i)}
-                  className="p-1.5 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded transition-colors"
+                  className="p-1.5 text-muted-foreground hover:text-rose-500 hover:bg-rose-50 rounded transition-colors"
                   aria-label="Hapus transaksi ini"
                   disabled={isRescanning}
                 >
@@ -396,7 +406,7 @@ export function BankStatementReviewForm({ accounts = [] }: { accounts?: Account[
           <Button
             className="flex-1 bg-emerald-700 hover:bg-emerald-800 text-white font-bold h-10 shadow-md shadow-emerald-100"
             onClick={handleSaveScannedItems}
-            disabled={isRescanning || saving || !selectedAccountId}
+            disabled={isRescanning || saving || !selectedAccountId || balanceInvalid.openingBalance || balanceInvalid.closingBalance}
             aria-busy={saving}
           >
             {saving ? 'Saving…' : 'Confirm & Save'}

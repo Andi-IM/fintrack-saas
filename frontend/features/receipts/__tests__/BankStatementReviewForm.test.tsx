@@ -99,22 +99,21 @@ describe('BankStatementReviewForm Component', () => {
     expect(mockStore.updateScanResultField).toHaveBeenCalledWith('statementPeriod', 'June 2026')
 
     // Edit opening balance (line 56)
-    const openingInput = screen.getByDisplayValue('100000')
+    const openingInput = screen.getByDisplayValue('100.000')
     fireEvent.change(openingInput, { target: { value: '150000' } })
     expect(mockStore.updateScanResultField).toHaveBeenCalledWith('openingBalance', 150000)
 
-    // Edit opening balance with invalid value
+    // Clearing a balance stores null (missing), never 0.
     fireEvent.change(openingInput, { target: { value: '' } })
-    expect(mockStore.updateScanResultField).toHaveBeenCalledWith('openingBalance', 0)
+    expect(mockStore.updateScanResultField).toHaveBeenCalledWith('openingBalance', null)
 
     // Edit closing balance (line 65)
-    const closingInput = screen.getByDisplayValue('200000')
+    const closingInput = screen.getByDisplayValue('200.000')
     fireEvent.change(closingInput, { target: { value: '250000' } })
     expect(mockStore.updateScanResultField).toHaveBeenCalledWith('closingBalance', 250000)
 
-    // Edit closing balance with invalid value
     fireEvent.change(closingInput, { target: { value: '' } })
-    expect(mockStore.updateScanResultField).toHaveBeenCalledWith('closingBalance', 0)
+    expect(mockStore.updateScanResultField).toHaveBeenCalledWith('closingBalance', null)
 
     // Edit transaction name (line 77)
     const nameInput = screen.getByDisplayValue('Transfer in')
@@ -211,8 +210,8 @@ describe('BankStatementReviewForm Component', () => {
 
     expect(screen.getByLabelText('Bank Name')).toBeDisabled()
     expect(screen.getByLabelText('Period')).toBeDisabled()
-    expect(screen.getByLabelText('Opening Balance')).toBeDisabled()
-    expect(screen.getByLabelText('Closing Balance')).toBeDisabled()
+    expect(screen.getByLabelText('Saldo Awal')).toBeDisabled()
+    expect(screen.getByLabelText('Saldo Akhir')).toBeDisabled()
     expect(screen.getByLabelText('Nama transaksi bank 1')).toBeDisabled()
     expect(screen.getByRole('combobox', { name: 'Transaction Type' })).toBeDisabled()
     expect(screen.getByLabelText('Tanggal transaksi bank 1')).toBeDisabled()
@@ -271,8 +270,9 @@ describe('BankStatementReviewForm Component', () => {
     } as any)
 
     render(<BankStatementReviewForm />)
-    const numberInputs = screen.getAllByDisplayValue('0')
-    expect(numberInputs.length).toBeGreaterThan(0)
+    // Missing balances stay blank; they are never displayed as a fabricated 0.
+    expect(screen.getByLabelText('Saldo Awal')).toHaveValue('')
+    expect(screen.getByLabelText('Saldo Akhir')).toHaveValue('')
   })
 
   it('announces asynchronous re-scan errors with an alert role', () => {

@@ -49,7 +49,7 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
             />
           </div>
           <div>
-            <label htmlFor="receipt-type" className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Receipt Type</label>
+            <label htmlFor="receipt-type" className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Receipt Type</label>
             <select
               id="receipt-type"
               aria-label="Receipt Type"
@@ -62,7 +62,7 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
             </select>
           </div>
           <div>
-            <label htmlFor="merchant" className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Merchant / Bank</label>
+            <label htmlFor="merchant" className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Merchant / Bank</label>
             <Input
               id="merchant"
               aria-label="Merchant / Bank"
@@ -72,7 +72,7 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
             />
           </div>
           <div>
-            <label htmlFor="receipt-date" className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Date & Time</label>
+            <label htmlFor="receipt-date" className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Date & Time</label>
             <Input
               id="receipt-date"
               type="datetime-local"
@@ -83,7 +83,7 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
             />
           </div>
           <div>
-            <label htmlFor="total-amount" className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1 sm:text-right">Total Amount</label>
+            <label htmlFor="total-amount" className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1 sm:text-right">Total Amount</label>
             <NumericFormat
               customInput={Input}
               id="total-amount"
@@ -99,7 +99,7 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
           {(scanResult.type || 'shopping') === 'atm' ? (
             <>
               <div>
-                <label htmlFor="atm-id" className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">ATM ID / Terminal</label>
+                <label htmlFor="atm-id" className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">ATM ID / Terminal</label>
                 <Input
                   id="atm-id"
                   aria-label="ATM ID / Terminal"
@@ -110,7 +110,7 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
                 />
               </div>
               <div>
-                <label htmlFor="transaction-type" className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Transaction Type</label>
+                <label htmlFor="transaction-type" className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Transaction Type</label>
                 <select
                   id="transaction-type"
                   aria-label="Transaction Type"
@@ -124,7 +124,7 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
                 </select>
               </div>
               <div>
-                <label htmlFor="admin-fee" className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1 sm:text-right">Admin Fee</label>
+                <label htmlFor="admin-fee" className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1 sm:text-right">Admin Fee</label>
                 <NumericFormat
                   customInput={Input}
                   id="admin-fee"
@@ -137,7 +137,7 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
                 />
               </div>
               <div>
-                <label htmlFor="atm-reference" className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Nomor Referensi</label>
+                <label htmlFor="atm-reference" className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Nomor Referensi</label>
                 <Input
                   id="atm-reference"
                   aria-label="Nomor Referensi"
@@ -151,7 +151,7 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
           ) : (
             <>
               <div className="sm:col-span-2">
-                <label htmlFor="store-address" className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Store Address</label>
+                <label htmlFor="store-address" className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Store Address</label>
                 <Input
                   id="store-address"
                   aria-label="Store Address"
@@ -162,7 +162,7 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
                 />
               </div>
               <div>
-                <label htmlFor="payment-method" className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Payment Method</label>
+                <label htmlFor="payment-method" className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Payment Method</label>
                 <Input
                   id="payment-method"
                   aria-label="Payment Method"
@@ -172,7 +172,7 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
                 />
               </div>
               <div>
-                <label htmlFor="cash-paid" className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1 sm:text-right">Cash Paid</label>
+                <label htmlFor="cash-paid" className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1 sm:text-right">Cash Paid</label>
                 <NumericFormat
                   customInput={Input}
                   id="cash-paid"
@@ -185,7 +185,7 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
                 />
               </div>
               <div>
-                <label htmlFor="change-amount" className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1 sm:text-right">Change (Kembalian)</label>
+                <label htmlFor="change-amount" className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1 sm:text-right">Change (Kembalian)</label>
                 <NumericFormat
                   customInput={Input}
                   id="change-amount"
@@ -198,7 +198,7 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
                 />
               </div>
               <div>
-                <label htmlFor="shopping-reference" className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Nomor Referensi</label>
+                <label htmlFor="shopping-reference" className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Nomor Referensi</label>
                 <Input
                   id="shopping-reference"
                   aria-label="Nomor Referensi"
@@ -215,7 +215,7 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
         {(scanResult.type || 'shopping') !== 'atm' && (
           <div className="bg-slate-50 rounded-lg p-3 space-y-2 border border-slate-100 max-h-none overflow-y-visible sm:max-h-[200px] sm:overflow-y-auto overflow-x-hidden shadow-inner">
             <div className="flex items-center justify-between">
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Identified Items</p>
+              <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Identified Items</p>
               <button
                 onClick={() => addScanResultItem()}
                 className="flex items-center gap-1 text-[10px] font-bold text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 px-2 py-0.5 rounded transition-colors"
@@ -242,7 +242,7 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
                      />
                      <button
                        onClick={() => deleteScanResultItem(i)}
-                       className="p-1.5 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-lg transition-colors sm:p-1"
+                       className="p-1.5 text-muted-foreground hover:text-rose-500 hover:bg-rose-50 rounded-lg transition-colors sm:p-1"
                        aria-label="Hapus item ini"
                      >
                        <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
@@ -251,13 +251,14 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
 
                    <div className="flex items-center gap-2 w-full sm:w-auto">
                      <div className="flex items-center gap-1.5 flex-1 sm:flex-none">
-                       <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider sm:hidden">QTY</span>
+                       <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider sm:hidden">QTY</span>
                        <Input
                          aria-label={`Jumlah item ${i + 1}`}
                          type="number"
                          value={item.quantity ?? 1}
                          onChange={(e) => {
-                           const qty = parseFloat(e.target.value) || 0
+                           const qty = Number(e.target.value)
+                           if (!Number.isFinite(qty) || qty <= 0) return
                            const oldQty = item.quantity ?? 1
                            const price = item.price ?? (oldQty > 0 ? (item.amount ?? 0) / oldQty : (item.amount ?? 0))
                            updateScanResultItem(i, 'quantity', qty)
@@ -267,11 +268,11 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
                          className="h-8 text-xs w-full text-center bg-slate-50 border-slate-200 focus-visible:ring-1 font-mono sm:h-7 sm:text-[11px] sm:w-12 sm:bg-transparent sm:border-none rounded-lg"
                          placeholder="Qty"
                        />
-                       <span className="text-slate-400 text-[10px] px-0.5 hidden sm:inline">×</span>
+                       <span className="text-muted-foreground text-[10px] px-0.5 hidden sm:inline">×</span>
                      </div>
 
                      <div className="flex items-center gap-1.5 flex-2 sm:flex-none">
-                       <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider sm:hidden">HARGA</span>
+                       <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider sm:hidden">HARGA</span>
                        <NumericFormat
                          customInput={Input}
                          aria-label={`Harga satuan item ${i + 1}`}
@@ -288,12 +289,12 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
                          className="h-8 text-xs w-full text-right bg-slate-50 border-slate-200 focus-visible:ring-1 font-mono sm:h-7 sm:text-[11px] sm:w-20 sm:bg-transparent sm:border-none rounded-lg"
                          placeholder="Harga"
                        />
-                       <span className="text-slate-400 text-[10px] px-0.5 hidden sm:inline">=</span>
+                       <span className="text-muted-foreground text-[10px] px-0.5 hidden sm:inline">=</span>
                      </div>
                    </div>
 
                    <div className="flex items-center justify-between w-full border-t border-slate-100 pt-1.5 mt-0.5 sm:w-auto sm:border-none sm:pt-0 sm:mt-0 sm:justify-end">
-                     <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider sm:hidden">TOTAL</span>
+                     <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider sm:hidden">TOTAL</span>
                      <span
                        aria-label={`Subtotal item ${i + 1}`}
                        className="text-xs font-bold text-slate-700 font-mono w-20 text-right px-1 sm:text-[11px] sm:text-slate-600 sm:font-bold"
@@ -304,7 +305,7 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
                  </div>
                ))
              ) : (
-               <p className="text-[11px] text-slate-400 italic text-center py-2">Belum ada item terdeteksi. Klik &quot;Tambah Item&quot; untuk menambahkan.</p>
+               <p className="text-[11px] text-muted-foreground italic text-center py-2">Belum ada item terdeteksi. Klik &quot;Tambah Item&quot; untuk menambahkan.</p>
              )}
           </div>
         )}

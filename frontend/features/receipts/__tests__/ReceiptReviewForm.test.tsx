@@ -334,11 +334,11 @@ describe('ReceiptReviewForm Component', () => {
     // Test item quantity and price calculation fallbacks
     const quantityInput = screen.getByLabelText(/Jumlah item 1/i)
     
-    // Change quantity to empty string (evaluates to 0 via parseFloat)
+    // A blank quantity is not a quantity: nothing is written, never a zero.
     fireEvent.change(quantityInput, { target: { value: '' } })
-    expect(mockStore.updateScanResultItem).toHaveBeenCalledWith(0, 'quantity', 0)
-    expect(mockStore.updateScanResultItem).toHaveBeenCalledWith(0, 'price', 50000) // Fallback price calculation
-    expect(mockStore.updateScanResultItem).toHaveBeenCalledWith(0, 'amount', 0) // 0 * 50000
+    expect(mockStore.updateScanResultItem).not.toHaveBeenCalledWith(0, 'quantity', 0)
+    fireEvent.change(quantityInput, { target: { value: '2' } })
+    expect(mockStore.updateScanResultItem).toHaveBeenCalledWith(0, 'quantity', 2)
 
     // Test item price fallback
     const priceInput = screen.getByLabelText(/Harga satuan item 1/i)
