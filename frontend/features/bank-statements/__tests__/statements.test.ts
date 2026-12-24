@@ -13,7 +13,7 @@ import { setStatementRepository } from '@/lib/repositories/statements'
 import { Account, AccountRepository, StatementRepository } from '@/lib/repositories/types'
 import { setAccountRepository } from '@/lib/repositories/accounts'
 import { Tables } from '@/lib/database.types'
-import { IDEMPOTENCY_CONFLICT_ERROR } from '@/lib/repositories/receipts'
+import { IDEMPOTENCY_CONFLICT_ERROR } from '@/lib/repositories/scan-idempotency'
 
 describe('statements server actions', () => {
   let mockRepo: StatementRepository

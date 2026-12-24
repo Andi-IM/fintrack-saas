@@ -261,6 +261,34 @@ describe('useSubmitScannedData', () => {
     expect(mockPush).not.toHaveBeenCalled()
   })
 
+  it('treats an action answer with unknownOutcome as ambiguous and blocks edited resubmits', async () => {
+    vi.mocked(saveReceipt).mockResolvedValueOnce({
+      success: false,
+      error: 'Save outcome is unknown',
+      unknownOutcome: true,
+    } as never)
+    let currentStore = { ...mockStore }
+    vi.mocked(useScanStore).mockImplementation(() => currentStore as never)
+
+    const { result, rerender } = renderHook(() => useSubmitScannedData('Receipt'))
+
+    await act(async () => {
+      await result.current.handleSaveScannedItems()
+    })
+    expect(result.current.saveError).toBe(
+      'Status simpan sebelumnya belum pasti. Coba simpan ulang tanpa mengubah data, atau muat ulang halaman.'
+    )
+
+    currentStore = { ...mockStore, scanResult: { merchant: 'Indomaret', total: 20000 } }
+    rerender()
+
+    await act(async () => {
+      await result.current.handleSaveScannedItems()
+    })
+    expect(saveReceipt).toHaveBeenCalledTimes(1)
+    expect(mockStore.resetScan).not.toHaveBeenCalled()
+  })
+
   it('saves edited data under a new requestId after a definitive failure', async () => {
     // A { success: false } answer proves nothing was committed, so editing
     // the review and saving again is a new request, not an idempotent retry.

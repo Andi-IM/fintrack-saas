@@ -4,6 +4,7 @@ import { logError } from '@/lib/logging/log-error'
 import { z } from '@/lib/zod'
 import { invalidateCache } from '@/lib/cache'
 import { getStatementRepository } from '@/lib/repositories/statements'
+import { AmbiguousSaveError } from '@/lib/repositories/scan-idempotency'
 import { getAccountRepository } from '@/lib/repositories/accounts'
 import { Account } from '@/lib/repositories/types'
 import { Tables } from '@/lib/database.types'
@@ -394,6 +395,9 @@ export async function saveBankStatement({
     return { success: true, data: { statementId: statement.id } }
   } catch (error: any) {
     logError('Error saving bank statement:', error)
+    if (error instanceof AmbiguousSaveError) {
+      return { success: false, error: error.message, unknownOutcome: true }
+    }
     return { success: false, error: error.message || 'Failed to save bank statement' }
   }
 }
