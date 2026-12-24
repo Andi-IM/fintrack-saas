@@ -1,3 +1,10 @@
+# [1.38.0-rc.6](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.5...v1.38.0-rc.6) (2026-12-24)
+
+
+### Bug Fixes
+
+* clear MoneyInput error flag when the field unmounts ([edc978d](https://github.com/Andi-IM/fintrack-saas/commit/edc978df650d9aec3eb11ef9df29c2b45448b0a8)), closes [#100](https://github.com/Andi-IM/fintrack-saas/issues/100) [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
 # [1.38.0-rc.5](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.4...v1.38.0-rc.5) (2026-12-24)
 
 
