@@ -168,7 +168,7 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
             className={cn(
               "flex-1 min-h-11 py-1.5 px-3 rounded-md text-[11px] font-bold transition-all flex items-center justify-center gap-1.5",
               activeTab === 'summary' 
-                ? 'bg-card text-indigo-700 shadow-sm' 
+                ? 'bg-card text-indigo-700 dark:text-indigo-300 shadow-sm' 
                 : 'text-muted-foreground hover:text-foreground'
             )}
           >
@@ -180,7 +180,7 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
             className={cn(
               "flex-1 min-h-11 py-1.5 px-3 rounded-md text-[11px] font-bold transition-all flex items-center justify-center gap-1.5",
               activeTab === 'leak' 
-                ? 'bg-card text-indigo-700 shadow-sm' 
+                ? 'bg-card text-indigo-700 dark:text-indigo-300 shadow-sm' 
                 : 'text-muted-foreground hover:text-foreground'
             )}
           >
@@ -192,7 +192,7 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
             className={cn(
               "flex-1 min-h-11 py-1.5 px-3 rounded-md text-[11px] font-bold transition-all flex items-center justify-center gap-1.5",
               activeTab === 'recommendations' 
-                ? 'bg-card text-indigo-700 shadow-sm' 
+                ? 'bg-card text-indigo-700 dark:text-indigo-300 shadow-sm' 
                 : 'text-muted-foreground hover:text-foreground'
             )}
           >
@@ -210,7 +210,7 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
               {/* Volatility Indicator Card */}
               <div className="p-4 rounded-xl border border-slate-100 bg-slate-50/50 dark:bg-muted/50 flex flex-col justify-between">
                 <div>
-                  <div className="flex items-center gap-2 text-indigo-600 font-bold text-xs uppercase tracking-wider mb-2">
+                  <div className="flex items-center gap-2 text-indigo-600 dark:text-indigo-300 font-bold text-xs uppercase tracking-wider mb-2">
                     <TrendingUp className="w-4 h-4" /> Volatilitas Bulanan
                   </div>
                   <p className="text-foreground text-xs leading-relaxed font-semibold">
@@ -228,7 +228,7 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
               </div>
 
               {/* Deficit Alert Card */}
-              <div className="p-4 rounded-xl border border-rose-100 bg-rose-50/30 flex flex-col justify-between">
+              <div className="p-4 rounded-xl border border-rose-100 dark:border-rose-900/40 bg-rose-50/30 dark:bg-rose-950/20 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center gap-2 text-rose-700 dark:text-rose-400 font-bold text-xs uppercase tracking-wider mb-2">
                     <AlertTriangle className="w-4 h-4" /> Risiko Defisit
@@ -257,7 +257,7 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
                         <p className="font-bold text-foreground">{formatMonthName(item.month)}</p>
                         <p className="text-[10px] text-muted-foreground">Pendapatan: {formatCurrency(item.income)}</p>
                       </div>
-                      <span className="font-bold text-rose-500">{formatCurrency(item.net)}</span>
+                      <span className="font-bold text-rose-700 dark:text-rose-400">{formatCurrency(item.net)}</span>
                     </div>
                   ))}
                   {deficitMonths.length > 3 && (

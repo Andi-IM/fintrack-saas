@@ -61,7 +61,7 @@ export function AccountList({ accounts }: { accounts: AccountWithBalance[] }) {
               Transfer Antar Akun
             </Link>
           </Button>
-          <Button onClick={() => setIsCreateOpen(true)} className="bg-indigo-600 hover:bg-indigo-700">
+          <Button onClick={() => setIsCreateOpen(true)} className="bg-indigo-600 text-white hover:bg-indigo-700">
             <Plus className="w-4 h-4 mr-2" />
             Tambah Akun
           </Button>
@@ -427,7 +427,7 @@ function AccountForm({ initialData, onDone }: { initialData?: Account; onDone: (
       <input type="hidden" name="sort_order" value={initialData?.sort_order ?? 0} />
 
       <DialogFooter>
-        <Button type="submit" disabled={isPending || openingBalanceInvalid} className="bg-indigo-600 hover:bg-indigo-700">
+        <Button type="submit" disabled={isPending || openingBalanceInvalid} className="bg-indigo-600 text-white hover:bg-indigo-700">
           {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           {initialData ? 'Simpan' : 'Buat Akun'}
         </Button>

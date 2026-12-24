@@ -221,7 +221,7 @@ export function ScanDialog({ scanContext, accounts = [] }: { scanContext: 'Recei
                 Remove
               </Button>
             </div>
-            <Button onClick={handleProcessScan} className="w-full mt-4 bg-indigo-600 hover:bg-indigo-700 font-bold shadow-md shadow-indigo-200">
+            <Button onClick={handleProcessScan} className="w-full mt-4 bg-indigo-600 text-white hover:bg-indigo-700 font-bold shadow-md shadow-indigo-200">
               <Sparkles className="w-4 h-4 mr-2" /> Extract with AI
             </Button>
             {scanContext === 'BankStatement' && pilotAvailable && (
