@@ -29,7 +29,7 @@ export function DashboardInvestmentCard({ overview }: DashboardInvestmentCardPro
           </div>
           <Link
             href="/investments"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-indigo-900 font-bold text-sm shadow-lg shadow-black/10 hover:bg-indigo-50 transition-all active:scale-95 shrink-0"
+            className="inline-flex min-h-11 items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-indigo-900 font-bold text-sm shadow-lg shadow-black/10 hover:bg-indigo-50 transition-all active:scale-95 shrink-0"
           >
             <span>Buka Investasi</span>
             <ArrowRight className="w-4 h-4" />
@@ -96,7 +96,7 @@ export function DashboardInvestmentCard({ overview }: DashboardInvestmentCardPro
 
           <Link
             href="/investments"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm shadow-md shadow-indigo-600/30 transition-all hover:scale-[1.02] active:scale-[0.98] shrink-0"
+            className="inline-flex min-h-11 items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm shadow-md shadow-indigo-600/30 transition-all hover:scale-[1.02] active:scale-[0.98] shrink-0"
           >
             <span>Buka Fitur Investasi</span>
             <ArrowRight className="w-4 h-4" />

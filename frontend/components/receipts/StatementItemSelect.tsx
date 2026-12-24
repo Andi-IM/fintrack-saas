@@ -126,7 +126,7 @@ export function StatementItemSelect({ value, onChange, onSelect, disabled, filte
           variant="outline"
           role="combobox"
           aria-expanded={open}
-          className="w-full justify-between h-10 text-sm font-normal rounded-lg border-slate-200"
+          className="w-full justify-between h-11 text-sm font-normal rounded-lg border-slate-200"
           disabled={disabled || loading}
         >
           {selectedItem ? (

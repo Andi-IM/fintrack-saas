@@ -11,7 +11,7 @@ export default function StatementsLoading() {
           <p className="text-sm text-muted-foreground">View and manage statement files uploaded from all your bank accounts</p>
         </div>
         
-        <div className="inline-flex items-center justify-center rounded-md text-sm font-semibold bg-indigo-600 text-white h-10 px-4 py-2 shadow-md shadow-indigo-200 opacity-50 cursor-not-allowed">
+        <div className="inline-flex items-center justify-center rounded-md text-sm font-semibold bg-indigo-600 text-white h-11 px-4 py-2 shadow-md shadow-indigo-200 opacity-50 cursor-not-allowed">
           <FileText className="w-4 h-4 mr-2" /> Upload Statement
         </div>
       </div>
