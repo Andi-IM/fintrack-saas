@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { deleteCashFlow, getCashFlow, getDashboardCashFlow, insertCashFlow, updateCashFlow } from '@/features/cash-flow/actions/cash_flow'
+import { deleteCashFlow, getCashFlow, getCashFlowById, getDashboardCashFlow, insertCashFlow, updateCashFlow } from '@/features/cash-flow/actions/cash_flow'
 import { setCashFlowRepository } from '@/lib/repositories/cash_flow'
 import { Account, AccountRepository, CashFlowRepository } from '@/lib/repositories/types'
 import { setAccountRepository } from '@/lib/repositories/accounts'
@@ -8,6 +8,18 @@ import { Tables } from '@/lib/database.types'
 // Mock next/cache
 vi.mock('@/lib/cache', () => ({
   invalidateCache: vi.fn(),
+}))
+
+const supabaseMock = vi.hoisted(() => ({
+  getUser: vi.fn(),
+  rpc: vi.fn(),
+}))
+
+vi.mock('@/lib/supabase/server', () => ({
+  createClient: vi.fn(async () => ({
+    auth: { getUser: supabaseMock.getUser },
+    rpc: supabaseMock.rpc,
+  })),
 }))
 
 describe('cash_flow server actions', () => {
@@ -53,6 +65,8 @@ describe('cash_flow server actions', () => {
       archive: vi.fn(),
     }
     setAccountRepository(mockAccountRepo)
+    supabaseMock.getUser.mockResolvedValue({ data: { user: { id: 'user-1' } } })
+    supabaseMock.rpc.mockResolvedValue({ error: null })
   })
 
   describe('getCashFlow', () => {
@@ -253,6 +267,133 @@ describe('cash_flow server actions', () => {
       const result = await deleteCashFlow('tx-1')
       expect(result.success).toBe(false)
       expect((result as any).error).toBe('Database error occurred')
+    })
+  })
+
+  describe('getCashFlowById', () => {
+    it('returns the row on success', async () => {
+      const row = { id: 'tx-1', description: 'coffee' } as Tables<'cash_flow'>
+      mockRepo.findById = vi.fn().mockResolvedValue(row)
+      await expect(getCashFlowById('tx-1')).resolves.toEqual(row)
+      expect(mockRepo.findById).toHaveBeenCalledWith('tx-1')
+    })
+
+    it('returns null on database error', async () => {
+      mockRepo.findById = vi.fn().mockRejectedValue(new Error('DB connection lost'))
+      await expect(getCashFlowById('tx-1')).resolves.toBeNull()
+    })
+  })
+
+  describe('account validation', () => {
+    it('rejects insert when the account does not exist or is not owned', async () => {
+      mockAccountRepo.findById = vi.fn().mockResolvedValue(null)
+      mockRepo.create = vi.fn()
+
+      const result = await insertCashFlow({
+        date: '2026-06-19',
+        income: 0,
+        expense: 1000,
+        main_category: 'Food',
+        account_id: jeniusAccount.id,
+      })
+
+      expect(result.success).toBe(false)
+      expect((result as any).error).toBe('Akun tidak ditemukan atau bukan milik pengguna')
+      expect(mockRepo.create).not.toHaveBeenCalled()
+    })
+
+    it('rejects moving an entry to a different archived account', async () => {
+      mockRepo.findById = vi.fn().mockResolvedValue({ id: 'tx-1', account_id: null, transfer_group_id: null })
+      mockAccountRepo.findById = vi.fn().mockResolvedValue({ ...jeniusAccount, status: 'closed' })
+      mockRepo.update = vi.fn()
+
+      const result = await updateCashFlow('tx-1', {
+        date: '2026-06-19',
+        income: 0,
+        expense: 1000,
+        main_category: 'Food',
+        account_id: jeniusAccount.id,
+      })
+
+      expect(result.success).toBe(false)
+      expect((result as any).error).toBe('Akun sudah diarsipkan')
+      expect(mockRepo.update).not.toHaveBeenCalled()
+    })
+
+    it('still allows editing an entry that already sits on the archived account', async () => {
+      mockRepo.findById = vi.fn().mockResolvedValue({ id: 'tx-1', account_id: jeniusAccount.id, transfer_group_id: null })
+      mockAccountRepo.findById = vi.fn().mockResolvedValue({ ...jeniusAccount, status: 'closed' })
+      mockRepo.update = vi.fn().mockResolvedValue(undefined)
+
+      const result = await updateCashFlow('tx-1', {
+        date: '2026-06-19',
+        income: 0,
+        expense: 1000,
+        main_category: 'Food',
+        description: 'Corrected note',
+        account_id: jeniusAccount.id,
+      })
+
+      expect(result.success).toBe(true)
+      expect(mockRepo.update).toHaveBeenCalledWith('tx-1', expect.objectContaining({
+        account_id: jeniusAccount.id,
+        description: 'Corrected note',
+      }))
+    })
+  })
+
+  describe('transfer rows', () => {
+    const transferRow = { id: 'tx-1', account_id: jeniusAccount.id, transfer_group_id: 'group-1' }
+
+    it('refuses to edit a single transfer leg', async () => {
+      mockRepo.findById = vi.fn().mockResolvedValue(transferRow)
+      mockRepo.update = vi.fn()
+
+      const result = await updateCashFlow('tx-1', {
+        date: '2026-06-19',
+        income: 0,
+        expense: 1000,
+        main_category: 'Transfer',
+      })
+
+      expect(result.success).toBe(false)
+      expect((result as any).error).toContain('harus diedit sebagai satu transfer')
+      expect(mockRepo.update).not.toHaveBeenCalled()
+    })
+
+    it('deletes the whole transfer through the RPC instead of one leg', async () => {
+      mockRepo.findById = vi.fn().mockResolvedValue(transferRow)
+      mockRepo.delete = vi.fn()
+
+      const result = await deleteCashFlow('tx-1')
+
+      expect(result.success).toBe(true)
+      expect(supabaseMock.rpc).toHaveBeenCalledWith('delete_account_transfer', {
+        p_user_id: 'user-1',
+        p_transfer_group_id: 'group-1',
+      })
+      expect(mockRepo.delete).not.toHaveBeenCalled()
+    })
+
+    it('refuses to delete a transfer without a session', async () => {
+      mockRepo.findById = vi.fn().mockResolvedValue(transferRow)
+      supabaseMock.getUser.mockResolvedValue({ data: { user: null } })
+
+      const result = await deleteCashFlow('tx-1')
+
+      expect(result.success).toBe(false)
+      expect((result as any).error).toBe('Sesi tidak ditemukan')
+      expect(supabaseMock.rpc).not.toHaveBeenCalled()
+    })
+
+    it('surfaces RPC failure when deleting a transfer', async () => {
+      mockRepo.findById = vi.fn().mockResolvedValue(transferRow)
+      supabaseMock.rpc.mockResolvedValue({ error: { message: 'transfer not found' } })
+
+      const result = await deleteCashFlow('tx-1')
+
+      expect(result.success).toBe(false)
+      expect((result as any).error).toBe('transfer not found')
     })
   })
 })
