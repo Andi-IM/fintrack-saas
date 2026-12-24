@@ -90,6 +90,33 @@ export function canonicalToNumber(canonical: string): number | null {
   return significant.length <= MAX_SIGNIFICANT_DIGITS ? asNumber : null
 }
 
+/** Split a plain decimal string into an integer of digits and a count of fraction digits. */
+function splitDecimal(value: string): { digits: bigint; scale: number } | null {
+  const match = /^(\d+)(?:\.(\d+))?$/.exec(value)
+  if (!match) return null
+  const fraction = match[2] ?? ''
+  return { digits: BigInt(match[1] + fraction), scale: fraction.length }
+}
+
+/**
+ * Exact decimal product of a canonical money string and a positive quantity,
+ * computed on integers so no binary rounding enters the subtotal. Returns null
+ * when either operand is not a plain decimal.
+ */
+export function multiplyCanonical(canonical: string, quantity: number): string | null {
+  const price = splitDecimal(canonical)
+  const quantityText = String(quantity)
+  if (!Number.isFinite(quantity) || quantity <= 0 || /e/i.test(quantityText)) return null
+  const qty = splitDecimal(quantityText)
+  if (!price || !qty) return null
+
+  const scale = price.scale + qty.scale
+  const product = (price.digits * qty.digits).toString().padStart(scale + 1, '0')
+  const integer = product.slice(0, product.length - scale)
+  const fraction = product.slice(product.length - scale).replace(/0+$/, '')
+  return fraction ? `${integer}.${fraction}` : integer
+}
+
 interface MoneyInputProps {
   id?: string
   value: string

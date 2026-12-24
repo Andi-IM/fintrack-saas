@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { AlertCircle, CheckCircle2, RefreshCw, Trash2 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import { MoneyInput } from '@/components/ui/money-input'
+import { MoneyInput, canonicalToNumber } from '@/components/ui/money-input'
 import { useScanStore } from '@/features/receipts/hooks/use-scan-store'
 import { useSubmitScannedData } from '@/features/receipts/hooks/use-submit-scanned-data'
 import { useBankStatementRescan } from '@/features/receipts/hooks/use-bank-statement-rescan'
@@ -21,7 +21,7 @@ function toMoneyValue(amount: number | undefined): string {
 }
 
 function toMoneyNumber(canonical: string): number | null {
-  return canonical === '' ? null : Number(canonical)
+  return canonical === '' ? null : canonicalToNumber(canonical)
 }
 
 export function BankStatementReviewForm({ accounts = [] }: { accounts?: Account[] }) {
@@ -391,6 +391,7 @@ export function BankStatementReviewForm({ accounts = [] }: { accounts?: Account[
                   id={`bank-item-amount-${i}`}
                   value={toMoneyValue(item.amount)}
                   onValueChange={(value) => updateScanResultItem(i, 'amount', toMoneyNumber(value))}
+                  error={item.amount === 0 ? 'Nominal harus lebih dari 0.' : undefined}
                   onErrorChange={(hasError) => setItemAmountInvalid((prev) => ({ ...prev, [i]: hasError }))}
                   className="w-32"
                   disabled={isRescanning}
@@ -431,7 +432,7 @@ export function BankStatementReviewForm({ accounts = [] }: { accounts?: Account[
               balanceInvalid.openingBalance ||
               balanceInvalid.closingBalance ||
               hasItemAmountError ||
-              (scanResult.items ?? []).some((item) => isBankTransaction(item) && item.amount == null)
+              (scanResult.items ?? []).some((item) => isBankTransaction(item) && !((item.amount ?? 0) > 0))
             }
             aria-busy={saving}
           >

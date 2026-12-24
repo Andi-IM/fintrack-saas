@@ -10,7 +10,7 @@ import { useRouter } from 'next/navigation'
 import { Tables } from '@/lib/database.types'
 import { Account } from '@/lib/repositories/types'
 import { Loader2, Plus, Minus, Receipt, Link as LinkIcon } from 'lucide-react'
-import { useForm, Controller } from 'react-hook-form'
+import { useForm, useWatch, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from '@/lib/zod'
 import { StatementItemSelect } from '@/components/receipts/StatementItemSelect'
@@ -35,7 +35,10 @@ const cashFlowFormSchema = z.object({
   account_id: z.string().uuid().nullable().optional(),
   receipt_id: z.string().uuid().nullable().optional(),
   source_item_id: z.string().uuid().nullable().optional(),
-})
+}).refine(
+  (data) => (Number(data.income ?? '') > 0) !== (Number(data.expense ?? '') > 0),
+  { message: 'Isi salah satu: pemasukan atau pengeluaran.', path: ['income'] },
+)
 
 type CashFlowFormValues = z.infer<typeof cashFlowFormSchema>
 
@@ -98,6 +101,10 @@ export function CashFlowForm({
       })
     }
   }, [initialData, reset])
+
+  const selectedAccountId = useWatch({ control, name: 'account_id' })
+  const selectedAccount = accounts.find((account) => account.id === selectedAccountId)
+  const selectedCurrency = selectedAccount?.currency ?? 'IDR'
 
   const onSubmit = async (data: CashFlowFormValues) => {
     setLoading(true)
@@ -243,7 +250,7 @@ export function CashFlowForm({
                       onValueChange={field.onChange}
                       onBlur={field.onBlur}
                       onErrorChange={(hasError) => setAmountInvalid((prev) => ({ ...prev, income: hasError }))}
-                      currency="IDR"
+                      currency={selectedCurrency}
                       error={errors.income?.message}
                     />
                   )}
@@ -263,7 +270,7 @@ export function CashFlowForm({
                       onValueChange={field.onChange}
                       onBlur={field.onBlur}
                       onErrorChange={(hasError) => setAmountInvalid((prev) => ({ ...prev, expense: hasError }))}
-                      currency="IDR"
+                      currency={selectedCurrency}
                       error={errors.expense?.message}
                     />
                   )}
