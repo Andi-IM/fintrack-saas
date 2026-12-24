@@ -1,16 +1,10 @@
 import { expect } from '@wdio/globals'
 import path from 'path'
+import { resetFakeDb } from '../helpers/reset.js'
 
 describe('Cash Flow (Transactions) E2E Test', () => {
     before(async () => {
-        try {
-            const response = await fetch('http://127.0.0.1:3000/api/e2e/reset', { method: 'POST' })
-            if (!response.ok) {
-                console.error('Failed to reset mock DB before tests, status:', response.status)
-            }
-        } catch (error) {
-            console.error('Network error resetting mock DB:', error)
-        }
+        await resetFakeDb()
     })
 
     // ─────────────────────────────────────────────────

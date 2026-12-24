@@ -1,6 +1,23 @@
 import type {NextConfig} from 'next';
 import { codecovNextJSWebpackPlugin } from "@codecov/nextjs-webpack-plugin";
 import os from 'os';
+import { assertNoE2EFlagsInProduction } from './lib/e2e-mode';
+
+// Production builds and servers must never bundle test doubles.
+if (process.env.NODE_ENV === 'production') {
+  assertNoE2EFlagsInProduction('next.config');
+}
+
+const securityHeaders = [
+  { key: 'X-Frame-Options', value: 'DENY' },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'Referrer-Policy', value: 'same-origin' },
+  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=()' },
+  // HSTS only where production is served over HTTPS.
+  ...(process.env.NODE_ENV === 'production'
+    ? [{ key: 'Strict-Transport-Security', value: 'max-age=31536000' }]
+    : []),
+];
 
 
 // Dynamically retrieve all IPv4 addresses of this machine to allow HMR from mobile devices on any network.
@@ -21,6 +38,14 @@ const getLocalDevOrigins = (): string[] => {
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   allowedDevOrigins: getLocalDevOrigins(),
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        headers: securityHeaders,
+      },
+    ];
+  },
   async redirects() {
     return [
       {
@@ -51,7 +76,7 @@ const nextConfig: NextConfig = {
   },
   // In Vercel environments, Vercel natively packages serverless functions and does not use standalone output.
   // Standalone mode is only needed for self-hosted Docker builds.
-  output: (process.env.VERCEL === '1' || process.env.NEXT_PUBLIC_IS_TESTING === 'true') ? undefined : 'standalone',
+  output: process.env.VERCEL === '1' ? undefined : 'standalone',
   experimental: {
     serverActions: {
       bodySizeLimit: '5mb',
