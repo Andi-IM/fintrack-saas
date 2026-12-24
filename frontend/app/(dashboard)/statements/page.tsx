@@ -1,8 +1,11 @@
 import { StatementAnalyticsLazy, BankStatementListLazy } from '@/components/statements/DynamicStatementComponents'
+import { getStatementAnalytics } from '@/features/bank-statements/actions/statements'
 import Link from 'next/link'
 import { FileText } from 'lucide-react'
 
-export default function BankStatementsPage() {
+export default async function BankStatementsPage() {
+  const analytics = await getStatementAnalytics()
+
   return (
     <div className="space-y-6">
       {/* Header Row */}
@@ -20,7 +23,7 @@ export default function BankStatementsPage() {
         </Link>
       </div>
 
-      <StatementAnalyticsLazy />
+      <StatementAnalyticsLazy initialData={analytics.success ? analytics.data : undefined} />
 
       <BankStatementListLazy />
     </div>
