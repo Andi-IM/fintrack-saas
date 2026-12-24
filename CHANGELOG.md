@@ -1,3 +1,10 @@
+# [1.38.0-rc.25](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.24...v1.38.0-rc.25) (2026-12-24)
+
+
+### Features
+
+* **nav:** group receipt and statement imports under Impor ([9b74059](https://github.com/Andi-IM/fintrack-saas/commit/9b740590d254851870089a809bc2270c857003ae)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
 # [1.38.0-rc.24](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.23...v1.38.0-rc.24) (2026-12-24)
 
 
