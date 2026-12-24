@@ -28,15 +28,31 @@ function decimalPlaces(value: number): number {
   return Math.max(0, fraction - exponent)
 }
 
+const DECIMAL_STRING = /^-?\d+(\.\d+)?$/
+
+/**
+ * Whether a decimal fits NUMERIC(integerDigits + scale, scale). Strings are checked
+ * as text so no digit is lost to float rounding. JSON numbers are still accepted
+ * because version 1 backups written before decimal strings store them as numbers.
+ */
+function fitsNumeric(value: string | number, integerDigits: number, scale: number): boolean {
+  if (typeof value === 'number') {
+    return (
+      Number.isFinite(value) && Math.abs(value) < 10 ** integerDigits && decimalPlaces(value) <= scale
+    )
+  }
+  if (!DECIMAL_STRING.test(value)) return false
+  const [whole, fraction = ''] = value.replace('-', '').split('.')
+  return whole.replace(/^0+(?=\d)/, '').length <= integerDigits && fraction.length <= scale
+}
+
 /** Matches the NUMERIC(precision, scale) columns in the investment schema. */
 function boundedNumeric(integerDigits: number, scale: number) {
-  return z.number().refine(
-    (value) =>
-      Number.isFinite(value) &&
-      Math.abs(value) < 10 ** integerDigits &&
-      decimalPlaces(value) <= scale,
-    { message: 'Invalid numeric value or precision' },
-  )
+  return z
+    .union([z.string(), z.number()])
+    .refine((value) => fitsNumeric(value, integerDigits, scale), {
+      message: 'Invalid numeric value or precision',
+    })
 }
 
 const timestampSchema = z.string().datetime({ offset: true })

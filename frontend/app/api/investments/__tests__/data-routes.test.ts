@@ -196,6 +196,49 @@ describe('POST /api/investments/import', () => {
     expect(await response.json()).toEqual({ success: false, error: 'Failed to import investment data' })
     errorSpy.mockRestore()
   })
+
+  it('forwards decimal strings unchanged so no digit is lost before the RPC', async () => {
+    authorize()
+    rpc.mockResolvedValue({
+      data: { accounts: 1, holdings: 1, transactions: 1, portfolioSnapshots: 1 },
+      error: null,
+    })
+    const payload = validExport()
+    const [holding] = payload.holdings as Record<string, unknown>[]
+    holding.quantity = '9999999999999999.99999999'
+    holding.avg_buy_price = null
+    const [snapshot] = payload.portfolioSnapshots as Record<string, unknown>[]
+    snapshot.total_value = '12345678901234567890.12'
+
+    const response = await importPost(uploadRequest(payload))
+
+    expect(response.status).toBe(200)
+    expect(rpc).toHaveBeenCalledWith('import_investment_data', { p_payload: payload })
+  })
+
+  it.each([
+    ['too many fraction digits for the column scale', 'quantity', '1.123456789'],
+    ['too many integer digits for the column', 'quantity', '12345678901234567'],
+    ['a snapshot value over its scale', 'total_value', '1.001'],
+    ['exponent notation', 'quantity', '1e3'],
+    ['leading or trailing whitespace', 'quantity', ' 1'],
+    ['an empty string', 'quantity', ''],
+    ['a non-finite word', 'quantity', 'NaN'],
+  ])('rejects %s before writing', async (_label, field, value) => {
+    authorize()
+    const payload = validExport()
+    if (field === 'quantity') {
+      ;(payload.holdings as Record<string, unknown>[])[0].quantity = value
+    } else {
+      ;(payload.portfolioSnapshots as Record<string, unknown>[])[0].total_value = value
+    }
+
+    const response = await importPost(uploadRequest(payload))
+
+    expect(response.status).toBe(400)
+    expect(await response.json()).toEqual({ success: false, error: 'Invalid investment export file' })
+    expect(rpc).not.toHaveBeenCalled()
+  })
 })
 
 describe('DELETE /api/investments/data', () => {
