@@ -381,7 +381,7 @@ describe('CashFlowForm Component', () => {
     fireEvent.click(selectErrorBtn)
 
     expect(screen.getByDisplayValue('Error Receipt Tx')).toBeInTheDocument()
-    expect(consoleErrorSpy).toHaveBeenCalledWith('Invalid date format', expect.any(Error))
+    expect(consoleErrorSpy).toHaveBeenCalledWith('[fintrack]', { operation: 'cash_flow_statement_date', code: 'Error' })
     
     consoleErrorSpy.mockRestore()
   })
@@ -395,7 +395,7 @@ describe('CashFlowForm Component', () => {
     fireEvent.click(selectErrorBtn)
 
     expect(screen.getByDisplayValue('Error Statement Tx')).toBeInTheDocument()
-    expect(consoleErrorSpy).toHaveBeenCalledWith('Invalid date format', expect.any(Error))
+    expect(consoleErrorSpy).toHaveBeenCalledWith('[fintrack]', { operation: 'cash_flow_statement_date', code: 'Error' })
     
     consoleErrorSpy.mockRestore()
   })
