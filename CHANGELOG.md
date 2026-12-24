@@ -1,3 +1,10 @@
+# [1.38.0-rc.1](https://github.com/Andi-IM/fintrack-saas/compare/v1.37.0...v1.38.0-rc.1) (2026-12-24)
+
+
+### Features
+
+* group bank statements by year within each bank ([4f27261](https://github.com/Andi-IM/fintrack-saas/commit/4f272616263f7e3dd823b53dfea63ab34c4d4987))
+
 # [1.37.0](https://github.com/Andi-IM/fintrack-saas/compare/v1.36.1...v1.37.0) (2026-12-24)
 
 
