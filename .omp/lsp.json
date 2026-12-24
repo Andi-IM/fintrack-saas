@@ -1,0 +1,20 @@
+{
+  "servers": {
+    "typescript-native": {
+      "command": "frontend/node_modules/.bin/tsc.CMD",
+      "args": ["--lsp", "--stdio"],
+      "fileTypes": [".ts", ".tsx", ".mts", ".cts"],
+      "rootMarkers": ["package.json", ".git"]
+    },
+    "oxlint": {
+      "command": "node",
+      "args": ["frontend/node_modules/oxlint/bin/oxlint", "--lsp"],
+      "fileTypes": [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"],
+      "rootMarkers": ["package.json", ".git"],
+      "isLinter": true
+    },
+    "denols": {
+      "disabled": true
+    }
+  }
+}
