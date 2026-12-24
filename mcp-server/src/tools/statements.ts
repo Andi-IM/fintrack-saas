@@ -15,6 +15,7 @@ import {
   removeUploadedObject,
   resolveOwnedRecordFilePath,
 } from '../utils/storage-ownership.js';
+import { resolveOwnedAccount, statementBankName } from '../utils/account-ownership.js';
 
 function normalizeStatementPeriod(input: string): string {
   const trimmed = input.trim();
@@ -38,7 +39,8 @@ export function registerStatementTools(server: McpServer, config: ServerConfig) 
     'list_bank_statements',
     'List all uploaded bank statements with period, balances, and item counts.',
     {
-      bank_name: z.string().optional().describe('Filter by bank name (e.g. Bank Jago, BNI, BCA, BSI)'),
+      bank_name: z.string().optional().describe('Filter by legacy bank_name snapshot'),
+      account_id: z.string().uuid().optional().describe('Filter by owned bank account UUID'),
       limit: z.number().int().min(1).max(100).default(20).describe('Max results to return'),
       user_id: z.string().optional().describe('Optional assertion; must match the configured FINTRACK_USER_ID'),
     },
@@ -48,6 +50,11 @@ export function registerStatementTools(server: McpServer, config: ServerConfig) 
         let query = client.from('bank_statements').select('*');
 
         query = ensureUserFilter(query, config, args.user_id);
+        if (args.account_id) {
+          const targetUserId = resolveTargetUserId(config, args.user_id);
+          await resolveOwnedAccount(client, targetUserId, args.account_id, { requireType: 'bank' });
+          query = query.eq('account_id', args.account_id);
+        }
 
         if (args.bank_name) {
           query = query.ilike('bank_name', `%${args.bank_name}%`);
@@ -133,7 +140,8 @@ export function registerStatementTools(server: McpServer, config: ServerConfig) 
     'create_bank_statement',
     'Import a bank statement header and its mutation line items with optional PDF upload to Supabase Storage, synchronizing items to cash flow.',
     {
-      bank_name: z.string().min(1).describe('Bank name (e.g. BCA, Mandiri, Bank Jago, BNI, BSI)'),
+      bank_name: z.string().min(1).optional().describe('Legacy bank name snapshot. Required when account_id is omitted; account display_name wins when account_id is provided.'),
+      account_id: z.string().uuid().optional().describe('Owned active bank account UUID'),
       statement_period: z.string().describe('Statement period in YYYY-MM-DD or YYYY-MM format (e.g. "2026-07-01")'),
       opening_balance: z.number().default(0).describe('Opening / initial balance in IDR'),
       closing_balance: z.number().default(0).describe('Closing / final balance in IDR'),
@@ -168,6 +176,16 @@ export function registerStatementTools(server: McpServer, config: ServerConfig) 
       let persisted = false;
       try {
         const targetUserId = resolveTargetUserId(config, args.user_id);
+        if (!args.account_id && !args.bank_name?.trim()) {
+          throw new Error('Either account_id or bank_name is required');
+        }
+        const account = args.account_id
+          ? await resolveOwnedAccount(client, targetUserId, args.account_id, {
+              requireActive: true,
+              requireType: 'bank',
+            })
+          : null;
+        const resolvedBankName = account ? statementBankName(account) : args.bank_name!.trim();
         const normalizedPeriod = normalizeStatementPeriod(args.statement_period);
         const totalItemsCount = args.total_items ?? (args.items || []).length;
 
@@ -187,7 +205,7 @@ export function registerStatementTools(server: McpServer, config: ServerConfig) 
         if (!supabaseStoragePath && base64Input && base64Input.trim().length > 0) {
           const fileBuffer = decodeBase64Attachment(base64Input, 'pdf_base64');
           const media = requireMediaKind(fileBuffer, ['pdf'], 'Bank statement attachment');
-          const storagePath = buildStorageObjectPath(targetUserId, args.bank_name, media);
+          const storagePath = buildStorageObjectPath(targetUserId, resolvedBankName, media);
 
           const { error: uploadError } = await client.storage
             .from('statements')
@@ -205,7 +223,7 @@ export function registerStatementTools(server: McpServer, config: ServerConfig) 
         } else if (!supabaseStoragePath && candidateLocalPath) {
           const fileBuffer = readConfinedFile(candidateLocalPath);
           const media = requireMediaKind(fileBuffer, ['pdf'], 'Bank statement attachment');
-          const storagePath = buildStorageObjectPath(targetUserId, args.bank_name, media);
+          const storagePath = buildStorageObjectPath(targetUserId, resolvedBankName, media);
 
           const { error: uploadError } = await client.storage
             .from('statements')
@@ -243,7 +261,8 @@ export function registerStatementTools(server: McpServer, config: ServerConfig) 
         try {
           const { data: rpcData, error: rpcErr } = await client.rpc('create_bank_statement_with_items', {
             p_user_id: targetUserId,
-            p_bank_name: args.bank_name,
+            p_bank_name: resolvedBankName,
+            p_account_id: account?.id ?? null,
             p_statement_period: normalizedPeriod,
             p_opening_balance: args.opening_balance ?? 0,
             p_closing_balance: args.closing_balance ?? 0,
@@ -252,19 +271,27 @@ export function registerStatementTools(server: McpServer, config: ServerConfig) 
             p_items: preparedItems,
           });
 
+          if (rpcErr && account) {
+            const code = String((rpcErr as any).code || '');
+            const message = String((rpcErr as any).message || '');
+            const functionMissing = code === 'PGRST202' || code === '42883' || /could not find the function|function .* does not exist/i.test(message);
+            if (!functionMissing) throw rpcErr;
+          }
           if (!rpcErr && rpcData && rpcData.statement_id) {
             persisted = true;
             return formatSuccessResponse({
               message: 'Bank statement and mutation items imported successfully via RPC',
               statement_id: rpcData.statement_id,
+              account_id: rpcData.account_id ?? account?.id ?? null,
               total_items: rpcData.total_items ?? totalItemsCount,
               file_path: supabaseStoragePath,
               signed_file_url: signedFileUrl,
               items: (rpcData.items || []).map((item: any) => ({ ...item, transaction_time: item.date })),
             });
           }
-        } catch {
-          // If RPC is unavailable, proceed to client-side transactional insert below
+        } catch (rpcFailure) {
+          if (account) throw rpcFailure;
+          // If RPC is unavailable for a legacy call, proceed to client-side insert below
         }
 
         // 4. Client-side insert fallback
@@ -272,7 +299,8 @@ export function registerStatementTools(server: McpServer, config: ServerConfig) 
           .from('bank_statements')
           .insert({
             user_id: targetUserId,
-            bank_name: args.bank_name,
+            account_id: account?.id ?? null,
+            bank_name: resolvedBankName,
             statement_period: normalizedPeriod,
             opening_balance: args.opening_balance ?? 0,
             closing_balance: args.closing_balance ?? 0,
@@ -327,6 +355,7 @@ export function registerStatementTools(server: McpServer, config: ServerConfig) 
         return formatSuccessResponse({
           message: 'Bank statement and mutation items imported successfully',
           statement_id: statement.id,
+          account_id: statement.account_id ?? account?.id ?? null,
           statement,
           total_items: insertedItems.length,
           file_path: supabaseStoragePath,
@@ -470,7 +499,8 @@ export function registerStatementTools(server: McpServer, config: ServerConfig) 
     'Update an existing bank statement header (bank name, statement period, opening balance, closing balance).',
     {
       id: z.string().uuid().describe('UUID of the bank statement to update'),
-      bank_name: z.string().min(1).optional().describe('New bank name'),
+      bank_name: z.string().min(1).optional().describe('New legacy bank name snapshot. Rejected for account-linked statements unless account_id is also provided.'),
+      account_id: z.string().uuid().nullable().optional().describe('Owned bank account UUID, or null to unlink to legacy bank_name'),
       statement_period: z.string().optional().describe('New statement period (YYYY-MM-DD or YYYY-MM)'),
       opening_balance: z.number().optional().describe('New opening balance'),
       closing_balance: z.number().optional().describe('New closing balance'),
@@ -495,7 +525,24 @@ export function registerStatementTools(server: McpServer, config: ServerConfig) 
 
         // 2. Prepare update payload
         const updatePayload: Record<string, any> = {};
-        if (args.bank_name !== undefined) updatePayload.bank_name = args.bank_name;
+        if (args.account_id !== undefined) {
+          if (args.account_id === null) {
+            updatePayload.account_id = null;
+            if (args.bank_name !== undefined) updatePayload.bank_name = args.bank_name;
+          } else {
+            const account = await resolveOwnedAccount(client, targetUserId, args.account_id, {
+              requireActive: existing.account_id !== args.account_id,
+              requireType: 'bank',
+            });
+            updatePayload.account_id = account.id;
+            updatePayload.bank_name = statementBankName(account);
+          }
+        } else if (args.bank_name !== undefined) {
+          if (existing.account_id) {
+            throw new Error('bank_name is an account snapshot for linked statements; pass account_id to change the account or account_id=null to unlink first');
+          }
+          updatePayload.bank_name = args.bank_name;
+        }
         if (args.statement_period !== undefined) updatePayload.statement_period = normalizeStatementPeriod(args.statement_period);
         if (args.opening_balance !== undefined) updatePayload.opening_balance = args.opening_balance;
         if (args.closing_balance !== undefined) updatePayload.closing_balance = args.closing_balance;

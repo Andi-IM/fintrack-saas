@@ -10,6 +10,7 @@ import { resolveTargetUserId } from '../src/db/client.js';
 import { registerAnalyticsTools } from '../src/tools/analytics.js';
 import { registerCashFlowTools } from '../src/tools/cashflow.js';
 import { registerCashWalletTools } from '../src/tools/cash-wallets.js';
+import { registerAccountTools } from '../src/tools/accounts.js';
 import { registerStatementTools } from '../src/tools/statements.js';
 import { registerReceiptTools } from '../src/tools/receipts.js';
 import { registerSystemTools } from '../src/tools/system.js';
@@ -52,7 +53,7 @@ const INVALID_BYTES = Buffer.from('not-a-real-document');
 
 class FakeQuery {
   private operation: 'select' | 'insert' | 'update' | 'delete' = 'select';
-  private filters: Array<{ op: 'eq' | 'ilike' | 'gte' | 'lte'; column: string; value: unknown }> = [];
+  private filters: Array<{ op: 'eq' | 'ilike' | 'gte' | 'lte' | 'in'; column: string; value: unknown }> = [];
   private payload: Row | Row[] | null = null;
   private head = false;
   private limitCount: number | null = null;
@@ -81,6 +82,10 @@ class FakeQuery {
   }
   eq(column: string, value: unknown): FakeQuery {
     this.filters.push({ op: 'eq', column, value });
+    return this;
+  }
+  in(column: string, values: unknown[]): FakeQuery {
+    this.filters.push({ op: 'in', column, value: values });
     return this;
   }
   ilike(column: string, pattern: string): FakeQuery {
@@ -133,6 +138,7 @@ class FakeQuery {
   private matches(row: Row, filter: { op: string; column: string; value: unknown }): boolean {
     const field = row[filter.column];
     if (filter.op === 'eq') return field === filter.value;
+    if (filter.op === 'in') return Array.isArray(filter.value) && filter.value.includes(field);
     if (filter.op === 'ilike') {
       const needle = String(filter.value).replace(/%/g, '').toLowerCase();
       return String(field ?? '').toLowerCase().includes(needle);
@@ -254,6 +260,7 @@ class FakeSupabase {
   tables: Record<string, Row[]> = {
     cash_flow: [],
     cash_wallets: [],
+    accounts: [],
     bank_statements: [],
     bank_statement_items: [],
     receipts: [],
@@ -321,6 +328,7 @@ function registerAll(fake: FakeSupabase, userId = USER_A) {
   registerSystemTools(server, config);
   registerCashFlowTools(server, config);
   registerCashWalletTools(server, config);
+  registerAccountTools(server, config);
   registerStatementTools(server, config);
   registerReceiptTools(server, config);
   registerAnalyticsTools(server, config);
@@ -1109,4 +1117,170 @@ test('shared storage removal helper handles denied paths without storage calls',
   assert.match(String(denied.warning), /not owned/);
   assert.equal(fake.storage.removed.length, 0);
   assert.equal(fake.storage.has('receipts', `${USER_B}/shop/foreign.png`), true);
+});
+
+test('account tools enforce ownership and custodial defaults', async () => {
+  const fake = new FakeSupabase();
+  const tools = registerAll(fake);
+
+  const created = await tools.call('create_account', {
+    type: 'bank',
+    institution_name: 'BSI',
+    display_name: 'BSI Dana Amanah',
+    ownership: 'custodial',
+    owner_label: 'Bunda',
+  });
+  expectSuccess(created);
+  const account = (created.data as Row).account as Row;
+  assert.equal(account.include_in_net_worth, false);
+  assert.equal(account.user_id, USER_A);
+
+  const foreign = fake.addRow('accounts', {
+    user_id: USER_B,
+    type: 'bank',
+    institution_name: 'BNI',
+    display_name: 'BNI Foreign',
+    currency: 'IDR',
+    ownership: 'own',
+    include_in_net_worth: true,
+    status: 'active',
+    is_default: false,
+    sort_order: 0,
+    metadata: {},
+  });
+
+  const listed = await tools.call('list_accounts', { status: 'all' });
+  expectSuccess(listed);
+  assert.equal(((listed.data as Row).accounts as Row[]).length, 1);
+
+  expectError(await tools.call('update_account', {
+    id: foreign.id,
+    display_name: 'Hijacked',
+  }), /not found or not owned/);
+  expectError(await tools.call('archive_account', { id: foreign.id }), /not found or not owned/);
+  expectError(await tools.call('create_account', {
+    type: 'bank',
+    display_name: 'No Institution',
+  }), /institution_name is required/);
+  expectError(await tools.call('create_account', {
+    type: 'bank',
+    institution_name: 'Jenius',
+    display_name: 'Jenius Rupiah',
+    account_last4: '1234567890',
+  }), /account_last4/);
+
+  const archived = await tools.call('archive_account', { id: account.id });
+  expectSuccess(archived);
+  assert.equal(((archived.data as Row).account as Row).status, 'closed');
+  const archivedAgain = await tools.call('archive_account', { id: account.id });
+  expectSuccess(archivedAgain);
+  assert.equal((archivedAgain.data as Row).already_archived, true);
+});
+
+test('cash flow and statement tools link owned accounts and reject foreign accounts', async () => {
+  const fake = new FakeSupabase();
+  const tools = registerAll(fake);
+  const jenius = fake.addRow('accounts', {
+    user_id: USER_A,
+    type: 'bank',
+    institution_name: 'Jenius',
+    display_name: 'Jenius Rupiah',
+    account_last4: null,
+    currency: 'IDR',
+    ownership: 'own',
+    owner_label: null,
+    include_in_net_worth: true,
+    opening_balance: 0,
+    opening_balance_at: '2026-01-01T00:00:00.000Z',
+    status: 'active',
+    is_default: false,
+    sort_order: 0,
+    metadata: {},
+  });
+  const foreign = fake.addRow('accounts', {
+    ...jenius,
+    id: crypto.randomUUID(),
+    user_id: USER_B,
+    display_name: 'Foreign Bank',
+  });
+
+  const createdFlow = await tools.call('create_cash_flow_entry', {
+    main_category: 'Food',
+    expense: 25000,
+    payment_method: 'Jenius',
+    account_id: jenius.id,
+  });
+  expectSuccess(createdFlow);
+  const entry = (createdFlow.data as Row).entry as Row;
+  assert.equal(entry.account_id, jenius.id);
+  assert.equal(entry.payment_method, 'Jenius Rupiah');
+
+  const listedFlow = await tools.call('list_cash_flow', {
+    page: 1,
+    limit: 20,
+    account_id: jenius.id,
+  });
+  expectSuccess(listedFlow);
+  assert.equal(((listedFlow.data as Row).entries as Row[])[0].account_display_name, 'Jenius Rupiah');
+
+  expectError(await tools.call('create_cash_flow_entry', {
+    main_category: 'Food',
+    expense: 1000,
+    account_id: foreign.id,
+  }), /not found or not owned/);
+  expectError(await tools.call('list_cash_flow', {
+    page: 1,
+    limit: 20,
+    account_id: foreign.id,
+  }), /not found or not owned/);
+
+  fake.rpcHandlers.set('create_bank_statement_with_items', (params) => ({
+    data: {
+      statement_id: STMT_A1,
+      account_id: params.p_account_id,
+      total_items: 0,
+      items: [],
+    },
+    error: null,
+  }));
+  const createdStatement = await tools.call('create_bank_statement', {
+    account_id: jenius.id,
+    statement_period: '2026-11-01',
+    opening_balance: 100,
+    closing_balance: 200,
+    items: [],
+  });
+  expectSuccess(createdStatement);
+  assert.equal((createdStatement.data as Row).account_id, jenius.id);
+  assert.equal(fake.rpcCalls.at(-1)?.params.p_bank_name, 'Jenius Rupiah');
+  assert.equal(fake.rpcCalls.at(-1)?.params.p_account_id, jenius.id);
+
+  const uploadsBefore = fake.storage.uploads.length;
+  expectError(await tools.call('create_bank_statement', {
+    account_id: foreign.id,
+    statement_period: '2026-11-01',
+    opening_balance: 0,
+    closing_balance: 0,
+    items: [],
+    pdf_base64: PDF_BYTES.toString('base64'),
+  }), /not found or not owned/);
+  assert.equal(fake.storage.uploads.length, uploadsBefore);
+
+  fake.addRow('bank_statements', {
+    id: STMT_A2,
+    user_id: USER_A,
+    account_id: jenius.id,
+    bank_name: 'Jenius Rupiah',
+    statement_period: '2026-11-01',
+    opening_balance: 100,
+    closing_balance: 200,
+    file_path: null,
+    total_items: 0,
+  });
+  const listedStatements = await tools.call('list_bank_statements', {
+    account_id: jenius.id,
+    limit: 20,
+  });
+  expectSuccess(listedStatements);
+  assert.equal(((listedStatements.data as Row).statements as Row[]).length, 1);
 });
