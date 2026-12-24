@@ -98,16 +98,16 @@ export function TransactionChart({ transactions }: { transactions: DashboardCash
   }
 
   return (
-    <Card className="shadow-sm border-slate-200 rounded-xl bg-white">
+    <Card className="shadow-sm border-slate-200 rounded-xl bg-card">
       <CardHeader className="border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 pt-4 px-6">
         <div className="flex items-center gap-3 flex-wrap">
           <CardTitle className="text-sm font-bold text-foreground">Financial Overview</CardTitle>
-          <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-xs">
+          <div className="flex items-center bg-slate-100 dark:bg-muted p-0.5 rounded-lg border border-slate-200 text-xs">
             <button
               onClick={() => setChartView('balance')}
               className={cn(
                 "px-2.5 py-1 rounded-md text-[11px] font-bold transition-all flex items-center gap-1",
-                chartView === 'balance' ? "bg-white shadow-sm text-indigo-700" : "text-slate-500 hover:text-slate-800"
+                chartView === 'balance' ? "bg-card shadow-sm text-indigo-700" : "text-muted-foreground hover:text-foreground"
               )}
             >
               <ShieldCheck className="w-3 h-3 text-emerald-500" />
@@ -117,7 +117,7 @@ export function TransactionChart({ transactions }: { transactions: DashboardCash
               onClick={() => setChartView('flow')}
               className={cn(
                 "px-2.5 py-1 rounded-md text-[11px] font-bold transition-all flex items-center gap-1",
-                chartView === 'flow' ? "bg-white shadow-sm text-indigo-700" : "text-slate-500 hover:text-slate-800"
+                chartView === 'flow' ? "bg-card shadow-sm text-indigo-700" : "text-muted-foreground hover:text-foreground"
               )}
             >
               <Activity className="w-3 h-3 text-indigo-500" />
@@ -126,12 +126,12 @@ export function TransactionChart({ transactions }: { transactions: DashboardCash
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200 justify-end">
+        <div className="flex flex-wrap items-center gap-1 bg-slate-100 dark:bg-muted p-1 rounded-lg border border-slate-200 justify-end">
           {['TODAY', '1W', 'MTD', '1M', '3M', 'YTD', '1Y'].map(r => (
             <button 
               key={r} 
               onClick={() => handleRangeChange(r)}
-              className={cn("px-2 py-1 rounded-md text-[10px] font-bold transition-all", range === r ? 'bg-white shadow-sm text-indigo-700' : 'text-slate-600 hover:text-slate-800')}
+              className={cn("px-2 py-1 rounded-md text-[10px] font-bold transition-all", range === r ? 'bg-card shadow-sm text-indigo-700' : 'text-muted-foreground hover:text-foreground')}
             >
               {r}
             </button>
@@ -141,7 +141,7 @@ export function TransactionChart({ transactions }: { transactions: DashboardCash
 
       {/* Safety zone indicator pill */}
       {chartView === 'balance' && chartData.length > 0 && (
-        <div className="px-6 pt-3 flex items-center justify-between text-[11px] text-slate-500 border-b border-slate-50 pb-2">
+        <div className="px-6 pt-3 flex items-center justify-between text-[11px] text-muted-foreground border-b border-slate-50 pb-2">
           <div className="flex items-center gap-4 flex-wrap">
             <span className="flex items-center gap-1 text-emerald-700 font-medium">
               <span className="w-2.5 h-0.5 bg-emerald-500 rounded inline-block" />
@@ -230,11 +230,11 @@ export function TransactionChart({ transactions }: { transactions: DashboardCash
           </figure>
         ) : (
           <div className="h-80 flex flex-col items-center justify-center text-muted-foreground p-8 text-center space-y-4">
-            <div className="bg-slate-100 p-4 rounded-full">
-              <TrendingUp className="w-8 h-8 text-slate-300" />
+            <div className="bg-slate-100 dark:bg-muted p-4 rounded-full">
+              <TrendingUp className="w-8 h-8 text-muted-foreground" />
             </div>
             <div>
-              <p className="font-bold text-slate-600">No financial data yet</p>
+              <p className="font-bold text-muted-foreground">No financial data yet</p>
               <p className="text-sm max-w-60 mt-1">Start by adding a manual transaction or scanning a receipt.</p>
             </div>
             <Link href="/add" className="inline-flex items-center justify-center rounded-md text-sm font-medium border border-indigo-200 text-indigo-600 hover:bg-indigo-50 h-9 px-4">

@@ -129,8 +129,8 @@ export function TransferForm({
   }
 
   const selectClass =
-    'h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600 disabled:opacity-50'
-  const labelClass = 'text-xs font-bold text-slate-500 uppercase tracking-wider'
+    'h-11 w-full rounded-lg border border-slate-200 bg-card px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600 disabled:opacity-50'
+  const labelClass = 'text-xs font-bold text-muted-foreground uppercase tracking-wider'
   const fieldError = (field: string) =>
     fieldErrors[field]?.length ? (
       <p role="alert" className="text-xs font-semibold text-rose-700 dark:text-rose-400">
@@ -139,10 +139,10 @@ export function TransferForm({
     ) : null
 
   return (
-    <Card className="shadow-sm border-slate-200 rounded-xl bg-white overflow-hidden relative">
+    <Card className="shadow-sm border-slate-200 rounded-xl bg-card overflow-hidden relative">
       <div className="absolute top-0 left-0 w-full h-1 bg-indigo-600" />
       <CardHeader className="border-b border-slate-100 pb-4">
-        <CardTitle className="text-lg font-bold text-slate-800 flex items-center gap-2">
+        <CardTitle className="text-lg font-bold text-foreground flex items-center gap-2">
           <ArrowRightLeft className="w-5 h-5 text-indigo-600" aria-hidden="true" />
           {initialData ? 'Edit Transfer Antar Akun' : 'Transfer Antar Akun'}
         </CardTitle>

@@ -136,7 +136,7 @@ export function StatementItemSelect({ value, onChange, onSelect, disabled, filte
               <span className="text-muted-foreground font-mono">({formatCurrency(selectedItem.amount)})</span>
             </div>
           ) : (
-            <span className="text-slate-500">Pilih mutasi bank (Opsional)...</span>
+            <span className="text-muted-foreground">Pilih mutasi bank (Opsional)...</span>
           )}
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
@@ -185,7 +185,7 @@ export function StatementItemSelect({ value, onChange, onSelect, disabled, filte
                               {item.type === 'income' ? '+' : '-'} {formatCurrency(item.amount)}
                             </span>
                           </div>
-                          <div className="text-[10px] text-slate-500 flex items-center gap-1">
+                          <div className="text-[10px] text-muted-foreground flex items-center gap-1">
                             <CalendarIcon className="w-2.5 h-2.5" />
                             {format(new Date(item.date), "dd MMMM yyyy", { locale: id })}
                           </div>

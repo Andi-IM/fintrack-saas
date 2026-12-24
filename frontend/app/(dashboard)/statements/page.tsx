@@ -8,8 +8,8 @@ export default function BankStatementsPage() {
       {/* Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-poppins font-bold tracking-tight text-slate-900">Bank Statements</h1>
-          <p className="text-sm text-slate-500">View and manage statement files uploaded from all your bank accounts</p>
+          <h1 className="text-2xl font-poppins font-bold tracking-tight text-foreground">Bank Statements</h1>
+          <p className="text-sm text-muted-foreground">View and manage statement files uploaded from all your bank accounts</p>
         </div>
         
         <Link

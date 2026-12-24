@@ -12,8 +12,8 @@ export default async function ReceiptsPage() {
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-poppins font-bold tracking-tight text-slate-900">Receipts</h1>
-            <p className="text-sm text-slate-500">Lihat, periksa, dan kelola semua struk belanja dan ATM yang telah dipindai</p>
+            <h1 className="text-2xl font-poppins font-bold tracking-tight text-foreground">Receipts</h1>
+            <p className="text-sm text-muted-foreground">Lihat, periksa, dan kelola semua struk belanja dan ATM yang telah dipindai</p>
           </div>
         </div>
         <div className="p-4 bg-rose-50 border border-rose-100 rounded-2xl text-rose-800 text-sm">
@@ -28,8 +28,8 @@ export default async function ReceiptsPage() {
       {/* Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-poppins font-bold tracking-tight text-slate-900">Receipts</h1>
-          <p className="text-sm text-slate-500">Lihat, periksa, dan kelola semua struk belanja dan ATM yang telah dipindai</p>
+          <h1 className="text-2xl font-poppins font-bold tracking-tight text-foreground">Receipts</h1>
+          <p className="text-sm text-muted-foreground">Lihat, periksa, dan kelola semua struk belanja dan ATM yang telah dipindai</p>
         </div>
         
         <div className="flex items-center gap-3">

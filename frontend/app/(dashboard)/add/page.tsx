@@ -39,7 +39,7 @@ export default async function AddTransactionPage({
   return (
     <>
       <div className="flex items-center justify-between mb-2">
-        <h1 className="text-2xl font-poppins font-bold tracking-tight text-slate-900">
+        <h1 className="text-2xl font-poppins font-bold tracking-tight text-foreground">
           {heading}
         </h1>
       </div>
