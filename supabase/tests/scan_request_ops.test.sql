@@ -158,7 +158,10 @@ SELECT throws_ok(
       '80000000-0000-4000-8000-000000000004'::uuid,
       repeat('f', 64),
       '{"account_id":"60000000-0000-4000-8000-000000000001","statement_period":"2026-07-01","coverage_start":"2026-06-01","coverage_end":"2026-07-01","file_path":"cccccccc-cccc-4ccc-8ccc-cccccccccccc/broken.pdf"}'::jsonb,
-      '[{"date":"not-a-date","description":"x","amount":1,"type":"income"}]'::jsonb)$$
+      '[{"date":"not-a-date","description":"x","amount":1,"type":"income"}]'::jsonb)$$,
+  '22007',
+  NULL,
+  'invalid statement item date aborts the replacement transaction'
 );
 
 SELECT is(
