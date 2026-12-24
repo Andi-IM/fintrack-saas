@@ -156,6 +156,10 @@ export function MoneyInput({
     reportError(localError !== null)
   }, [localError])
 
+  // An unmounted field must not keep the parent's invalid flag set: the
+  // parent may still submit with it hidden (e.g. a type switch that removes it).
+  React.useEffect(() => () => reportError(false), [])
+
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const raw = event.target.value
     const parsed = parseMoneyInput(raw, { allowNegative })
