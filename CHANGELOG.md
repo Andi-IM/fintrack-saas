@@ -1,3 +1,10 @@
+# [1.38.0-rc.22](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.21...v1.38.0-rc.22) (2026-12-24)
+
+
+### Bug Fixes
+
+* **statements:** make coverage replacement atomic ([522a7e9](https://github.com/Andi-IM/fintrack-saas/commit/522a7e977749a18a0cd77cc9849636bbb9fede2c)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
 # [1.38.0-rc.21](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.20...v1.38.0-rc.21) (2026-12-24)
 
 
