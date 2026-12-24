@@ -1,3 +1,10 @@
+# [1.38.0-rc.26](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.25...v1.38.0-rc.26) (2026-12-24)
+
+
+### Bug Fixes
+
+* **receipts:** stage scan files under a deterministic request key ([3d9d593](https://github.com/Andi-IM/fintrack-saas/commit/3d9d5931a08b17d73067028e99535da68d3f7edc)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
 # [1.38.0-rc.25](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.24...v1.38.0-rc.25) (2026-12-24)
 
 
