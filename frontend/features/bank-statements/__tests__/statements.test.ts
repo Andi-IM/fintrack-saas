@@ -10,11 +10,33 @@ import {
   getStatementAnalytics,
 } from '@/features/bank-statements/actions/statements'
 import { setStatementRepository } from '@/lib/repositories/statements'
-import { StatementRepository } from '@/lib/repositories/types'
+import { Account, AccountRepository, StatementRepository } from '@/lib/repositories/types'
+import { setAccountRepository } from '@/lib/repositories/accounts'
 import { Tables } from '@/lib/database.types'
 
 describe('statements server actions', () => {
   let mockRepo: StatementRepository
+  let mockAccountRepo: AccountRepository
+  const bsiAccount: Account = {
+    id: '22222222-2222-4222-8222-222222222222',
+    user_id: 'user-1',
+    type: 'bank',
+    institution_name: 'BSI',
+    display_name: 'BSI Dana Amanah',
+    account_last4: null,
+    currency: 'IDR',
+    ownership: 'custodial',
+    owner_label: 'Bunda',
+    include_in_net_worth: false,
+    opening_balance: 0,
+    opening_balance_at: '2026-01-01T00:00:00.000Z',
+    status: 'active',
+    is_default: false,
+    sort_order: 0,
+    metadata: {},
+    created_at: '2026-01-01T00:00:00.000Z',
+    updated_at: '2026-01-01T00:00:00.000Z',
+  }
 
   beforeEach(() => {
     vi.clearAllMocks()
@@ -36,8 +58,17 @@ describe('statements server actions', () => {
       upload: vi.fn(),
       remove: vi.fn(),
       checkExistingForBank: vi.fn(),
+      checkExistingForAccount: vi.fn().mockResolvedValue([]),
     } as any
     setStatementRepository(mockRepo)
+    mockAccountRepo = {
+      findAll: vi.fn().mockResolvedValue([bsiAccount]),
+      findById: vi.fn().mockResolvedValue(bsiAccount),
+      create: vi.fn(),
+      update: vi.fn(),
+      archive: vi.fn(),
+    }
+    setAccountRepository(mockAccountRepo)
   })
 
   describe('getGroupedBankStatements', () => {
@@ -121,6 +152,7 @@ describe('statements server actions', () => {
 
   describe('saveBankStatement', () => {
     const validSave = {
+      accountId: '11111111-1111-4111-8111-111111111111',
       bankName: 'BCA',
       statementPeriod: 'Jun 2026',
       openingBalance: 1000000,
@@ -133,6 +165,7 @@ describe('statements server actions', () => {
 
     it('returns validation failure when schema parsed fails', async () => {
       const result = await saveBankStatement({
+        accountId: '11111111-1111-4111-8111-111111111111',
         bankName: '',
         statementPeriod: '',
         openingBalance: 0,
@@ -146,7 +179,7 @@ describe('statements server actions', () => {
     })
 
     it('saves statement successfully when no existing statements exist', async () => {
-      mockRepo.checkExistingForBank = vi.fn().mockResolvedValue([])
+      mockRepo.checkExistingForAccount = vi.fn().mockResolvedValue([])
       mockRepo.save = vi.fn().mockResolvedValue({ id: 'stmt-new' })
 
       const result = await saveBankStatement(validSave)
@@ -158,17 +191,17 @@ describe('statements server actions', () => {
     })
 
     it('detects duplicate statement period (subset_or_duplicate)', async () => {
-      mockRepo.checkExistingForBank = vi.fn().mockResolvedValue([
+      mockRepo.checkExistingForAccount = vi.fn().mockResolvedValue([
         { id: 'existing', statement_period: 'Jun 2026', file_path: 'file.pdf' } as any,
       ])
 
       const result = await saveBankStatement(validSave)
       expect(result.success).toBe(false)
-      expect((result as any).error).toContain('sudah tercakup oleh laporan periode')
+      expect((result as any).error).toContain('sudah ada untuk akun ini')
     })
 
     it('replaces existing statement when new one is superset', async () => {
-      mockRepo.checkExistingForBank = vi.fn().mockResolvedValue([
+      mockRepo.checkExistingForAccount = vi.fn().mockResolvedValue([
         { id: 'existing', statement_period: 'Jun 2026', file_path: 'old_file.pdf' } as any,
       ])
       mockRepo.delete = vi.fn().mockResolvedValue(undefined)
@@ -187,7 +220,7 @@ describe('statements server actions', () => {
     })
 
     it('blocks overlap periods', async () => {
-      mockRepo.checkExistingForBank = vi.fn().mockResolvedValue([
+      mockRepo.checkExistingForAccount = vi.fn().mockResolvedValue([
         { id: 'existing', statement_period: 'May 2026 - Jun 2026', file_path: 'file.pdf' } as any,
       ])
 
@@ -210,12 +243,12 @@ describe('statements server actions', () => {
       const result = await saveBankStatement(invalidPeriodSave)
       expect(result.success).toBe(false)
       expect((result as any).error).toBe('Validation failed')
-      expect(mockRepo.checkExistingForBank).not.toHaveBeenCalled()
+      expect(mockRepo.checkExistingForAccount).not.toHaveBeenCalled()
       expect(mockRepo.save).not.toHaveBeenCalled()
     })
 
     it('returns error on save failure', async () => {
-      mockRepo.checkExistingForBank = vi.fn().mockResolvedValue([])
+      mockRepo.checkExistingForAccount = vi.fn().mockResolvedValue([])
       mockRepo.save = vi.fn().mockRejectedValue(new Error('Upload failed'))
 
       const result = await saveBankStatement(validSave)
@@ -224,7 +257,7 @@ describe('statements server actions', () => {
     })
 
     it('returns fallback error message when error.message is falsy', async () => {
-      mockRepo.checkExistingForBank = vi.fn().mockResolvedValue([])
+      mockRepo.checkExistingForAccount = vi.fn().mockResolvedValue([])
       mockRepo.save = vi.fn().mockRejectedValue({})
 
       const result = await saveBankStatement(validSave)
@@ -565,6 +598,66 @@ describe('statements server actions', () => {
 
       const result = await getStatementAnalytics()
       expect(result.success).toBe(true)
+    })
+
+    it('groups by account_id and excludes custodial accounts from net worth', async () => {
+      mockRepo.findAllWithItems = vi.fn().mockResolvedValue([
+        {
+          id: 'stmt-bsi',
+          account_id: bsiAccount.id,
+          bank_name: 'BSI',
+          statement_period: '2026-11-01',
+          opening_balance: 100,
+          closing_balance: 300,
+          bank_statement_items: [],
+        },
+        {
+          id: 'stmt-bni',
+          account_id: null,
+          bank_name: 'BNI',
+          statement_period: '2026-11-01',
+          opening_balance: 100,
+          closing_balance: 500,
+          bank_statement_items: [],
+        },
+      ] as any)
+
+      const result = await getStatementAnalytics()
+      expect(result.success).toBe(true)
+      const data = (result as any).data
+      expect(data.netWorth).toBe(500)
+      expect(data.bankSummaries).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          bankName: 'BSI Dana Amanah',
+          accountId: bsiAccount.id,
+          ownership: 'custodial',
+          includeInNetWorth: false,
+          latestBalance: 300,
+        }),
+        expect.objectContaining({ bankName: 'BNI', accountId: null, latestBalance: 500 }),
+      ]))
+    })
+
+    it('saves a statement against a selected bank account', async () => {
+      mockRepo.save = vi.fn().mockResolvedValue({ id: 'stmt-new' })
+      const file = new File(['statement'], 'statement.pdf', { type: 'application/pdf' })
+
+      const result = await saveBankStatement({
+        accountId: bsiAccount.id,
+        bankName: 'BSI',
+        statementPeriod: '2026-12-01',
+        openingBalance: 300,
+        closingBalance: 400,
+        items: [],
+        file,
+      })
+
+      expect(result.success).toBe(true)
+      expect(mockRepo.checkExistingForAccount).toHaveBeenCalledWith(bsiAccount.id)
+      expect(mockRepo.save).toHaveBeenCalledWith(expect.objectContaining({
+        accountId: bsiAccount.id,
+        bankName: 'BSI Dana Amanah',
+      }))
     })
   })
 })

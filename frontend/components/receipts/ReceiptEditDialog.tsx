@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useTransition } from 'react'
+import { useEffect, useState, useTransition } from 'react'
 import { useForm, useFieldArray, useWatch, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -28,6 +28,9 @@ import { Label } from "@/components/ui/label"
 import { updateReceipt, deleteReceipt, ReceiptWithItems } from "@/features/receipts/actions/receipts"
 import { formatCurrency } from "@/lib/utils/transaction"
 import { StatementItemSelect } from './StatementItemSelect'
+import { AccountSelect } from '@/features/accounts/components/AccountSelect'
+import { getAccounts } from '@/features/accounts/actions/accounts'
+import type { Account } from '@/lib/repositories/types'
 
 const receiptItemSchema = z.object({
   productName: z.string().min(1, 'Nama barang harus diisi'),
@@ -51,6 +54,7 @@ const receiptEditSchema = z.object({
     z.number().nonnegative('Total nominal tidak boleh negatif')
   ),
   paymentMethod: z.string().nullable().optional(),
+  accountId: z.string().uuid().nullable().optional(),
   amountPaid: z.preprocess(
     (val) => (val === '' || val === null || val === undefined ? null : Number(val)),
     z.number().nonnegative('Uang dibayar tidak boleh negatif').nullable().optional()
@@ -95,6 +99,30 @@ const formatForInput = (dateStr: string) => {
 
 export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: ReceiptEditDialogProps) {
   const [isPending, startTransition] = useTransition()
+  const [accounts, setAccounts] = useState<Account[]>([])
+
+  // The receipts page does not pass accounts down, so the dialog loads them
+  // itself when opened. Archived accounts stay listed only when this receipt
+  // already points at one, so its current selection never silently vanishes.
+  useEffect(() => {
+    if (!open) return
+    let cancelled = false
+    getAccounts({ status: 'all' })
+      .then((loaded) => {
+        if (cancelled) return
+        setAccounts(
+          loaded.filter(
+            (account) => account.status === 'active' || account.id === receipt.account_id
+          )
+        )
+      })
+      .catch(() => {
+        if (!cancelled) setAccounts([])
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [open, receipt.account_id])
 
   const {
     register,
@@ -112,6 +140,7 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
       date: formatForInput(receipt.date),
       totalPrice: Number(receipt.total_price),
       paymentMethod: receipt.payment_method || '',
+      accountId: receipt.account_id ?? null,
       amountPaid: receipt.amount_paid !== null ? Number(receipt.amount_paid) : null,
       change: receipt.change !== null ? Number(receipt.change) : null,
       atmId: receipt.atm_id || '',
@@ -135,6 +164,7 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
       date: formatForInput(receipt.date),
       totalPrice: Number(receipt.total_price),
       paymentMethod: receipt.payment_method || '',
+      accountId: receipt.account_id ?? null,
       amountPaid: receipt.amount_paid !== null ? Number(receipt.amount_paid) : null,
       change: receipt.change !== null ? Number(receipt.change) : null,
       atmId: receipt.atm_id || '',
@@ -155,6 +185,7 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
   })
 
   const type = useWatch({ control, name: 'type' })
+  const accountId = useWatch({ control, name: 'accountId' })
   const storeName = useWatch({ control, name: 'storeName' })
   const watchedItems = useWatch({ control, name: 'items' }) || []
 
@@ -186,7 +217,13 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
         storeAddress: parsed.data.storeAddress || null,
         date: new Date(parsed.data.date).toISOString(),
         totalPrice: parsed.data.totalPrice,
-        paymentMethod: parsed.data.paymentMethod || null,
+        // Snapshot follows the selected account; the server re-derives it
+        // from accountId, this keeps the submitted payload consistent too.
+        paymentMethod:
+          accounts.find((account) => account.id === parsed.data.accountId)?.display_name ??
+          parsed.data.paymentMethod ??
+          null,
+        accountId: parsed.data.accountId ?? null,
         amountPaid: parsed.data.amountPaid,
         change: parsed.data.change,
         atmId: parsed.data.atmId || null,
@@ -281,6 +318,23 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
               </div>
 
               <div className="space-y-2 md:col-span-2">
+                <AccountSelect
+                  id="receipt-account"
+                  label="Akun"
+                  accounts={accounts}
+                  value={accountId ?? null}
+                  disabled={isPending}
+                  onChange={(account) => {
+                    setValue('accountId', account?.id ?? null)
+                    if (account) setValue('paymentMethod', account.display_name)
+                  }}
+                />
+                <p className="text-[11px] text-slate-500">
+                  Metode pembayaran mengikuti nama akun terpilih sebagai snapshot.
+                </p>
+              </div>
+
+              <div className="space-y-2 md:col-span-2">
                 <Label htmlFor="bankStatementItemId" className="text-xs font-semibold text-slate-700 flex items-center gap-1">
                   <LinkIcon className="w-3.5 h-3.5 text-slate-400" />
                   Kaitkan dengan Mutasi Rekening
@@ -335,6 +389,7 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
                       placeholder="e.g., Tunai, Debit, Qris"
                       {...register('paymentMethod')}
                       className="h-10 text-sm"
+                      disabled={Boolean(accountId)}
                     />
                   </div>
 

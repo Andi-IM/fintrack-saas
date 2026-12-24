@@ -1,9 +1,46 @@
-# [1.34.0-rc.1](https://github.com/Andi-IM/fintrack-saas/compare/v1.33.9...v1.34.0-rc.1) (2026-12-23)
+# [1.37.0](https://github.com/Andi-IM/fintrack-saas/compare/v1.36.1...v1.37.0) (2026-12-24)
 
 
 ### Features
 
-* group bank statements by year within each bank ([4f27261](https://github.com/Andi-IM/fintrack-saas/commit/4f272616263f7e3dd823b53dfea63ab34c4d4987))
+* **accounts:** complete transfers, balances, tightening, and legacy cleanup ([e4aa09e](https://github.com/Andi-IM/fintrack-saas/commit/e4aa09e27f8b7f556b5d74337852eb11dd5be3a6))
+
+## [1.36.1](https://github.com/Andi-IM/fintrack-saas/compare/v1.36.0...v1.36.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **accounts:** guard counterpart validation by table ([ed5acbd](https://github.com/Andi-IM/fintrack-saas/commit/ed5acbd35d8fa362bb6ab09e4f1d8da235237cb5))
+
+# [1.36.0](https://github.com/Andi-IM/fintrack-saas/compare/v1.35.0...v1.36.0) (2026-12-24)
+
+
+### Features
+
+* **accounts:** add account management and selectors ([61073a8](https://github.com/Andi-IM/fintrack-saas/commit/61073a8dc26798ff156479ef886e6649cdd4a719))
+* **accounts:** add unified accounts entity schema ([e79b555](https://github.com/Andi-IM/fintrack-saas/commit/e79b555a2a00c43b6a8c4beea136443a4a0c8a46))
+* **mcp:** add account tools and account links ([4e109e0](https://github.com/Andi-IM/fintrack-saas/commit/4e109e0b665a2d81df4bdd9d1b81711c87bdd167))
+
+# [1.35.0](https://github.com/Andi-IM/fintrack-saas/compare/v1.34.1...v1.35.0) (2026-12-23)
+
+
+### Features
+
+* **statement-reader:** show queued vs reading phase with elapsed time ([e05dbf5](https://github.com/Andi-IM/fintrack-saas/commit/e05dbf5641faa5bf22e9858b818a5fd3d30c9973))
+
+## [1.34.1](https://github.com/Andi-IM/fintrack-saas/compare/v1.34.0...v1.34.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **statements:** set owner user_id on save and fix guard trigger order ([5f84bfd](https://github.com/Andi-IM/fintrack-saas/commit/5f84bfd7b699b6ccba5a00fe92ea2a9ce8c09f22))
+
+# [1.34.0](https://github.com/Andi-IM/fintrack-saas/compare/v1.33.9...v1.34.0) (2026-12-23)
+
+
+### Features
+
+* **statement-reader:** add pull-based pilot for single account ([53fa58d](https://github.com/Andi-IM/fintrack-saas/commit/53fa58d776a3de5fcddbac16302ae896a55392a1))
 
 ## [1.33.9](https://github.com/Andi-IM/fintrack-saas/compare/v1.33.8...v1.33.9) (2026-12-23)
 

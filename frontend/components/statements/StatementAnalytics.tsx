@@ -52,7 +52,7 @@ function OverviewCards({ data }: { data: StatementAnalyticsData }) {
             {formatCurrency(data.netWorth)}
           </p>
           <p className="text-indigo-200 text-xs mt-1">
-            Across {data.bankSummaries.length} bank{data.bankSummaries.length !== 1 ? 's' : ''}
+            Across {data.bankSummaries.filter((bank) => bank.includeInNetWorth !== false).length} included account{data.bankSummaries.filter((bank) => bank.includeInNetWorth !== false).length !== 1 ? 's' : ''}
           </p>
         </CardContent>
       </Card>
@@ -422,7 +422,7 @@ function BankSummaryGrid({ data }: { data: StatementAnalyticsData }) {
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
       {data.bankSummaries.map(bank => (
         <Card
-          key={bank.bankName}
+          key={bank.accountId ?? bank.bankName}
           className="shadow-sm border-slate-200 rounded-xl bg-white hover:shadow-md transition-shadow"
         >
           <CardContent className="p-4">
@@ -437,6 +437,11 @@ function BankSummaryGrid({ data }: { data: StatementAnalyticsData }) {
                 />
               </div>
               <span className="text-sm font-bold text-slate-800">{bank.bankName}</span>
+              {bank.includeInNetWorth === false && (
+                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">
+                  Titipan · di luar net worth
+                </span>
+              )}
             </div>
             <p className="text-lg font-bold text-slate-900 font-mono">
               {formatCurrency(bank.latestBalance)}

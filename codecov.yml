@@ -1,0 +1,23 @@
+# Codecov configuration.
+#
+# Only non-code artefacts are ignored: documentation, SQL migrations,
+# lockfiles, env examples, container/systemd definitions and tool config
+# have no executable lines for a coverage reporter to measure, yet
+# codecov/patch counted them as uncovered diff lines (PR #86: a new
+# service's README, migration, Dockerfile and 1,317-line lockfile swamped
+# the patch denominator). Application code (TypeScript/TSX under
+# frontend/ and backend/) is deliberately NOT ignored and must earn its
+# coverage through tests. Targets/thresholds are unchanged (Codecov
+# defaults: patch target is the project coverage).
+ignore:
+  - "**/*.md"
+  - "docs/**"
+  - "supabase/migrations/**"
+  - "**/package-lock.json"
+  - "**/pnpm-lock.yaml"
+  - "**/.env.example"
+  - "**/Dockerfile"
+  - "**/*.service.example"
+  - "**/.gitignore"
+  - "**/tsconfig.json"
+  - "**/package.json"

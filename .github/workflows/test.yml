@@ -58,6 +58,17 @@ jobs:
       run: pnpm test
       working-directory: frontend
 
+    # ADR-094 statement-reader backend: its tests/coverage were previously
+    # invisible to CI, so codecov/patch counted the whole service as
+    # uncovered. Run them here and upload under a separate flag below.
+    - name: Install statement-reader backend dependencies
+      run: npm ci
+      working-directory: backend/statement-reader-service
+
+    - name: Run statement-reader backend tests with coverage
+      run: npm run test:coverage
+      working-directory: backend/statement-reader-service
+
     - name: Run build with Bundle Analysis
       run: pnpm build
       working-directory: frontend
@@ -86,6 +97,15 @@ jobs:
         token: ${{ secrets.CODECOV_TOKEN }}
         files: frontend/coverage/lcov.info
         flags: frontend
+        fail_ci_if_error: true
+
+    - name: Upload statement-reader backend coverage to Codecov
+      if: github.actor != 'dependabot[bot]'
+      uses: codecov/codecov-action@v7
+      with:
+        token: ${{ secrets.CODECOV_TOKEN }}
+        files: backend/statement-reader-service/coverage/lcov.info
+        flags: backend
         fail_ci_if_error: true
 
 

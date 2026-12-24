@@ -9,7 +9,7 @@ import { ActionResponse } from '@/lib/actions/types'
 import { OpenAIBankStatementParser } from '@/lib/ocr/openai-parser'
 import { requireVaultSession, VaultGuardResult } from '@/lib/auth/vault-guard'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { OcrProcessingError, logOcrError, ocrErrorCode } from '@/lib/ocr/observability'
+import { logOcrError, ocrErrorCode } from '@/lib/ocr/observability'
 import {
   MAX_OCR_FILENAME_LENGTH,
   MAX_OCR_PROVIDER_TIMEOUT_MS,
@@ -19,6 +19,7 @@ import {
   detectSupportedMimeType,
 } from '@/lib/ocr/request-guards'
 import { createScanToken, verifyScanToken } from '@/lib/ocr/scan-token'
+import { extractAccountIdentity } from '@/lib/ocr/account-identity'
 
 const SCAN_FAILURE = 'Unable to process this document.'
 const REPARSE_FAILURE = 'Unable to re-scan this statement.'
@@ -57,6 +58,9 @@ const ocrResultSchema = z.object({
   statementPeriod: z.string().optional(),
   totalItems: z.number().optional(),
   bank: z.string().optional(),
+  accountId: z.string().uuid().nullable().optional(),
+  accountLast4: z.string().regex(/^\d{4}$/).nullable().optional(),
+  currency: z.string().regex(/^[A-Z]{3}$/).nullable().optional(),
   openingBalance: z.number().optional(),
   closingBalance: z.number().optional(),
   address: z.string().optional(),
@@ -323,7 +327,17 @@ export async function reparseBankStatementWithAI(input: unknown): Promise<Action
       return { success: false, error: REPARSE_FAILURE }
     }
 
-    return { success: true, data: { ...result, rawText } }
+    // Re-derive statement identity from the raw text and keep the account
+    // the user already picked; the AI reparse must not silently drop either.
+    return {
+      success: true,
+      data: {
+        ...result,
+        ...extractAccountIdentity(rawText),
+        accountId: currentResult.accountId ?? result.accountId ?? null,
+        rawText,
+      },
+    }
   } catch (error) {
     logOcrError('[OCR] re-scan failed', {
       operation: 'ocr_reparse',

@@ -105,6 +105,10 @@ export class SupabaseCashFlowRepository implements CashFlowRepository {
       query = query.eq('payment_method', options.payment_method)
     }
 
+    if (options?.account_id && options.account_id !== 'all') {
+      query = query.eq('account_id', options.account_id)
+    }
+
     if (options?.source && options.source !== 'all') {
       if (options.source === 'receipt') {
         query = query.not('receipt_id', 'is', null)
@@ -134,7 +138,7 @@ export class SupabaseCashFlowRepository implements CashFlowRepository {
     const validatedRange = parseDashboardRange(options?.range)
     let query = supabase
       .from('dashboard_cash_flow_entries')
-      .select('id,date,main_category,description,income,expense,payment_method')
+      .select('id,date,main_category,description,income,expense,payment_method,sub_category,account_id,transfer_group_id')
       .order('date', { ascending: false })
 
     query = this.applyDateFilters(query, { range: validatedRange, previous: options?.previous })
@@ -162,7 +166,7 @@ export class SupabaseCashFlowRepository implements CashFlowRepository {
     return data
   }
 
-  async create(data: Omit<Tables<'cash_flow'>, 'id' | 'created_at' | 'user_id' | 'source_item_id' | 'transaction_time'> & { source_item_id?: string | null; transaction_time?: string | null }): Promise<Tables<'cash_flow'>> {
+  async create(data: Omit<Tables<'cash_flow'>, 'id' | 'created_at' | 'user_id' | 'source_item_id' | 'transaction_time' | 'account_id' | 'counterpart_account_id' | 'transfer_group_id'> & { source_item_id?: string | null; transaction_time?: string | null; account_id?: string | null; counterpart_account_id?: string | null; transfer_group_id?: string | null }): Promise<Tables<'cash_flow'>> {
     const supabase = await createClient()
     const { data: insertedData, error } = await supabase
       .from('cash_flow')
