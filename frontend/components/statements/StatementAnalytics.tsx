@@ -278,7 +278,7 @@ function BalanceChart({ data }: { data: StatementAnalyticsData }) {
                 className={[
                   'min-h-11 min-w-11 lg:min-h-0 lg:min-w-0 px-3 py-1 rounded-md text-[10px] font-bold transition-all',
                   range === r
-                    ? 'bg-card shadow-sm text-indigo-700'
+                    ? 'bg-card shadow-sm text-indigo-700 dark:text-indigo-300'
                     : 'text-muted-foreground hover:text-foreground',
                 ].join(' ')}
               >
@@ -385,7 +385,7 @@ function TotalSaldoChart({ data }: { data: StatementAnalyticsData }) {
                 className={[
                   'min-h-11 min-w-11 lg:min-h-0 lg:min-w-0 px-3 py-1 rounded-md text-[10px] font-bold transition-all',
                   range === r
-                    ? 'bg-card shadow-sm text-indigo-700'
+                    ? 'bg-card shadow-sm text-indigo-700 dark:text-indigo-300'
                     : 'text-muted-foreground hover:text-foreground',
                 ].join(' ')}
               >
@@ -491,7 +491,7 @@ function BankSummaryGrid({ data }: { data: StatementAnalyticsData }) {
                 {bank.statementsCount} statement{bank.statementsCount !== 1 ? 's' : ''}
               </span>
               {bank.latestPeriod && (
-                <span className="text-[10px] text-indigo-500 font-semibold truncate ml-2">
+                <span className="text-[10px] text-indigo-600 dark:text-indigo-300 font-semibold truncate ml-2">
                   {bank.latestPeriod}
                 </span>
               )}
