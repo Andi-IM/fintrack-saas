@@ -1,3 +1,10 @@
+# [1.38.0-rc.28](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.27...v1.38.0-rc.28) (2026-12-24)
+
+
+### Features
+
+* **statements:** server-render analytics to remove skeleton-to-empty shift ([4848d11](https://github.com/Andi-IM/fintrack-saas/commit/4848d1137ce969212ee60ccce371b617620ca4db))
+
 # [1.38.0-rc.27](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.26...v1.38.0-rc.27) (2026-12-24)
 
 
