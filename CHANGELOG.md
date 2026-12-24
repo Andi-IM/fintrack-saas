@@ -1,3 +1,15 @@
+# [1.38.0-rc.18](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.17...v1.38.0-rc.18) (2026-12-24)
+
+
+### Bug Fixes
+
+* **receipts:** keep uploaded receipt on unknown save outcome ([46a2b1d](https://github.com/Andi-IM/fintrack-saas/commit/46a2b1d6c4ed37e34274d850b990209335ce9b8f)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+
+### Features
+
+* **db:** add scan request ledger for idempotent saves ([f3f78d1](https://github.com/Andi-IM/fintrack-saas/commit/f3f78d1176216ca442c7cddab166f734a3647e82)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
 # [1.38.0-rc.17](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.16...v1.38.0-rc.17) (2026-12-24)
 
 
