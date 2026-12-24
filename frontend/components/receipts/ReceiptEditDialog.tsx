@@ -33,6 +33,7 @@ import { AccountSelect } from '@/features/accounts/components/AccountSelect'
 import { getAccounts } from '@/features/accounts/actions/accounts'
 import type { Account } from '@/lib/repositories/types'
 import { logError } from '@/lib/logging/log-error'
+import { toast } from 'sonner'
 
 const receiptItemSchema = z.object({
   productName: z.string().min(1, 'Nama barang harus diisi'),
@@ -243,7 +244,7 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
       if (res.success) {
         onSuccess()
       } else {
-        alert(`Gagal memperbarui struk: ${res.error}`)
+        toast.error('Gagal memperbarui struk. Coba lagi.')
       }
     })
   }
@@ -259,7 +260,7 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
         onOpenChange(false)
         onSuccess()
       } else {
-        alert(`Gagal menghapus struk: ${res.error}`)
+        toast.error('Gagal menghapus struk. Coba lagi.')
       }
     })
   }

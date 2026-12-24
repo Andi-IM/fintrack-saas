@@ -18,6 +18,7 @@ import {
   ChevronRight
 } from 'lucide-react'
 const ReceiptEditDialog = lazy(() => import('./ReceiptEditDialog').then(m => ({ default: m.ReceiptEditDialog })))
+import { toast } from 'sonner'
 import { Card, CardContent } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Button } from "@/components/ui/button"
@@ -144,7 +145,7 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
         }
         router.refresh()
       } else {
-        alert(`Gagal menghapus struk: ${res.error}`)
+        toast.error('Gagal menghapus struk. Coba lagi.')
       }
     })
   }
@@ -215,7 +216,7 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
                 <CardContent className="p-4 space-y-3">
                   <div className="flex justify-between items-start">
                     <div>
-                      <h4 className="font-bold text-foreground text-sm line-clamp-1">{receipt.store_name}</h4>
+                      <h3 className="font-bold text-foreground text-sm line-clamp-1">{receipt.store_name}</h3>
                       <p className="text-[11px] text-muted-foreground mt-0.5">
                         {format(new Date(receipt.date), 'dd MMM yyyy, HH:mm')}
                       </p>
