@@ -138,17 +138,17 @@ export function BankStatementReviewForm({ accounts = [] }: { accounts?: Account[
   }
 
   return (
-    <div className="bg-white border border-emerald-100 rounded-xl p-0 overflow-hidden shadow-sm">
-      <div className="bg-emerald-50 px-4 py-3 border-b border-emerald-100 flex items-center justify-between">
+    <div className="bg-card text-card-foreground border border-border rounded-xl p-0 overflow-hidden shadow-sm">
+      <div className="bg-emerald-500/10 px-4 py-3 border-b border-border flex items-center justify-between">
         <div className="flex items-center gap-2">
           <CheckCircle2 className="w-5 h-5 text-emerald-500" />
-          <p className="text-sm font-bold text-emerald-800">Extraction Successful - Review & Edit</p>
+          <p className="text-sm font-bold text-emerald-700 dark:text-emerald-300">Extraction Successful - Review & Edit</p>
         </div>
         <Button
           type="button"
           variant="outline"
           size="sm"
-          className="h-8 border-emerald-200 bg-white text-emerald-700 hover:bg-emerald-100 hover:text-emerald-900"
+          className="h-8 border-emerald-500/30 bg-card text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10"
           onClick={handleReparseBankStatement}
           disabled={!canReparseBankStatement || isRescanning}
         >
@@ -158,7 +158,7 @@ export function BankStatementReviewForm({ accounts = [] }: { accounts?: Account[
       </div>
       <div className="p-4 space-y-4">
         {errorMessage && (
-          <div role="alert" className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
+          <div role="alert" className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-800 dark:text-amber-300">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
             <span>{errorMessage}</span>
           </div>
@@ -188,8 +188,8 @@ export function BankStatementReviewForm({ accounts = [] }: { accounts?: Account[
           </div>
 
           {suggestion.suggested && selectedAccountId !== suggestion.suggested.id && (
-            <div className="col-span-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2">
-              <p className="text-xs text-indigo-900">
+            <div className="col-span-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-3 py-2">
+              <p className="text-xs text-indigo-900 dark:text-indigo-200">
                 Saran akun: <strong>{suggestion.suggested.display_name}</strong>
                 {suggestion.suggested.account_last4 ? ` •••• ${suggestion.suggested.account_last4}` : ''}
                 {' — '}{suggestion.reason}
@@ -207,9 +207,9 @@ export function BankStatementReviewForm({ accounts = [] }: { accounts?: Account[
           )}
 
           {!suggestion.suggested && !selectedAccountId && (
-            <div className="col-span-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 space-y-3">
+            <div className="col-span-2 rounded-lg border border-border bg-muted/50 px-3 py-2 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs text-slate-700">{suggestion.reason}</p>
+                <p className="text-xs text-muted-foreground">{suggestion.reason}</p>
                 {!showCreateAccount && (
                   <Button
                     type="button"
@@ -270,7 +270,7 @@ export function BankStatementReviewForm({ accounts = [] }: { accounts?: Account[
                         aria-label="Mata Uang Akun Baru"
                         value={draftCurrency}
                         onChange={(e) => setDraft((prev) => ({ ...prev, currency: e.target.value }))}
-                        className="h-8 w-full text-xs font-bold rounded-md border border-slate-200 bg-white px-2 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                        className="h-8 w-full text-xs font-bold rounded-md border border-input bg-background text-foreground px-2 focus:outline-none focus:ring-1 focus:ring-indigo-500"
                         disabled={isCreatingAccount || isRescanning}
                       >
                         <option value="IDR">IDR</option>
@@ -355,9 +355,9 @@ export function BankStatementReviewForm({ accounts = [] }: { accounts?: Account[
           </div>
         </div>
 
-        <div className="bg-slate-50 rounded-lg p-2 space-y-2 border border-slate-100 max-h-[220px] overflow-y-auto shadow-inner">
+        <div className="bg-muted/50 rounded-lg p-2 space-y-2 border border-border max-h-[220px] overflow-y-auto shadow-inner">
           {(scanResult.items || []).map((item, i) => isBankTransaction(item) && (
-            <div key={i} className="bg-white p-2 rounded border border-slate-200 shadow-sm space-y-2 transition-all hover:border-indigo-200">
+            <div key={i} className="bg-card text-card-foreground p-2 rounded border border-border shadow-sm space-y-2 transition-all hover:border-primary/40">
               <div className="flex gap-2 items-center">
                 <Input
                   aria-label={`Nama transaksi bank ${i + 1}`}
@@ -370,7 +370,7 @@ export function BankStatementReviewForm({ accounts = [] }: { accounts?: Account[
                   aria-label="Transaction Type"
                   value={item.type}
                   onChange={(e) => updateScanResultItem(i, 'type', e.target.value)}
-                  className={cn("h-7 w-20 text-[10px] font-bold rounded-md border border-slate-200 bg-white px-1 focus:outline-none focus:ring-1 focus:ring-indigo-500", item.type === 'income' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400')}
+                  className={cn("h-7 w-20 text-[10px] font-bold rounded-md border border-input bg-background text-foreground px-1 focus:outline-none focus:ring-1 focus:ring-indigo-500", item.type === 'income' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400')}
                   disabled={isRescanning}
                 >
                   <option value="income">INCOME</option>
@@ -400,7 +400,7 @@ export function BankStatementReviewForm({ accounts = [] }: { accounts?: Account[
                     removeItemAmountError(i)
                     deleteScanResultItem(i)
                   }}
-                  className="p-1.5 text-muted-foreground hover:text-rose-500 hover:bg-rose-50 rounded transition-colors"
+                  className="p-1.5 text-muted-foreground hover:text-rose-500 hover:bg-rose-500/100/10 rounded transition-colors"
                   aria-label="Hapus transaksi ini"
                   disabled={isRescanning}
                 >

@@ -17,7 +17,7 @@ export function ScanProgressIndicator({
     // stays indeterminate instead of animating an invented percentage.
     return (
       <div
-        className="bg-white border border-indigo-100 rounded-xl p-6 text-center space-y-4 shadow-sm"
+        className="bg-card text-card-foreground border border-border rounded-xl p-6 text-center space-y-4 shadow-sm"
         role="status"
         aria-live="polite"
         aria-label="Uploading and extracting document"
@@ -29,8 +29,8 @@ export function ScanProgressIndicator({
           </svg>
         </div>
         <div>
-          <p className="text-sm font-bold text-slate-800">Uploading and extracting…</p>
-          <p className="text-xs text-slate-500 mt-1">Our AI is extracting relevant financial data</p>
+          <p className="text-sm font-bold text-foreground">Uploading and extracting…</p>
+          <p className="text-xs text-muted-foreground mt-1">Our AI is extracting relevant financial data</p>
         </div>
       </div>
     )
@@ -39,20 +39,20 @@ export function ScanProgressIndicator({
   if (scanStatus === 'error') {
     return (
       <div 
-        className="bg-rose-50 border border-rose-100 rounded-xl p-6 text-center space-y-4 shadow-sm"
+        className="bg-rose-500/10 border border-rose-500/20 rounded-xl p-6 text-center space-y-4 shadow-sm"
         role="alert"
         aria-live="assertive"
       >
-        <div className="bg-rose-100 w-12 h-12 rounded-full flex items-center justify-center mx-auto text-rose-700 dark:text-rose-400">
+        <div className="bg-rose-500/10 w-12 h-12 rounded-full flex items-center justify-center mx-auto text-rose-700 dark:text-rose-400">
           <AlertCircle className="w-6 h-6" aria-hidden="true" />
         </div>
         <div>
-          <p className="text-sm font-bold text-slate-800">Processing Failed</p>
+          <p className="text-sm font-bold text-foreground">Processing Failed</p>
           <p className="text-xs text-rose-700 dark:text-rose-400/90 mt-2 break-words leading-relaxed">{errorMessage}</p>
         </div>
         <Button
           variant="outline"
-          className="w-full font-bold h-10 border-rose-200 text-rose-700 hover:bg-rose-50"
+          className="w-full font-bold h-10 border-rose-500/30 text-rose-700 hover:bg-rose-500/100/10"
           onClick={onRetry}
         >
           Try Again

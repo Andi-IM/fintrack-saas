@@ -58,11 +58,11 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
     : []
 
   return (
-    <div className="bg-white border border-emerald-100 rounded-xl p-0 overflow-hidden shadow-sm">
-      <div className="bg-emerald-50 px-4 py-3 border-b border-emerald-100 flex items-center justify-between">
+    <div className="bg-card text-card-foreground border border-border rounded-xl p-0 overflow-hidden shadow-sm">
+      <div className="bg-emerald-500/10 px-4 py-3 border-b border-border flex items-center justify-between">
         <div className="flex items-center gap-2">
           <CheckCircle2 className="w-5 h-5 text-emerald-500" />
-          <p className="text-sm font-bold text-emerald-800">Extraction Successful - Review & Edit</p>
+          <p className="text-sm font-bold text-emerald-700 dark:text-emerald-300">Extraction Successful - Review & Edit</p>
         </div>
       </div>
       <div className="p-4 space-y-4">
@@ -86,7 +86,7 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
               aria-label="Receipt Type"
               value={scanResult.type || 'shopping'}
               onChange={(e) => updateScanResultField('type', e.target.value as 'shopping' | 'atm')}
-              className="h-8 w-full text-xs font-bold rounded-md border border-slate-200 bg-white px-2 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              className="h-8 w-full text-xs font-bold rounded-md border border-input bg-background text-foreground px-2 focus:outline-none focus:ring-1 focus:ring-indigo-500"
             >
               <option value="shopping">Belanja (Shopping)</option>
               <option value="atm">ATM (Withdrawal/Deposit)</option>
@@ -143,7 +143,7 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
                   aria-label="Transaction Type"
                   value={scanResult.transactionType || 'withdrawal'}
                   onChange={(e) => updateScanResultField('transactionType', e.target.value as any)}
-                  className="h-8 w-full text-xs font-bold rounded-md border border-slate-200 bg-white px-2 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                  className="h-8 w-full text-xs font-bold rounded-md border border-input bg-background text-foreground px-2 focus:outline-none focus:ring-1 focus:ring-indigo-500"
                 >
                   <option value="withdrawal">Penarikan (Withdrawal)</option>
                   <option value="deposit">Setoran (Deposit)</option>
@@ -228,12 +228,12 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
         </div>
 
         {(scanResult.type || 'shopping') !== 'atm' && (
-          <div className="bg-slate-50 rounded-lg p-3 space-y-2 border border-slate-100 max-h-none overflow-y-visible sm:max-h-[200px] sm:overflow-y-auto overflow-x-hidden shadow-inner">
+          <div className="bg-muted/50 rounded-lg p-3 space-y-2 border border-border max-h-none overflow-y-visible sm:max-h-[200px] sm:overflow-y-auto overflow-x-hidden shadow-inner">
             <div className="flex items-center justify-between">
               <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Identified Items</p>
               <button
                 onClick={() => addScanResultItem()}
-                className="flex items-center gap-1 text-[10px] font-bold text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 px-2 py-0.5 rounded transition-colors"
+                className="flex items-center gap-1 text-[10px] font-bold text-indigo-600 hover:text-indigo-800 hover:bg-indigo-500/100/10 px-2 py-0.5 rounded transition-colors"
                 aria-label="Tambah item baru"
               >
                 <Plus className="w-3 h-3" />
@@ -244,7 +244,7 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
                receiptItems.map((item, i) => (
                  <div
                    key={i}
-                   className="flex flex-col gap-2 p-2.5 bg-white rounded-xl border border-slate-200/60 shadow-sm sm:flex-row sm:items-center sm:gap-2 sm:p-0 sm:bg-transparent sm:border-none sm:shadow-none sm:border-b sm:border-slate-200 sm:border-dashed sm:pb-2 sm:last:border-0 sm:last:pb-0"
+                   className="flex flex-col gap-2 p-2.5 bg-card text-card-foreground rounded-xl border border-border shadow-sm sm:flex-row sm:items-center sm:gap-2 sm:p-0 sm:bg-transparent sm:border-none sm:shadow-none sm:border-b sm:border-border sm:border-dashed sm:pb-2 sm:last:border-0 sm:last:pb-0"
                  >
                    {/* Row 1: Product Name and Delete button */}
                    <div className="flex items-center gap-2 w-full sm:flex-1">
@@ -252,7 +252,7 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
                        aria-label={`Nama produk item ${i + 1}`}
                        value={item.name}
                        onChange={(e) => updateScanResultItem(i, 'name', e.target.value)}
-                       className="h-8 text-xs flex-1 bg-slate-50 border-slate-200 focus-visible:ring-1 sm:h-7 sm:text-[11px] sm:bg-transparent sm:border-none rounded-lg"
+                       className="h-8 text-xs flex-1 bg-muted/50 border-border focus-visible:ring-1 sm:h-7 sm:text-[11px] sm:bg-transparent sm:border-none rounded-lg"
                        placeholder="Nama produk"
                      />
                      <button
@@ -260,7 +260,7 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
                          removeItemPriceError(i)
                          deleteScanResultItem(i)
                        }}
-                       className="p-1.5 text-muted-foreground hover:text-rose-500 hover:bg-rose-50 rounded-lg transition-colors sm:p-1"
+                       className="p-1.5 text-muted-foreground hover:text-rose-500 hover:bg-rose-500/100/10 rounded-lg transition-colors sm:p-1"
                        aria-label="Hapus item ini"
                      >
                        <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
@@ -283,7 +283,7 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
                            updateScanResultItem(i, 'price', price)
                            updateScanResultItem(i, 'amount', qty * price)
                          }}
-                         className="h-8 text-xs w-full text-center bg-slate-50 border-slate-200 focus-visible:ring-1 font-mono sm:h-7 sm:text-[11px] sm:w-12 sm:bg-transparent sm:border-none rounded-lg"
+                         className="h-8 text-xs w-full text-center bg-muted/50 border-border focus-visible:ring-1 font-mono sm:h-7 sm:text-[11px] sm:w-12 sm:bg-transparent sm:border-none rounded-lg"
                          placeholder="Qty"
                        />
                        <span className="text-muted-foreground text-[10px] px-0.5 hidden sm:inline">×</span>
@@ -310,11 +310,11 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
                      </div>
                    </div>
 
-                   <div className="flex items-center justify-between w-full border-t border-slate-100 pt-1.5 mt-0.5 sm:w-auto sm:border-none sm:pt-0 sm:mt-0 sm:justify-end">
+                   <div className="flex items-center justify-between w-full border-t border-border pt-1.5 mt-0.5 sm:w-auto sm:border-none sm:pt-0 sm:mt-0 sm:justify-end">
                      <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider sm:hidden">TOTAL</span>
                      <span
                        aria-label={`Subtotal item ${i + 1}`}
-                       className="text-xs font-bold text-slate-700 font-mono w-20 text-right px-1 sm:text-[11px] sm:text-slate-600 sm:font-bold"
+                       className="text-xs font-bold text-muted-foreground font-mono w-20 text-right px-1 sm:text-[11px] sm:text-muted-foreground sm:font-bold"
                      >
                        {(item.amount || 0).toLocaleString('id-ID')}
                      </span>
