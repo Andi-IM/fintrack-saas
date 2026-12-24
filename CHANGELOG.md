@@ -1,3 +1,10 @@
+# [1.38.0-rc.12](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.11...v1.38.0-rc.12) (2026-12-24)
+
+
+### Bug Fixes
+
+* **statements:** show safe toast errors instead of native alert ([74b8c79](https://github.com/Andi-IM/fintrack-saas/commit/74b8c79cab2ec9755e12dcb5b94321f6092c9869)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
 # [1.38.0-rc.11](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.10...v1.38.0-rc.11) (2026-12-24)
 
 
