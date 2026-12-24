@@ -1,3 +1,12 @@
+# [1.36.0](https://github.com/Andi-IM/fintrack-saas/compare/v1.35.0...v1.36.0) (2026-12-24)
+
+
+### Features
+
+* **accounts:** add account management and selectors ([61073a8](https://github.com/Andi-IM/fintrack-saas/commit/61073a8dc26798ff156479ef886e6649cdd4a719))
+* **accounts:** add unified accounts entity schema ([e79b555](https://github.com/Andi-IM/fintrack-saas/commit/e79b555a2a00c43b6a8c4beea136443a4a0c8a46))
+* **mcp:** add account tools and account links ([4e109e0](https://github.com/Andi-IM/fintrack-saas/commit/4e109e0b665a2d81df4bdd9d1b81711c87bdd167))
+
 # [1.35.0](https://github.com/Andi-IM/fintrack-saas/compare/v1.34.1...v1.35.0) (2026-12-23)
 
 
