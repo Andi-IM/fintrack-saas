@@ -196,7 +196,7 @@ describe('statements server actions', () => {
 
     it('saves statement successfully when no existing statements exist', async () => {
       mockRepo.checkExistingForAccount = vi.fn().mockResolvedValue([])
-      mockRepo.save = vi.fn().mockResolvedValue({ id: 'stmt-new' })
+      mockRepo.save = vi.fn().mockResolvedValue({ id: 'stmt-new', replacedFilePaths: [] })
 
       const result = await saveBankStatement(validSave)
       expect(result.success).toBe(true)
@@ -222,7 +222,7 @@ describe('statements server actions', () => {
       ])
       mockRepo.delete = vi.fn().mockResolvedValue(undefined)
       mockRepo.removeFile = vi.fn().mockResolvedValue(undefined)
-      mockRepo.save = vi.fn().mockResolvedValue({ id: 'stmt-new' })
+      mockRepo.save = vi.fn().mockResolvedValue({ id: 'stmt-new', replacedFilePaths: ['old_file.pdf'] })
 
       const supersetSave = {
         ...validSave,
@@ -231,12 +231,12 @@ describe('statements server actions', () => {
 
       const result = await saveBankStatement(supersetSave)
       expect(result.success).toBe(true)
-      // The replaced row is deleted atomically inside the save transaction;
-      // its file is removed only after that commit succeeds.
+      // The covered rows are deleted atomically inside the save RPC; the RPC reports
+      // the files left unreferenced, and those are removed only after the commit.
       expect(mockRepo.delete).not.toHaveBeenCalled()
       expect(mockRepo.save).toHaveBeenCalledWith(expect.objectContaining({
         requestId: REQUEST_ID,
-        replaceStatementIds: ['existing'],
+        coverage: { start: '2026-05-01', end: '2026-07-01' },
       }))
       expect(mockRepo.removeFile).toHaveBeenCalledWith('old_file.pdf')
     })
@@ -246,7 +246,7 @@ describe('statements server actions', () => {
         { id: 'existing', statement_period: 'Jun 2026', file_path: 'old_file.pdf' } as any,
       ])
       mockRepo.removeFile = vi.fn().mockRejectedValue(new Error('storage down'))
-      mockRepo.save = vi.fn().mockResolvedValue({ id: 'stmt-new' })
+      mockRepo.save = vi.fn().mockResolvedValue({ id: 'stmt-new', replacedFilePaths: ['old_file.pdf'] })
 
       const result = await saveBankStatement({
         ...validSave,
@@ -281,7 +281,7 @@ describe('statements server actions', () => {
           request_id: REQUEST_ID,
         } as any,
       ])
-      mockRepo.save = vi.fn().mockResolvedValue({ id: 'stmt-prior' })
+      mockRepo.save = vi.fn().mockResolvedValue({ id: 'stmt-prior', replacedFilePaths: [] })
 
       const result = await saveBankStatement(validSave)
       expect(result.success).toBe(true)
@@ -309,10 +309,11 @@ describe('statements server actions', () => {
       expect(mockRepo.save).toHaveBeenCalledTimes(1)
     })
 
-    it('blocks overlap periods', async () => {
+    it('passes the coverage range of an overlapping period to the RPC', async () => {
       mockRepo.checkExistingForAccount = vi.fn().mockResolvedValue([
         { id: 'existing', statement_period: 'May 2026 - Jun 2026', file_path: 'file.pdf' } as any,
       ])
+      mockRepo.save = vi.fn().mockResolvedValue({ id: 'stmt-new', replacedFilePaths: [] })
 
       const overlapSave = {
         ...validSave,
@@ -320,8 +321,10 @@ describe('statements server actions', () => {
       }
 
       const result = await saveBankStatement(overlapSave)
-      expect(result.success).toBe(false)
-      expect((result as any).error).toContain('tumpang tindih dengan laporan periode')
+      expect(result.success).toBe(true)
+      expect(mockRepo.save).toHaveBeenCalledWith(expect.objectContaining({
+        coverage: { start: '2026-06-01', end: '2026-07-01' },
+      }))
     })
 
     it('rejects unparseable statement periods before saving', async () => {
@@ -729,7 +732,7 @@ describe('statements server actions', () => {
     })
 
     it('saves a statement against a selected bank account', async () => {
-      mockRepo.save = vi.fn().mockResolvedValue({ id: 'stmt-new' })
+      mockRepo.save = vi.fn().mockResolvedValue({ id: 'stmt-new', replacedFilePaths: [] })
       const file = new File(['statement'], 'statement.pdf', { type: 'application/pdf' })
 
       const result = await saveBankStatement({

@@ -121,6 +121,22 @@ export function getPeriodRange(period: string | null | undefined): StatementPeri
   return null
 }
 
+export function getStatementCoverage(
+  period: string
+): { start: StatementPeriodDate; end: StatementPeriodDate } | null {
+  const range = getPeriodRange(period)
+  if (!range) return null
+  return {
+    start: periodValueToDate(range.startVal),
+    end: periodValueToDate(range.endVal),
+  }
+}
+
+function periodValueToDate(value: number): StatementPeriodDate {
+  const year = Math.floor((value - 1) / 12)
+  return toPeriodDate({ year, month: value - year * 12 })
+}
+
 export function normalizeStatementPeriodToDate(period: string): StatementPeriodDate | null {
   const dayMonthYear = parseDayMonthYear(period)
   if (dayMonthYear) return toPeriodDate(dayMonthYear)

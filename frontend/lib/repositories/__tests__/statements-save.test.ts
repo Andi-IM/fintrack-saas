@@ -97,7 +97,7 @@ describe('SupabaseStatementsRepository.save', () => {
   })
 
   it('removes the uploaded object when the RPC fails so no orphan file remains', async () => {
-    mocks.rpc.mockResolvedValue({ data: null, error: { message: 'insert failed' } })
+    mocks.rpc.mockResolvedValue({ data: null, error: { message: 'insert failed', code: '23514' } })
     const repo = new SupabaseStatementsRepository()
 
     await expect(

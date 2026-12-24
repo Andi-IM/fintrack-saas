@@ -63,6 +63,7 @@ export interface StatementRepository {
     closingBalance,
     items,
     file,
+    coverage,
   }: {
     accountId?: string | null
     bankName: string
@@ -71,7 +72,9 @@ export interface StatementRepository {
     closingBalance: number | null
     items: any[]
     file: File
-  }): Promise<{ id: string }>
+    requestId?: string
+    coverage?: { start: StatementPeriodDate; end: StatementPeriodDate }
+  }): Promise<{ id: string; replacedFilePaths?: string[] }>
 
   insertItems(items: any[]): Promise<void>
   deleteItem(itemId: string): Promise<Tables<'bank_statement_items'> | null>
