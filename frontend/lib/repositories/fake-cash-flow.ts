@@ -68,6 +68,10 @@ export class FakeCashFlowRepository implements CashFlowRepository {
       results = results.filter(cf => cf.payment_method === options.payment_method)
     }
 
+    if (options?.account_id && options.account_id !== 'all') {
+      results = results.filter(cf => cf.account_id === options.account_id)
+    }
+
     if (options?.source && options.source !== 'all') {
       if (options.source === 'receipt') {
         results = results.filter(tx => tx.receipt_id !== null)
@@ -96,7 +100,7 @@ export class FakeCashFlowRepository implements CashFlowRepository {
     return db.cashFlows.find(cf => cf.id === id) || null
   }
 
-  async create(data: Omit<Tables<'cash_flow'>, 'id' | 'created_at' | 'user_id' | 'source_item_id' | 'transaction_time'> & { source_item_id?: string | null; transaction_time?: string | null }): Promise<Tables<'cash_flow'>> {
+  async create(data: Omit<Tables<'cash_flow'>, 'id' | 'created_at' | 'user_id' | 'source_item_id' | 'transaction_time' | 'account_id' | 'counterpart_account_id' | 'transfer_group_id'> & { source_item_id?: string | null; transaction_time?: string | null; account_id?: string | null; counterpart_account_id?: string | null; transfer_group_id?: string | null }): Promise<Tables<'cash_flow'>> {
     const newEntry: Tables<'cash_flow'> = {
       id: `cf-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
       date: data.date,
@@ -107,6 +111,9 @@ export class FakeCashFlowRepository implements CashFlowRepository {
       income: data.income,
       expense: data.expense,
       payment_method: data.payment_method,
+      account_id: data.account_id ?? null,
+      counterpart_account_id: data.counterpart_account_id ?? null,
+      transfer_group_id: data.transfer_group_id ?? null,
       receipt_id: data.receipt_id,
       source_item_id: data.source_item_id ?? null,
       created_at: new Date().toISOString(),

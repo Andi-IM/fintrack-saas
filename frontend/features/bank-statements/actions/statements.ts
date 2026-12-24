@@ -3,6 +3,8 @@
 import { z } from 'zod'
 import { invalidateCache } from '@/lib/cache'
 import { getStatementRepository } from '@/lib/repositories/statements'
+import { getAccountRepository } from '@/lib/repositories/accounts'
+import { Account } from '@/lib/repositories/types'
 import { Tables } from '@/lib/database.types'
 import { ActionResponse } from '@/lib/actions/types'
 import {
@@ -15,13 +17,38 @@ export type BankStatementWithItems = Tables<'bank_statements'> & {
   bank_statement_items: Tables<'bank_statement_items'>[]
 }
 
+function accountGroupLabel(account: Account | undefined, fallback: string): string {
+  if (!account) return fallback
+  const suffix = [
+    account.account_last4 ? `•••• ${account.account_last4}` : null,
+    account.currency !== 'IDR' ? account.currency : null,
+  ].filter(Boolean).join(' · ')
+  return suffix ? `${account.display_name} (${suffix})` : account.display_name
+}
+
+async function getAccountsById(): Promise<Map<string, Account>> {
+  try {
+    const accounts = await getAccountRepository().findAll({ status: 'all' })
+    return new Map(accounts.map((account) => [account.id, account]))
+  } catch (error) {
+    console.error('Error fetching accounts for statements:', error)
+    return new Map()
+  }
+}
+
 export async function getGroupedBankStatements(): Promise<ActionResponse<Record<string, BankStatementWithItems[]>>> {
   const repo = getStatementRepository()
   try {
-    const statements = await repo.findAllWithItems()
+    const [statements, accountsById] = await Promise.all([
+      repo.findAllWithItems(),
+      getAccountsById(),
+    ])
 
     const grouped = (statements || []).reduce((acc: Record<string, BankStatementWithItems[]>, statement) => {
-      const bank = statement.bank_name
+      const bank = accountGroupLabel(
+        statement.account_id ? accountsById.get(statement.account_id) : undefined,
+        statement.bank_name
+      )
       if (!acc[bank]) acc[bank] = []
       acc[bank].push(statement as BankStatementWithItems)
       return acc
@@ -83,6 +110,7 @@ export async function deleteBankStatement(id: string, filePath: string): Promise
 }
 
 const saveStatementSchema = z.object({
+  accountId: z.string().uuid().optional().nullable(),
   bankName: z.string().min(1, 'Bank name is required'),
   statementPeriod: z.string().min(1, 'Statement period is required')
     .refine((period) => normalizeStatementPeriodToDate(period) !== null, 'Statement period must include a valid month and year'),
@@ -116,6 +144,10 @@ function compareRanges(
 
 export interface BankAnalyticsSummary {
   bankName: string
+  accountId?: string | null
+  currency?: string
+  ownership?: Account['ownership']
+  includeInNetWorth?: boolean
   latestBalance: number
   latestPeriod: string
   statementsCount: number
@@ -149,7 +181,10 @@ export interface StatementAnalytics {
 export async function getStatementAnalytics(): Promise<ActionResponse<StatementAnalytics>> {
   const repo = getStatementRepository()
 
-  const statements = await repo.findAllWithItems()
+  const [statements, accountsById] = await Promise.all([
+    repo.findAllWithItems(),
+    getAccountsById(),
+  ])
 
   if (!statements || statements.length === 0) {
     return {
@@ -166,8 +201,9 @@ export async function getStatementAnalytics(): Promise<ActionResponse<StatementA
 
   const typedStatements = statements as BankStatementWithItems[]
   const grouped = typedStatements.reduce((acc, s) => {
-    if (!acc[s.bank_name]) acc[s.bank_name] = []
-    acc[s.bank_name].push(s)
+    const key = s.account_id ? `account:${s.account_id}` : `legacy:${s.bank_name}`
+    if (!acc[key]) acc[key] = []
+    acc[key].push(s)
     return acc
   }, {} as Record<string, BankStatementWithItems[]>)
 
@@ -176,7 +212,10 @@ export async function getStatementAnalytics(): Promise<ActionResponse<StatementA
   let totalIncome = 0
   let totalExpense = 0
 
-  for (const [bankName, stmts] of Object.entries(grouped)) {
+  for (const [groupKey, stmts] of Object.entries(grouped)) {
+    const accountId = groupKey.startsWith('account:') ? groupKey.slice('account:'.length) : null
+    const account = accountId ? accountsById.get(accountId) : undefined
+    const bankName = accountGroupLabel(account, stmts[0]?.bank_name || 'Bank')
     const withRange = stmts.map(s => ({ ...s, range: getPeriodRange(s.statement_period) }))
 
     const sortedAsc = [...withRange].sort((a, b) => {
@@ -204,6 +243,10 @@ export async function getStatementAnalytics(): Promise<ActionResponse<StatementA
 
     bankSummaries.push({
       bankName,
+      accountId,
+      currency: account?.currency ?? 'IDR',
+      ownership: account?.ownership ?? 'own',
+      includeInNetWorth: account?.include_in_net_worth ?? true,
       latestBalance: latest.closing_balance || 0,
       latestPeriod: formatStatementPeriodLabel(latest.statement_period),
       statementsCount: stmts.length,
@@ -270,7 +313,7 @@ export async function getStatementAnalytics(): Promise<ActionResponse<StatementA
   return {
     success: true,
     data: {
-      netWorth: bankSummaries.reduce((sum, b) => sum + b.latestBalance, 0),
+      netWorth: bankSummaries.reduce((sum, b) => sum + (b.includeInNetWorth === false ? 0 : b.latestBalance), 0),
       totalIncome,
       totalExpense,
       bankSummaries,
@@ -280,6 +323,7 @@ export async function getStatementAnalytics(): Promise<ActionResponse<StatementA
 }
 
 export async function saveBankStatement({
+  accountId,
   bankName,
   statementPeriod,
   openingBalance,
@@ -288,6 +332,7 @@ export async function saveBankStatement({
   file,
 }: SaveStatementInput): Promise<ActionResponse<{ statementId: string }>> {
   const parsed = saveStatementSchema.safeParse({
+    accountId,
     bankName,
     statementPeriod,
     openingBalance,
@@ -304,7 +349,17 @@ export async function saveBankStatement({
 
   const repo = getStatementRepository()
   try {
-    const existingStatements = await repo.checkExistingForBank(bankName)
+    let resolvedBankName = bankName
+    if (accountId) {
+      const account = await getAccountRepository().findById(accountId)
+      if (!account) return { success: false, error: 'Akun bank tidak ditemukan atau bukan milik pengguna' }
+      if (account.type !== 'bank') return { success: false, error: 'Statement hanya dapat dikaitkan ke akun bank' }
+      if (account.status !== 'active') return { success: false, error: 'Akun bank sudah diarsipkan' }
+      resolvedBankName = account.display_name
+    }
+    const existingStatements = accountId
+      ? await repo.checkExistingForAccount(accountId)
+      : await repo.checkExistingForBank(resolvedBankName)
     const normalizedStatementPeriod = normalizeStatementPeriodToDate(statementPeriod)!
 
     const newRange = getPeriodRange(statementPeriod)
@@ -316,7 +371,7 @@ export async function saveBankStatement({
           const relation = compareRanges(newRange, oldRange)
 
           if (relation === 'subset_or_duplicate') {
-            return { success: false, error: `Laporan mutasi untuk ${bankName} dengan periode ${formatStatementPeriodLabel(statementPeriod)} sudah tercakup oleh laporan periode ${formatStatementPeriodLabel(existing.statement_period)} yang diunggah sebelumnya.` }
+            return { success: false, error: `Laporan mutasi untuk ${resolvedBankName} dengan periode ${formatStatementPeriodLabel(statementPeriod)} sudah tercakup oleh laporan periode ${formatStatementPeriodLabel(existing.statement_period)} yang diunggah sebelumnya.` }
           } else if (relation === 'superset') {
             console.log(`Replacing existing statement ${existing.id} (${formatStatementPeriodLabel(existing.statement_period)}) with new statement (${formatStatementPeriodLabel(statementPeriod)})`)
             await repo.delete(existing.id, existing.file_path)
@@ -326,14 +381,15 @@ export async function saveBankStatement({
           }
         } else {
           if (existing.statement_period === normalizedStatementPeriod) {
-            return { success: false, error: `Laporan mutasi untuk ${bankName} dengan periode ${formatStatementPeriodLabel(statementPeriod)} sudah pernah diunggah sebelumnya.` }
+            return { success: false, error: `Laporan mutasi untuk ${resolvedBankName} dengan periode ${formatStatementPeriodLabel(statementPeriod)} sudah pernah diunggah sebelumnya.` }
           }
         }
       }
     }
 
     const statement = await repo.save({
-      bankName,
+      accountId: accountId ?? null,
+      bankName: resolvedBankName,
       statementPeriod: normalizedStatementPeriod,
       openingBalance: openingBalance ?? 0,
       closingBalance: closingBalance ?? 0,

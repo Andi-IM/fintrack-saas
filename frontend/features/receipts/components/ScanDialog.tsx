@@ -13,8 +13,9 @@ import { ScanProgressIndicator } from './ScanProgressIndicator'
 import { ReceiptReviewForm } from './ReceiptReviewForm'
 import { BankStatementReviewForm } from './BankStatementReviewForm'
 import { cn } from '@/lib/utils'
+import { Account } from '@/lib/repositories/types'
 
-export function ScanDialog({ scanContext }: { scanContext: 'Receipt' | 'BankStatement' }) {
+export function ScanDialog({ scanContext, accounts = [] }: { scanContext: 'Receipt' | 'BankStatement'; accounts?: Account[] }) {
   const {
     fileToScan,
     scanStatus,
@@ -207,7 +208,7 @@ export function ScanDialog({ scanContext }: { scanContext: 'Receipt' | 'BankStat
         )}
 
         {scanStatus === 'success' && scanResult && (
-          scanContext === 'Receipt' ? <ReceiptReviewForm /> : <BankStatementReviewForm />
+          scanContext === 'Receipt' ? <ReceiptReviewForm accounts={accounts} /> : <BankStatementReviewForm accounts={accounts.filter((account) => account.type === 'bank')} />
         )}
       </CardContent>
     </Card>

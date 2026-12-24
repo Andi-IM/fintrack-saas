@@ -14,6 +14,69 @@ export type Database = {
   }
   public: {
     Tables: {
+      accounts: {
+        Row: {
+          account_last4: string | null
+          created_at: string
+          currency: string
+          display_name: string
+          id: string
+          include_in_net_worth: boolean
+          institution_name: string | null
+          is_default: boolean
+          metadata: Json
+          opening_balance: number
+          opening_balance_at: string
+          owner_label: string | null
+          ownership: string
+          sort_order: number
+          status: string
+          type: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          account_last4?: string | null
+          created_at?: string
+          currency?: string
+          display_name: string
+          id?: string
+          include_in_net_worth?: boolean
+          institution_name?: string | null
+          is_default?: boolean
+          metadata?: Json
+          opening_balance?: number
+          opening_balance_at?: string
+          owner_label?: string | null
+          ownership?: string
+          sort_order?: number
+          status?: string
+          type: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          account_last4?: string | null
+          created_at?: string
+          currency?: string
+          display_name?: string
+          id?: string
+          include_in_net_worth?: boolean
+          institution_name?: string | null
+          is_default?: boolean
+          metadata?: Json
+          opening_balance?: number
+          opening_balance_at?: string
+          owner_label?: string | null
+          ownership?: string
+          sort_order?: number
+          status?: string
+          type?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       api_keys: {
         Row: {
           created_at: string
@@ -119,6 +182,7 @@ export type Database = {
       }
       bank_statements: {
         Row: {
+          account_id: string | null
           bank_name: string
           closing_balance: number | null
           created_at: string | null
@@ -131,6 +195,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          account_id?: string | null
           bank_name: string
           closing_balance?: number | null
           created_at?: string | null
@@ -143,6 +208,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          account_id?: string | null
           bank_name?: string
           closing_balance?: number | null
           created_at?: string | null
@@ -154,10 +220,20 @@ export type Database = {
           total_items?: number | null
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "bank_statements_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       cash_flow: {
         Row: {
+          account_id: string | null
+          counterpart_account_id: string | null
           created_at: string | null
           date: string
           description: string | null
@@ -170,9 +246,12 @@ export type Database = {
           source_item_id: string | null
           sub_category: string | null
           transaction_time: string | null
+          transfer_group_id: string | null
           user_id: string
         }
         Insert: {
+          account_id?: string | null
+          counterpart_account_id?: string | null
           created_at?: string | null
           date?: string
           description?: string | null
@@ -185,9 +264,12 @@ export type Database = {
           source_item_id?: string | null
           sub_category?: string | null
           transaction_time?: string | null
+          transfer_group_id?: string | null
           user_id: string
         }
         Update: {
+          account_id?: string | null
+          counterpart_account_id?: string | null
           created_at?: string | null
           date?: string
           description?: string | null
@@ -200,9 +282,24 @@ export type Database = {
           source_item_id?: string | null
           sub_category?: string | null
           transaction_time?: string | null
+          transfer_group_id?: string | null
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "cash_flow_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cash_flow_counterpart_account_id_fkey"
+            columns: ["counterpart_account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "cash_flow_receipt_id_fkey"
             columns: ["receipt_id"]
@@ -471,6 +568,7 @@ export type Database = {
       }
       receipts: {
         Row: {
+          account_id: string | null
           amount_paid: number | null
           atm_id: string | null
           bank_statement_item_id: string | null
@@ -489,6 +587,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          account_id?: string | null
           amount_paid?: number | null
           atm_id?: string | null
           bank_statement_item_id?: string | null
@@ -507,6 +606,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          account_id?: string | null
           amount_paid?: number | null
           atm_id?: string | null
           bank_statement_item_id?: string | null
@@ -525,6 +625,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "receipts_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "receipts_bank_statement_item_id_fkey"
             columns: ["bank_statement_item_id"]
@@ -602,6 +709,7 @@ export type Database = {
     Functions: {
       create_bank_statement_with_items: {
         Args: {
+          p_account_id?: string
           p_bank_name: string
           p_closing_balance?: number
           p_file_path?: string

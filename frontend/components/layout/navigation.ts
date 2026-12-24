@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react'
-import { LayoutDashboard, FileText, Camera, Building2, TrendingUp, Wallet } from 'lucide-react'
+import { LayoutDashboard, FileText, Camera, Building2, Landmark, TrendingUp, Wallet } from 'lucide-react'
 
-export type NavigationSection = 'dashboard' | 'transactions' | 'statements' | 'investments' | 'receipts' | 'cash-wallets'
+export type NavigationSection = 'dashboard' | 'transactions' | 'statements' | 'investments' | 'receipts' | 'cash-wallets' | 'accounts'
 
 export interface NavigationItem {
   section: NavigationSection
@@ -13,6 +13,7 @@ export interface NavigationItem {
 export const NAV_ITEMS: NavigationItem[] = [
   { section: 'dashboard', label: 'Dashboard', href: '/', icon: LayoutDashboard },
   { section: 'transactions', label: 'Transaksi', href: '/transactions', icon: FileText },
+  { section: 'accounts', label: 'Akun', href: '/accounts', icon: Landmark },
   { section: 'cash-wallets', label: 'Tunai', href: '/cash-wallets', icon: Wallet },
   { section: 'statements', label: 'Bank', href: '/statements', icon: Building2 },
   { section: 'investments', label: 'Investasi', href: '/investments', icon: TrendingUp },
@@ -58,6 +59,13 @@ export function getNavigationContext(
     return {
       activeSection: 'statements',
       breadcrumbs: [root, { label: 'Bank' }],
+    }
+  }
+
+  if (pathname?.startsWith('/accounts')) {
+    return {
+      activeSection: 'accounts',
+      breadcrumbs: [root, { label: 'Akun' }],
     }
   }
 

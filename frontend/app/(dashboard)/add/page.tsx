@@ -2,6 +2,7 @@ import { getCashFlowById } from '@/features/cash-flow/actions/cash_flow'
 import { CashFlowForm } from '@/features/cash-flow/components/CashFlowForm'
 import { ScanDialog } from '@/features/receipts/components/ScanDialog'
 import { getCashWallets } from '@/features/cash-wallets/actions/cash-wallets'
+import { getAccounts } from '@/features/accounts/actions/accounts'
 
 export default async function AddTransactionPage({
   searchParams,
@@ -15,7 +16,10 @@ export default async function AddTransactionPage({
     initialData = await getCashFlowById(edit)
   }
 
-  const cashWallets = await getCashWallets()
+  const [cashWallets, accounts] = await Promise.all([
+    getCashWallets(),
+    getAccounts({ status: 'active' }),
+  ])
 
   return (
     <>
@@ -27,9 +31,9 @@ export default async function AddTransactionPage({
 
       <div className="grid gap-6 grid-cols-1">
         {scan ? (
-          <ScanDialog scanContext={scan as 'BankStatement' | 'Receipt'} />
+          <ScanDialog scanContext={scan as 'BankStatement' | 'Receipt'} accounts={accounts} />
         ) : (
-          <CashFlowForm initialData={initialData} cashWallets={cashWallets.map((w) => w.name)} />
+          <CashFlowForm initialData={initialData} cashWallets={cashWallets.map((w) => w.name)} accounts={accounts} />
         )}
       </div>
     </>

@@ -5,8 +5,10 @@ import { NumericFormat } from 'react-number-format'
 import { useScanStore } from '@/features/receipts/hooks/use-scan-store'
 import { useSubmitScannedData } from '@/features/receipts/hooks/use-submit-scanned-data'
 import { isReceiptItem } from '../utils/scan-mapper'
+import { Account } from '@/lib/repositories/types'
+import { AccountSelect } from '@/features/accounts/components/AccountSelect'
 
-export function ReceiptReviewForm() {
+export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
   const {
     scanResult,
     updateScanResultItem,
@@ -34,6 +36,18 @@ export function ReceiptReviewForm() {
       </div>
       <div className="p-4 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="sm:col-span-2">
+            <AccountSelect
+              id="receipt-account"
+              label="Akun Pembayaran"
+              accounts={accounts}
+              value={scanResult.accountId}
+              onChange={(account) => {
+                updateScanResultField('accountId', account?.id ?? null)
+                if (account) updateScanResultField('paymentMethod', account.display_name)
+              }}
+            />
+          </div>
           <div>
             <label htmlFor="receipt-type" className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Receipt Type</label>
             <select

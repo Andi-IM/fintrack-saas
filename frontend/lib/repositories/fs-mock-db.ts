@@ -8,6 +8,7 @@ export interface MockDatabase {
   statementItems: Tables<'bank_statement_items'>[]
   receipts: Tables<'receipts'>[]
   cashWallets: Tables<'cash_wallets'>[]
+  accounts: Tables<'accounts'>[]
 }
 
 const DB_PATH = path.join(process.cwd(), '.e2e-db.json')
@@ -26,6 +27,9 @@ export const DEFAULT_MOCK_DATA: MockDatabase = {
       sub_category: 'Gaji',
       description: 'Gaji Bulan Juni',
       payment_method: 'Bank JAGO',
+      account_id: null,
+      counterpart_account_id: null,
+      transfer_group_id: null,
       receipt_id: null,
       source_item_id: null,
       user_id: MOCK_USER_ID,
@@ -41,6 +45,9 @@ export const DEFAULT_MOCK_DATA: MockDatabase = {
       sub_category: 'Makanan',
       description: 'Makan Siang',
       payment_method: 'Tunai',
+      account_id: null,
+      counterpart_account_id: null,
+      transfer_group_id: null,
       receipt_id: null,
       source_item_id: null,
       user_id: MOCK_USER_ID,
@@ -56,6 +63,9 @@ export const DEFAULT_MOCK_DATA: MockDatabase = {
       sub_category: 'Hiburan',
       description: 'Nonton Bioskop',
       payment_method: 'Gopay',
+      account_id: null,
+      counterpart_account_id: null,
+      transfer_group_id: null,
       receipt_id: null,
       source_item_id: null,
       user_id: MOCK_USER_ID,
@@ -79,6 +89,7 @@ export const DEFAULT_MOCK_DATA: MockDatabase = {
       transaction_type: null,
       fee: 0,
       bank_statement_item_id: null,
+      account_id: null,
       file_path: null,
       user_id: MOCK_USER_ID,
     },
@@ -97,11 +108,13 @@ export const DEFAULT_MOCK_DATA: MockDatabase = {
       transaction_type: 'withdrawal',
       fee: 5000,
       bank_statement_item_id: null,
+      account_id: null,
       file_path: null,
       user_id: MOCK_USER_ID,
     }
   ],
-  cashWallets: []
+  cashWallets: [],
+  accounts: []
 }
 
 export function readDB(): MockDatabase {
@@ -111,7 +124,8 @@ export function readDB(): MockDatabase {
   }
   try {
     const rawData = fs.readFileSync(DB_PATH, 'utf-8')
-    return JSON.parse(rawData) as MockDatabase
+    const parsed = JSON.parse(rawData) as Partial<MockDatabase>
+    return { ...DEFAULT_MOCK_DATA, ...parsed, accounts: parsed.accounts ?? [] }
   } catch (error) {
     console.error('Failed to read mock DB, returning default:', error)
     return DEFAULT_MOCK_DATA
