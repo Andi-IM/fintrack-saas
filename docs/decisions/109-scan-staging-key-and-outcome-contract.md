@@ -1,4 +1,4 @@
-# ADR-108: Scan staging key and save outcome contract
+# ADR-109: Scan staging key and save outcome contract
 
 ## Status
 
