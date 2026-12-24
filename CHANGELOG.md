@@ -1,3 +1,10 @@
+# [1.38.0-rc.13](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.12...v1.38.0-rc.13) (2026-12-24)
+
+
+### Bug Fixes
+
+* **a11y:** add dark-mode text pairs for emerald and rose on themed surfaces ([4edb1b5](https://github.com/Andi-IM/fintrack-saas/commit/4edb1b5b9afed86c474076434e069ebe04fb6d04)), closes [#262626](https://github.com/Andi-IM/fintrack-saas/issues/262626) [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
 # [1.38.0-rc.12](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.11...v1.38.0-rc.12) (2026-12-24)
 
 
