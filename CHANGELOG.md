@@ -1,3 +1,10 @@
+# [1.38.0-rc.16](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.15...v1.38.0-rc.16) (2026-12-24)
+
+
+### Bug Fixes
+
+* **money:** exact receipt subtotals, canonical statement amounts, cash-flow income/expense rule ([5cc6074](https://github.com/Andi-IM/fintrack-saas/commit/5cc60747d09370427ef931c5fd74dcbccd0ba2e6)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
 # [1.38.0-rc.15](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.14...v1.38.0-rc.15) (2026-12-24)
 
 
