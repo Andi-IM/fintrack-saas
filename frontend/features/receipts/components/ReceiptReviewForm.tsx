@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { CheckCircle2, Trash2, Plus } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import { NumericFormat } from 'react-number-format'
 import { MoneyInput, canonicalToNumber } from '@/components/ui/money-input'
 import { useScanStore } from '@/features/receipts/hooks/use-scan-store'
 import { useSubmitScannedData } from '@/features/receipts/hooks/use-submit-scanned-data'
@@ -23,12 +22,34 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
   const { handleSaveScannedItems, saving, saveError } = useSubmitScannedData('Receipt')
   const [moneyErrors, setMoneyErrors] = useState<Record<string, boolean>>({})
   const hasMoneyError = Object.values(moneyErrors).some(Boolean)
+  const [itemPriceInvalid, setItemPriceInvalid] = useState<Record<number, boolean>>({})
+  const hasItemPriceError = Object.values(itemPriceInvalid).some(Boolean)
+
+  // Keeps the per-row error keyed to the right row after a delete shifts indexes.
+  const removeItemPriceError = (index: number) =>
+    setItemPriceInvalid((prev) => {
+      const next: Record<number, boolean> = {}
+      for (const [key, hasError] of Object.entries(prev)) {
+        const rowIndex = Number(key)
+        if (rowIndex === index) continue
+        next[rowIndex > index ? rowIndex - 1 : rowIndex] = hasError
+      }
+      return next
+    })
 
   // Blank stays undefined, never 0: a silently zeroed total would be saved as a real value.
   const toMoneyNumber = (canonical: string): number | undefined =>
     canonical === '' ? undefined : (canonicalToNumber(canonical) ?? undefined)
   const toMoneyValue = (amount: number | undefined): string =>
     amount == null ? '' : String(amount)
+
+  // Explicit price, else amount spread over quantity. Undefined when both are blank, so blanks never become 0.
+  const derivedPrice = (item: { price?: number | null; amount?: number | null; quantity?: number | null }): number | undefined => {
+    if (item.price != null) return item.price
+    if (item.amount == null) return undefined
+    const qty = item.quantity ?? 1
+    return qty > 0 ? item.amount / qty : item.amount
+  }
 
   if (!scanResult) return null
 
@@ -235,7 +256,10 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
                        placeholder="Nama produk"
                      />
                      <button
-                       onClick={() => deleteScanResultItem(i)}
+                       onClick={() => {
+                         removeItemPriceError(i)
+                         deleteScanResultItem(i)
+                       }}
                        className="p-1.5 text-muted-foreground hover:text-rose-500 hover:bg-rose-50 rounded-lg transition-colors sm:p-1"
                        aria-label="Hapus item ini"
                      >
@@ -253,9 +277,9 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
                          onChange={(e) => {
                            const qty = Number(e.target.value)
                            if (!Number.isFinite(qty) || qty <= 0) return
-                           const oldQty = item.quantity ?? 1
-                           const price = item.price ?? (oldQty > 0 ? (item.amount ?? 0) / oldQty : (item.amount ?? 0))
+                           const price = derivedPrice(item)
                            updateScanResultItem(i, 'quantity', qty)
+                           if (price == null) return
                            updateScanResultItem(i, 'price', price)
                            updateScanResultItem(i, 'amount', qty * price)
                          }}
@@ -267,20 +291,19 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
 
                      <div className="flex items-center gap-1.5 flex-2 sm:flex-none">
                        <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider sm:hidden">HARGA</span>
-                       <NumericFormat
-                         customInput={Input}
-                         aria-label={`Harga satuan item ${i + 1}`}
-                         value={item.price ?? ((item.quantity ?? 1) > 0 ? (item.amount ?? 0) / (item.quantity ?? 1) : (item.amount ?? 0))}
-                         onValueChange={(values) => {
-                           const price = values.floatValue || 0
+                       <label htmlFor={`receipt-item-price-${i}`} className="sr-only">Harga satuan item {i + 1}</label>
+                       <MoneyInput
+                         id={`receipt-item-price-${i}`}
+                         value={toMoneyValue(derivedPrice(item))}
+                         onValueChange={(value) => {
+                           const price = toMoneyNumber(value)
                            const qty = item.quantity ?? 1
-                           updateScanResultItem(i, 'price', price)
+                           updateScanResultItem(i, 'price', price ?? null)
                            updateScanResultItem(i, 'quantity', qty)
-                           updateScanResultItem(i, 'amount', qty * price)
+                           updateScanResultItem(i, 'amount', price == null ? null : qty * price)
                          }}
-                         thousandSeparator="."
-                         decimalSeparator=","
-                         className="h-8 text-xs w-full text-right bg-slate-50 border-slate-200 focus-visible:ring-1 font-mono sm:h-7 sm:text-[11px] sm:w-20 sm:bg-transparent sm:border-none rounded-lg"
+                         onErrorChange={(hasError) => setItemPriceInvalid((prev) => ({ ...prev, [i]: hasError }))}
+                         className="w-full sm:w-20"
                          placeholder="Harga"
                        />
                        <span className="text-muted-foreground text-[10px] px-0.5 hidden sm:inline">=</span>
@@ -317,7 +340,13 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
           <Button
             className="flex-1 bg-emerald-700 hover:bg-emerald-800 text-white font-bold h-10 shadow-md shadow-emerald-100"
             onClick={handleSaveScannedItems}
-            disabled={saving || scanResult.total == null || hasMoneyError}
+            disabled={
+              saving ||
+              scanResult.total == null ||
+              hasMoneyError ||
+              hasItemPriceError ||
+              receiptItems.some((item) => item.price == null && item.amount == null)
+            }
             aria-busy={saving}
           >
             {saving ? 'Saving…' : 'Confirm & Save'}

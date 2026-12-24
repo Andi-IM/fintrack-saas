@@ -50,6 +50,26 @@ describe('ReceiptReviewForm Component', () => {
     expect(screen.getByRole('button', { name: 'Confirm & Save' })).toBeDisabled()
   })
 
+  it('blocks save for a receipt item with no price and no amount, and for an invalid item price', () => {
+    vi.mocked(useScanStore).mockReturnValue({
+      ...mockStore,
+      scanResult: { type: 'shopping', merchant: 'Alfamart', date: '2026-06-19T10:00:00.000Z', total: 10000, items: [{ name: 'Susu', amount: undefined, price: undefined }] },
+    } as any)
+    const { unmount } = render(<ReceiptReviewForm />)
+    expect(screen.getByRole('button', { name: 'Confirm & Save' })).toBeDisabled()
+    unmount()
+
+    vi.mocked(useScanStore).mockReturnValue({
+      ...mockStore,
+      scanResult: { type: 'shopping', merchant: 'Alfamart', date: '2026-06-19T10:00:00.000Z', total: 10000, items: [{ name: 'Susu', price: 100, amount: 100, quantity: 1 }] },
+    } as any)
+    render(<ReceiptReviewForm />)
+    expect(screen.getByRole('button', { name: 'Confirm & Save' })).toBeEnabled()
+
+    fireEvent.change(screen.getByLabelText(/Harga satuan item 1/i), { target: { value: '1,2,3' } })
+    expect(screen.getByRole('button', { name: 'Confirm & Save' })).toBeDisabled()
+  })
+
   it('returns null if scanResult is null', () => {
     const { container } = render(<ReceiptReviewForm />)
     expect(container.firstChild).toBeNull()
@@ -363,16 +383,16 @@ describe('ReceiptReviewForm Component', () => {
     // Test item price fallback
     const priceInput = screen.getByLabelText(/Harga satuan item 1/i)
     fireEvent.change(priceInput, { target: { value: '' } })
-    expect(mockStore.updateScanResultItem).toHaveBeenCalledWith(0, 'price', 0)
-    // qty fallback to 1 since we didn't update the local DOM state, we are testing the onChange logic which reads from item.quantity ?? 1
-    expect(mockStore.updateScanResultItem).toHaveBeenCalledWith(0, 'amount', 0) 
+    // A blank price is null, never 0: amount follows it and save stays blocked.
+    expect(mockStore.updateScanResultItem).toHaveBeenCalledWith(0, 'price', null)
+    expect(mockStore.updateScanResultItem).toHaveBeenCalledWith(0, 'amount', null)
 
     // Test zero quantity item
     const quantityInput2 = screen.getByLabelText(/Jumlah item 2/i)
     fireEvent.change(quantityInput2, { target: { value: '2' } })
     expect(mockStore.updateScanResultItem).toHaveBeenCalledWith(1, 'quantity', 2)
-    // price evaluates to (item.amount ?? 0) since oldQty was 0
-    expect(mockStore.updateScanResultItem).toHaveBeenCalledWith(1, 'price', 0) 
+    // No amount and no price: quantity changes, price is not invented as 0.
+    expect(mockStore.updateScanResultItem).not.toHaveBeenCalledWith(1, 'price', 0)
     
     // Test price input for zero quantity item
     const priceInput2 = screen.getByLabelText(/Harga satuan item 2/i)
