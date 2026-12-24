@@ -11,6 +11,7 @@ import {
 } from '@/features/bank-statements/actions/statements'
 import type { Tables } from '@/lib/database.types'
 import type { ItemFormData } from '@/components/statements/ItemEditDialog'
+import { logError } from '@/lib/logging/log-error'
 
 export type { ItemFormData }
 
@@ -92,7 +93,7 @@ export function useBankStatements(): UseBankStatementsReturn {
     },
     onSuccess: invalidateAll,
     onError: (err) => {
-      console.error(err)
+      logError('bank_statement_delete', err)
       alert(err instanceof Error ? err.message : 'Failed to delete statement')
     },
   })

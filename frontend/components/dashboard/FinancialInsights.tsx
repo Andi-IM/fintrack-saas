@@ -17,6 +17,7 @@ import { DashboardCashFlowEntry } from "@/lib/repositories/types"
 import { formatCurrency } from "@/lib/utils/transaction"
 import { summarizeEntries, emergencyFundRange } from "@/lib/utils/dashboard-summary"
 import { cn } from "@/lib/utils"
+import { logError } from "@/lib/logging/log-error"
 
 function formatMonthName(monthStr: string) {
   if (!monthStr) return ''
@@ -38,7 +39,7 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
       const saved = localStorage.getItem('fintrack_advisor_checklist')
       return saved ? JSON.parse(saved) : {}
     } catch (e) {
-      console.error(e)
+      logError('advisor_checklist_parse', e)
       return {}
     }
   })
