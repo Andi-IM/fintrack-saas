@@ -1,3 +1,22 @@
+# [1.38.0-rc.3](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.2...v1.38.0-rc.3) (2026-12-24)
+
+
+### Bug Fixes
+
+* address PR [#96](https://github.com/Andi-IM/fintrack-saas/issues/96) Codex and Codecov findings ([957a969](https://github.com/Andi-IM/fintrack-saas/commit/957a9697d23dc5e62ac41ba7a3b81ececedc5930))
+* address PR [#96](https://github.com/Andi-IM/fintrack-saas/issues/96) Codex and Codecov findings ([ab23a95](https://github.com/Andi-IM/fintrack-saas/commit/ab23a9593965f949d61e2785ac18b56643b90057))
+* address PR [#96](https://github.com/Andi-IM/fintrack-saas/issues/96) Codex and Codecov findings ([bda0953](https://github.com/Andi-IM/fintrack-saas/commit/bda095335c73f8540d373191a037694b89f44278))
+* address PR [#96](https://github.com/Andi-IM/fintrack-saas/issues/96) Codex and Codecov findings ([f362b31](https://github.com/Andi-IM/fintrack-saas/commit/f362b319c2788a9042bd662ece6cf7ce68f49fd6))
+* address PR [#96](https://github.com/Andi-IM/fintrack-saas/issues/96) Codex and Codecov findings ([268d055](https://github.com/Andi-IM/fintrack-saas/commit/268d055d904c272bb54ac164435a9ed6787ba761))
+* address PR [#96](https://github.com/Andi-IM/fintrack-saas/issues/96) Codex and Codecov findings ([a10292b](https://github.com/Andi-IM/fintrack-saas/commit/a10292bf2ad67f410ae5bb40328c7a08ac5aaefd))
+* address PR [#96](https://github.com/Andi-IM/fintrack-saas/issues/96) Codex and Codecov findings ([ba2c01d](https://github.com/Andi-IM/fintrack-saas/commit/ba2c01d3bebfde0e7f419fbc4d534edfcba1ab3b))
+* address PR [#96](https://github.com/Andi-IM/fintrack-saas/issues/96) Codex and Codecov findings ([45d98b8](https://github.com/Andi-IM/fintrack-saas/commit/45d98b8139b5bec66bdf3c27f02ca12e470e0d3f))
+* address PR [#96](https://github.com/Andi-IM/fintrack-saas/issues/96) Codex and Codecov findings ([7b93715](https://github.com/Andi-IM/fintrack-saas/commit/7b93715f368be8ef223b6a0f4399aa5290894020))
+* address PR [#96](https://github.com/Andi-IM/fintrack-saas/issues/96) Codex and Codecov findings ([fe75ea8](https://github.com/Andi-IM/fintrack-saas/commit/fe75ea8f4e66ea4bff31af445e69d375f5bf6b80))
+* **receipts:** dark-mode variants for indigo text on card surfaces ([44080a1](https://github.com/Andi-IM/fintrack-saas/commit/44080a1ce25b16f44d04ad66c05fb68e6a9eda93))
+* **receipts:** dark-mode variants for indigo text on card surfaces ([229286f](https://github.com/Andi-IM/fintrack-saas/commit/229286fce342b3167a56e394db3ed9317e6b994f))
+* **receipts:** dark-mode variants for indigo text on card surfaces ([7478974](https://github.com/Andi-IM/fintrack-saas/commit/7478974bdcc7c325ad3c4018e30a56ff6b75ebc8))
+
 # [1.38.0-rc.2](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.1...v1.38.0-rc.2) (2026-12-24)
 
 
