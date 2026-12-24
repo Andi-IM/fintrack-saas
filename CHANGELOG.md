@@ -1,3 +1,11 @@
+# [1.38.0-rc.29](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.28...v1.38.0-rc.29) (2026-12-24)
+
+
+### Performance Improvements
+
+* **dashboard:** defer chart mount until near viewport ([4e540d6](https://github.com/Andi-IM/fintrack-saas/commit/4e540d6a45917e27269c77ce2157cf134c39eb58))
+* stream dashboard sections with independent Suspense boundaries ([3949c86](https://github.com/Andi-IM/fintrack-saas/commit/3949c8624b20e2370ffcfead50517ac16b2876c6))
+
 # [1.38.0-rc.28](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.27...v1.38.0-rc.28) (2026-12-24)
 
 
