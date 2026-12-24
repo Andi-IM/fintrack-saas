@@ -1,3 +1,10 @@
+# [1.38.0-rc.21](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.20...v1.38.0-rc.21) (2026-12-24)
+
+
+### Bug Fixes
+
+* **a11y:** dark-mode contrast and dialog focus return ([39a4a7a](https://github.com/Andi-IM/fintrack-saas/commit/39a4a7a43b0940d75aef3f9bcd8e3ec14bd6f168)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
 # [1.38.0-rc.20](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.19...v1.38.0-rc.20) (2026-12-24)
 
 
