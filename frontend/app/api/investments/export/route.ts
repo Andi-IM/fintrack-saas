@@ -1,53 +1,64 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { authorizeInvestmentRequest } from '../_auth'
 import { vaultGuardResponse } from '@/lib/auth/vault-guard'
 import { ActionResponse } from '@/lib/actions/types'
 import { MAX_INVESTMENT_BACKUP_BYTES } from '@/lib/investments/backup-limits'
-import type {
-  InvestmentAccount,
-  InvestmentHolding,
-  InvestmentRepository,
-  InvestmentTransaction,
-  PortfolioSnapshot,
-} from '@/lib/repositories/types'
+import type { InvestmentAccount } from '@/lib/repositories/types'
 
 const EXPORT_FORMAT_VERSION = 1
 const PAGE_SIZE = 1000
 
+// PostgREST sends NUMERIC as a bare JSON number, and JavaScript cannot hold every
+// NUMERIC(24, 8) value exactly. Casting to text makes Postgres write every digit.
+const ACCOUNT_COLUMNS = 'id, name, type, broker, currency, created_at, updated_at'
+const HOLDING_COLUMNS =
+  'id, account_id, symbol, name, asset_class, quantity::text, avg_buy_price::text, currency, metadata, created_at, updated_at'
+const TRANSACTION_COLUMNS =
+  'id, holding_id, type, quantity::text, price::text, fees::text, taxes::text, transaction_date, settlement_date, notes, external_id, created_at, updated_at'
+const SNAPSHOT_COLUMNS =
+  'snapshot_date, total_value::text, total_cost::text, day_change::text, day_change_pct::text, created_at'
+
 type ExportAccount = Pick<InvestmentAccount, 'id' | 'name' | 'type' | 'broker' | 'currency' | 'created_at' | 'updated_at'>
-type ExportHolding = Pick<
-  InvestmentHolding,
-  | 'id'
-  | 'account_id'
-  | 'symbol'
-  | 'name'
-  | 'asset_class'
-  | 'quantity'
-  | 'avg_buy_price'
-  | 'currency'
-  | 'metadata'
-  | 'created_at'
-  | 'updated_at'
->
-type ExportTransaction = Pick<
-  InvestmentTransaction,
-  | 'id'
-  | 'holding_id'
-  | 'type'
-  | 'quantity'
-  | 'price'
-  | 'fees'
-  | 'taxes'
-  | 'transaction_date'
-  | 'settlement_date'
-  | 'notes'
-  | 'external_id'
-  | 'created_at'
-  | 'updated_at'
->
-type ExportPortfolioSnapshot = Pick<
-  PortfolioSnapshot,
-  'snapshot_date' | 'total_value' | 'total_cost' | 'day_change' | 'day_change_pct' | 'created_at'
->
+
+/** Decimal columns are exported as exact decimal strings, never as JSON numbers. */
+interface ExportHolding {
+  id: string
+  account_id: string
+  symbol: string
+  name: string
+  asset_class: string
+  quantity: string
+  avg_buy_price: string | null
+  currency: string
+  metadata: unknown
+  created_at: string
+  updated_at: string
+}
+
+interface ExportTransaction {
+  id: string
+  holding_id: string
+  type: string
+  quantity: string
+  price: string
+  fees: string
+  taxes: string
+  transaction_date: string
+  settlement_date: string | null
+  notes: string | null
+  external_id: string | null
+  created_at: string
+  updated_at: string
+}
+
+interface ExportPortfolioSnapshot {
+  snapshot_date: string
+  total_value: string
+  total_cost: string
+  day_change: string | null
+  day_change_pct: string | null
+  created_at: string
+}
 
 interface InvestmentExportDocument {
   version: typeof EXPORT_FORMAT_VERSION
@@ -58,20 +69,25 @@ interface InvestmentExportDocument {
   portfolioSnapshots: ExportPortfolioSnapshot[]
 }
 
+type PageResult<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>
+
 /**
- * Reads every page of a repository query. Stops on the first short page, so a
- * repository default limit cannot silently truncate the backup.
+ * Reads every page of an owner-scoped query. Stops on the first short page, so a
+ * default row limit cannot silently truncate the backup. Pages are ordered by a
+ * unique key, so offsets stay stable.
  */
-async function readAllPages<T>(readPage: (offset: number) => Promise<T[]>): Promise<T[]> {
+async function readAllPages<T>(readPage: (from: number, to: number) => PageResult<T>): Promise<T[]> {
   const all: T[] = []
-  for (let offset = 0; ; offset += PAGE_SIZE) {
-    const page = await readPage(offset)
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await readPage(from, from + PAGE_SIZE - 1)
+    if (error) throw new Error(error.message)
+    const page = data ?? []
     all.push(...page)
     if (page.length < PAGE_SIZE) return all
   }
 }
 
-function toExportAccount(account: InvestmentAccount): ExportAccount {
+function toExportAccount(account: ExportAccount): ExportAccount {
   return {
     id: account.id,
     name: account.name,
@@ -83,7 +99,7 @@ function toExportAccount(account: InvestmentAccount): ExportAccount {
   }
 }
 
-function toExportHolding(holding: InvestmentHolding): ExportHolding {
+function toExportHolding(holding: ExportHolding): ExportHolding {
   return {
     id: holding.id,
     account_id: holding.account_id,
@@ -99,7 +115,7 @@ function toExportHolding(holding: InvestmentHolding): ExportHolding {
   }
 }
 
-function toExportTransaction(transaction: InvestmentTransaction): ExportTransaction {
+function toExportTransaction(transaction: ExportTransaction): ExportTransaction {
   return {
     id: transaction.id,
     holding_id: transaction.holding_id,
@@ -117,7 +133,7 @@ function toExportTransaction(transaction: InvestmentTransaction): ExportTransact
   }
 }
 
-function toExportPortfolioSnapshot(snapshot: PortfolioSnapshot): ExportPortfolioSnapshot {
+function toExportPortfolioSnapshot(snapshot: ExportPortfolioSnapshot): ExportPortfolioSnapshot {
   return {
     snapshot_date: snapshot.snapshot_date,
     total_value: snapshot.total_value,
@@ -128,24 +144,39 @@ function toExportPortfolioSnapshot(snapshot: PortfolioSnapshot): ExportPortfolio
   }
 }
 
-async function buildExportDocument(repo: InvestmentRepository, userId: string): Promise<InvestmentExportDocument> {
-  const accounts = await readAllPages((offset) => repo.findAccounts(PAGE_SIZE, offset))
-  const holdings: InvestmentHolding[] = []
-  const transactions: InvestmentTransaction[] = []
-
-  for (const account of accounts) {
-    const accountHoldings = await readAllPages((offset) =>
-      repo.findHoldingsByAccount(account.id, PAGE_SIZE, offset),
-    )
-    holdings.push(...accountHoldings)
-    for (const holding of accountHoldings) {
-      transactions.push(
-        ...(await readAllPages((offset) => repo.findTransactionsByHolding(holding.id, PAGE_SIZE, offset))),
-      )
-    }
-  }
-
-  const snapshots = await readAllPages((offset) => repo.findPortfolioSnapshots(userId, PAGE_SIZE, offset))
+async function buildExportDocument(supabase: SupabaseClient, userId: string): Promise<InvestmentExportDocument> {
+  const accounts = await readAllPages<ExportAccount>((from, to) =>
+    supabase
+      .from('investment_accounts')
+      .select(ACCOUNT_COLUMNS)
+      .eq('user_id', userId)
+      .order('id', { ascending: true })
+      .range(from, to),
+  )
+  const holdings = await readAllPages<ExportHolding>((from, to) =>
+    supabase
+      .from('investment_holdings')
+      .select(HOLDING_COLUMNS)
+      .eq('user_id', userId)
+      .order('id', { ascending: true })
+      .range(from, to),
+  )
+  const transactions = await readAllPages<ExportTransaction>((from, to) =>
+    supabase
+      .from('investment_transactions')
+      .select(TRANSACTION_COLUMNS)
+      .eq('user_id', userId)
+      .order('id', { ascending: true })
+      .range(from, to),
+  )
+  const snapshots = await readAllPages<ExportPortfolioSnapshot>((from, to) =>
+    supabase
+      .from('portfolio_snapshots')
+      .select(SNAPSHOT_COLUMNS)
+      .eq('user_id', userId)
+      .order('snapshot_date', { ascending: true })
+      .range(from, to),
+  )
 
   return {
     version: EXPORT_FORMAT_VERSION,
@@ -162,7 +193,7 @@ export async function GET(request: Request): Promise<Response> {
   if (!auth.ok) return vaultGuardResponse(auth.failure)
 
   try {
-    const document = await buildExportDocument(auth.repo, auth.userId)
+    const document = await buildExportDocument(auth.supabase, auth.userId)
     const body = JSON.stringify(document)
     // Import rejects files over the limit, so a larger backup would download but never restore.
     if (Buffer.byteLength(body, 'utf8') > MAX_INVESTMENT_BACKUP_BYTES) {

@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import type { InvestmentRepository, InvestmentTransaction, PortfolioSnapshot } from '@/lib/repositories/types'
 
 const authorizeInvestmentRequest = vi.fn()
 
@@ -10,16 +9,43 @@ vi.mock('../_auth', () => ({
 import { GET } from '@/app/api/investments/export/route'
 import { MAX_INVESTMENT_BACKUP_BYTES } from '@/lib/investments/backup-limits'
 
-function makeTransactions(holdingId: string, count: number): InvestmentTransaction[] {
-  return Array.from({ length: count }, (_, i) => ({ id: `${holdingId}-tx-${i}`, holding_id: holdingId }) as unknown as InvestmentTransaction)
+type Row = Record<string, unknown>
+
+/**
+ * Minimal PostgREST-shaped client: each table answers `.range(from, to)` with the
+ * matching slice. Records the select string and range calls for assertions.
+ */
+function fakeSupabase(tables: Record<string, Row[] | { error: string }>) {
+  const selects: Record<string, string[]> = {}
+  const ranges: Record<string, Array<[number, number]>> = {}
+  const supabase = {
+    from(table: string) {
+      const source = tables[table] ?? []
+      const query = {
+        select(columns: string) {
+          ;(selects[table] ??= []).push(columns)
+          return query
+        },
+        eq: () => query,
+        order: () => query,
+        range(from: number, to: number) {
+          ;(ranges[table] ??= []).push([from, to])
+          if (!Array.isArray(source)) {
+            return Promise.resolve({ data: null, error: { message: source.error } })
+          }
+          return Promise.resolve({ data: source.slice(from, to + 1), error: null })
+        },
+      }
+      return query
+    },
+  }
+  return { supabase, selects, ranges }
 }
 
-function makeSnapshots(userId: string, count: number): PortfolioSnapshot[] {
-  return Array.from({ length: count }, (_, i) => ({
-    id: `${userId}-snap-${i}`,
-    user_id: userId,
-    snapshot_date: `2024-01-${String(i + 1).padStart(2, '0')}`,
-  }) as unknown as PortfolioSnapshot)
+function authorizeWith(tables: Record<string, Row[] | { error: string }>) {
+  const fake = fakeSupabase(tables)
+  authorizeInvestmentRequest.mockResolvedValue({ ok: true, userId: 'user-1', supabase: fake.supabase })
+  return fake
 }
 
 describe('GET /api/investments/export', () => {
@@ -39,21 +65,53 @@ describe('GET /api/investments/export', () => {
     expect(await response.json()).toEqual({ success: false, error: 'Unauthorized' })
   })
 
-  it('exports every transaction and snapshot, not just the repository default page', async () => {
-    const total = 2500
-    const findTransactionsByHolding = vi.fn(async (holdingId: string, limit = 50, offset = 0) =>
-      makeTransactions(holdingId, total).slice(offset, offset + limit)
-    )
-    const findPortfolioSnapshots = vi.fn(async (userId: string, limit = 365, offset = 0) =>
-      makeSnapshots(userId, 1500).slice(offset, offset + limit)
-    )
-    const repo = {
-      findAccounts: vi.fn(async () => [{ id: 'acc-1' }]),
-      findHoldingsByAccount: vi.fn(async () => [{ id: 'hold-1', account_id: 'acc-1' }]),
-      findTransactionsByHolding,
-      findPortfolioSnapshots,
-    } as unknown as InvestmentRepository
-    authorizeInvestmentRequest.mockResolvedValue({ ok: true, userId: 'user-1', repo })
+  it('reads numeric columns as text so Postgres keeps every digit', async () => {
+    const { selects } = authorizeWith({
+      investment_accounts: [],
+      investment_holdings: [],
+      investment_transactions: [],
+      portfolio_snapshots: [],
+    })
+
+    await GET(new Request('http://localhost/api/investments/export'))
+
+    expect(selects.investment_holdings[0]).toContain('quantity::text')
+    expect(selects.investment_holdings[0]).toContain('avg_buy_price::text')
+    expect(selects.investment_transactions[0]).toContain('quantity::text')
+    expect(selects.investment_transactions[0]).toContain('price::text')
+  })
+
+  it('keeps exact decimal strings in the document', async () => {
+    authorizeWith({
+      investment_accounts: [],
+      investment_holdings: [
+        { id: 'hold-1', account_id: 'acc-1', symbol: 'BTC', quantity: '12345678.12345678', avg_buy_price: null },
+      ],
+      investment_transactions: [],
+      portfolio_snapshots: [
+        { snapshot_date: '2024-01-01', total_value: '1234567890123456.78', total_cost: '0.01', day_change: null, day_change_pct: '-0.0001' },
+      ],
+    })
+
+    const body = await (await GET(new Request('http://localhost/api/investments/export'))).json()
+
+    expect(body.holdings[0].quantity).toBe('12345678.12345678')
+    expect(body.holdings[0].avg_buy_price).toBeNull()
+    expect(body.portfolioSnapshots[0].total_value).toBe('1234567890123456.78')
+    expect(body.portfolioSnapshots[0].day_change_pct).toBe('-0.0001')
+  })
+
+  it('exports every transaction and snapshot, not just the default page', async () => {
+    const transactions = Array.from({ length: 2500 }, (_, i) => ({ id: `tx-${i}`, holding_id: 'hold-1' }))
+    const snapshots = Array.from({ length: 1500 }, (_, i) => ({
+      snapshot_date: `2024-01-${String((i % 28) + 1).padStart(2, '0')}-${i}`,
+    }))
+    const { ranges } = authorizeWith({
+      investment_accounts: [],
+      investment_holdings: [],
+      investment_transactions: transactions,
+      portfolio_snapshots: snapshots,
+    })
 
     const response = await GET(new Request('http://localhost/api/investments/export'))
 
@@ -62,24 +120,21 @@ describe('GET /api/investments/export', () => {
     expect(response.headers.get('Cache-Control')).toBe('private, no-store')
     const body = await response.json()
     expect(body.version).toBe(1)
-    expect(body.transactions).toHaveLength(total)
+    expect(body.transactions).toHaveLength(2500)
     expect(body.portfolioSnapshots).toHaveLength(1500)
-    expect(findTransactionsByHolding.mock.calls.map(([, , offset]) => offset)).toEqual([0, 1000, 2000])
-    expect(findPortfolioSnapshots.mock.calls.map(([, , offset]) => offset)).toEqual([0, 1000])
+    expect(ranges.investment_transactions).toEqual([[0, 999], [1000, 1999], [2000, 2999]])
+    expect(ranges.portfolio_snapshots).toEqual([[0, 999], [1000, 1999]])
   })
 
   it('omits owner identifiers and computed columns from exported rows', async () => {
-    const repo = {
-      findAccounts: vi.fn(async () => [{ id: 'acc-1', user_id: 'user-1', name: 'Broker', type: 'stock' }]),
-      findHoldingsByAccount: vi.fn(async () => [{ id: 'hold-1', account_id: 'acc-1', user_id: 'user-1', symbol: 'BBCA' }]),
-      findTransactionsByHolding: vi.fn(async () => [
-        { id: 'tx-1', holding_id: 'hold-1', user_id: 'user-1', quantity: 2, price: 100, total_amount: 200 },
-      ]),
-      findPortfolioSnapshots: vi.fn(async () => [
-        { snapshot_date: '2024-01-01', user_id: 'user-1', total_gain_loss: 10 },
-      ]),
-    } as unknown as InvestmentRepository
-    authorizeInvestmentRequest.mockResolvedValue({ ok: true, userId: 'user-1', repo })
+    authorizeWith({
+      investment_accounts: [{ id: 'acc-1', user_id: 'user-1', name: 'Broker', type: 'stock' }],
+      investment_holdings: [{ id: 'hold-1', account_id: 'acc-1', user_id: 'user-1', symbol: 'BBCA' }],
+      investment_transactions: [
+        { id: 'tx-1', holding_id: 'hold-1', user_id: 'user-1', quantity: '2', price: '100', total_amount: '200' },
+      ],
+      portfolio_snapshots: [{ snapshot_date: '2024-01-01', user_id: 'user-1', total_gain_loss: '10' }],
+    })
 
     const body = await (await GET(new Request('http://localhost/api/investments/export'))).json()
 
@@ -93,13 +148,8 @@ describe('GET /api/investments/export', () => {
     expect(body.holdings[0].account_id).toBe('acc-1')
   })
 
-  it('returns a fixed error message instead of the raw exception', async () => {
-    const repo = {
-      findAccounts: vi.fn(async () => {
-        throw new Error('relation "investment_accounts" leaked detail')
-      }),
-    } as unknown as InvestmentRepository
-    authorizeInvestmentRequest.mockResolvedValue({ ok: true, userId: 'user-1', repo })
+  it('returns a fixed error message instead of the raw database error', async () => {
+    authorizeWith({ investment_accounts: { error: 'relation "investment_accounts" leaked detail' } })
 
     const response = await GET(new Request('http://localhost/api/investments/export'))
 
@@ -107,40 +157,13 @@ describe('GET /api/investments/export', () => {
     expect(await response.json()).toEqual({ success: false, error: 'Failed to export investments' })
   })
 
-  it('pages through accounts and holdings past the repository default page', async () => {
-    const accounts = Array.from({ length: 1001 }, (_, i) => ({ id: `acc-${i}` }))
-    const holdings = Array.from({ length: 1001 }, (_, i) => ({ id: `hold-${i}`, account_id: 'acc-0' }))
-    const findAccounts = vi.fn(async (limit = 50, offset = 0) => accounts.slice(offset, offset + limit))
-    const findHoldingsByAccount = vi.fn(async (accountId: string, limit = 50, offset = 0) =>
-      accountId === 'acc-0' ? holdings.slice(offset, offset + limit) : [],
-    )
-    const repo = {
-      findAccounts,
-      findHoldingsByAccount,
-      findTransactionsByHolding: vi.fn(async () => []),
-      findPortfolioSnapshots: vi.fn(async () => []),
-    } as unknown as InvestmentRepository
-    authorizeInvestmentRequest.mockResolvedValue({ ok: true, userId: 'user-1', repo })
-
-    const body = await (await GET(new Request('http://localhost/api/investments/export'))).json()
-
-    expect(body.accounts).toHaveLength(1001)
-    expect(body.holdings).toHaveLength(1001)
-    expect(findAccounts.mock.calls.map(([, offset]) => offset)).toEqual([0, 1000])
-    const holdingOffsets = findHoldingsByAccount.mock.calls
-      .filter(([accountId]) => accountId === 'acc-0')
-      .map(([, , offset]) => offset)
-    expect(holdingOffsets).toEqual([0, 1000])
-  })
-
   it('refuses a backup over the import limit so every export can be restored', async () => {
-    const repo = {
-      findAccounts: vi.fn(async () => [{ id: 'acc-1', name: 'x'.repeat(MAX_INVESTMENT_BACKUP_BYTES) }]),
-      findHoldingsByAccount: vi.fn(async () => []),
-      findTransactionsByHolding: vi.fn(async () => []),
-      findPortfolioSnapshots: vi.fn(async () => []),
-    } as unknown as InvestmentRepository
-    authorizeInvestmentRequest.mockResolvedValue({ ok: true, userId: 'user-1', repo })
+    authorizeWith({
+      investment_accounts: [{ id: 'acc-1', name: 'x'.repeat(MAX_INVESTMENT_BACKUP_BYTES) }],
+      investment_holdings: [],
+      investment_transactions: [],
+      portfolio_snapshots: [],
+    })
 
     const response = await GET(new Request('http://localhost/api/investments/export'))
 
