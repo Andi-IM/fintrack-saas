@@ -1,3 +1,10 @@
+# [1.38.0-rc.9](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.8...v1.38.0-rc.9) (2026-12-24)
+
+
+### Bug Fixes
+
+* **a11y:** stop wrapping mobile cash-flow card in a button ([3d545d5](https://github.com/Andi-IM/fintrack-saas/commit/3d545d5965c673b73c7c8b87be43ba1ff8441978)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
 # [1.38.0-rc.8](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.7...v1.38.0-rc.8) (2026-12-24)
 
 
