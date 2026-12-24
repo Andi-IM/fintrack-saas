@@ -1,3 +1,10 @@
+# [1.38.0-rc.11](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.10...v1.38.0-rc.11) (2026-12-24)
+
+
+### Bug Fixes
+
+* disable zod jit so CSP needs no unsafe-eval ([575d550](https://github.com/Andi-IM/fintrack-saas/commit/575d5509858cb42e8b83463885f7be98f952c4c3)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
 # [1.38.0-rc.10](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.9...v1.38.0-rc.10) (2026-12-24)
 
 
