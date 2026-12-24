@@ -502,4 +502,32 @@ describe('CashFlowForm Component', () => {
       resolvePromise({ success: true, data: undefined })
     })
   })
+
+  it('blocks update when the amount is too precise to store exactly', async () => {
+    const initialData = {
+      id: 'tx-precise',
+      date: '2026-06-19T10:00:00.000Z',
+      // 18 significant digits: canonicalToNumber returns null for this.
+      income: '1234567890123456.78',
+      expense: 0,
+      main_category: 'Kebutuhan (Needs)',
+      sub_category: '',
+      description: 'Nominal sangat besar',
+      payment_method: 'Tunai',
+      receipt_id: null,
+      source_item_id: null,
+      created_at: '',
+    } as any
+
+    render(<CashFlowForm initialData={initialData} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Perubahan/i }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Nominal terlalu presisi untuk disimpan.'
+      )
+    })
+    expect(updateCashFlow).not.toHaveBeenCalled()
+  })
 })
