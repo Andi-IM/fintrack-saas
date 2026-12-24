@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import { z } from '@/lib/zod'
 import { authorizeInvestmentRequest } from '../_auth'
 import { vaultGuardResponse } from '@/lib/auth/vault-guard'
 import { MAX_INVESTMENT_BACKUP_BYTES } from '@/lib/investments/backup-limits'

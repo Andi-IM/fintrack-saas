@@ -1,7 +1,7 @@
 'use server'
 
 import { logError } from '@/lib/logging/log-error'
-import { z } from 'zod'
+import { z } from '@/lib/zod'
 import { invalidateCache } from '@/lib/cache'
 import { getStatementRepository } from '@/lib/repositories/statements'
 import { getAccountRepository } from '@/lib/repositories/accounts'

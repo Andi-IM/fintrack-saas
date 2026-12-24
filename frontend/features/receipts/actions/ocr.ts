@@ -2,7 +2,7 @@
 
 import { randomUUID } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { z } from 'zod'
+import { z } from '@/lib/zod'
 import { OCRResult } from '@/lib/ocr/types'
 import { documentProcessor } from '@/lib/ocr/processor'
 import { ActionResponse } from '@/lib/actions/types'

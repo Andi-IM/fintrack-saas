@@ -7,7 +7,7 @@ import { redirect } from 'next/navigation'
 import { isRedirectError } from 'next/dist/client/components/redirect-error'
 import { isAuthorizedEmail } from '@/lib/auth/authorized-email'
 import { isLocalCredentialLoginEnabled } from '@/lib/auth/local-login'
-import { z } from 'zod'
+import { z } from '@/lib/zod'
 
 const authCredentialsSchema = z.object({
   email: z.string().email('Format email tidak valid'),

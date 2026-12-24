@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from 'react'
 import { useForm, useFieldArray, useWatch, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
+import { z } from '@/lib/zod'
 import { 
   Plus, 
   Trash2, 
