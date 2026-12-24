@@ -1,3 +1,10 @@
+## [1.36.1](https://github.com/Andi-IM/fintrack-saas/compare/v1.36.0...v1.36.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **accounts:** guard counterpart validation by table ([ed5acbd](https://github.com/Andi-IM/fintrack-saas/commit/ed5acbd35d8fa362bb6ab09e4f1d8da235237cb5))
+
 # [1.36.0](https://github.com/Andi-IM/fintrack-saas/compare/v1.35.0...v1.36.0) (2026-12-24)
 
 
