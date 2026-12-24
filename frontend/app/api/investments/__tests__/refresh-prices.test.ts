@@ -13,7 +13,8 @@ const INGESTION_SECRET = 'ingestion-job-secret-0123456789abcdef'
 const SUPABASE_URL = 'https://project.supabase.co'
 
 const rpc = vi.fn()
-const select = vi.fn()
+let holdingsRows: Array<{ asset_class: string }> = []
+let rangeCalls: Array<[number, number]> = []
 
 function postRequest(authorization?: string): Request {
   const headers: Record<string, string> = {}
@@ -22,9 +23,17 @@ function postRequest(authorization?: string): Request {
 }
 
 function createAdminFake() {
+  const query = {
+    select: vi.fn(() => query),
+    order: vi.fn(() => query),
+    range: vi.fn(async (from: number, to: number) => {
+      rangeCalls.push([from, to])
+      return { data: holdingsRows.slice(from, to + 1), error: null }
+    }),
+  }
   return {
     rpc,
-    from: vi.fn(() => ({ select })),
+    from: vi.fn(() => query),
   }
 }
 
@@ -44,7 +53,8 @@ beforeEach(() => {
   createAdminClient.mockReset()
   createAdminClient.mockReturnValue(createAdminFake())
   rpc.mockReset()
-  select.mockReset()
+  holdingsRows = [{ asset_class: 'equity' }, { asset_class: 'crypto' }, { asset_class: 'cash' }]
+  rangeCalls = []
   rpc.mockImplementation(async (fn: string) => {
     if (fn === 'consume_price_refresh_attempt') {
       return { data: [{ allowed: true, retry_after_seconds: 0 }], error: null }
@@ -53,10 +63,6 @@ beforeEach(() => {
       return { data: null, error: null }
     }
     return { data: null, error: null }
-  })
-  select.mockResolvedValue({
-    data: [{ asset_class: 'equity' }, { asset_class: 'crypto' }, { asset_class: 'cash' }],
-    error: null,
   })
   fetchMock = vi.fn(async () => new Response('{"success":true}', { status: 200 }))
   vi.stubGlobal('fetch', fetchMock)
@@ -142,6 +148,23 @@ describe('POST /api/investments/refresh-prices', () => {
     expect(rpc).toHaveBeenCalledWith('refresh_all_portfolio_snapshots')
     expect(JSON.stringify(body)).not.toContain(JOB_SECRET)
     expect(JSON.stringify(body)).not.toContain(INGESTION_SECRET)
+  })
+
+  it('pages past the 1000-row cap so a later asset class is not dropped', async () => {
+    holdingsRows = [
+      ...Array.from({ length: 1000 }, () => ({ asset_class: 'equity' })),
+      { asset_class: 'crypto' },
+    ]
+    const response = await refreshPrices(postRequest(`Bearer ${JOB_SECRET}`))
+    expect(response.status).toBe(200)
+    const body = await response.json()
+    expect(body.data.triggered).toEqual(['price-ingestion-idx', 'price-ingestion-crypto'])
+    expect(rangeCalls).toEqual([
+      [0, 999],
+      [1000, 1999],
+    ])
+    const urls = fetchMock.mock.calls.map(([url]) => String(url))
+    expect(urls).toContain(`${SUPABASE_URL}/functions/v1/price-ingestion-crypto`)
   })
 
   it('reports a partial failure without exposing provider output', async () => {
