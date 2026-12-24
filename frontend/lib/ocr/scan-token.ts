@@ -1,5 +1,5 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
-import { z } from 'zod'
+import { z } from '@/lib/zod'
 import { OcrProcessingError } from './observability'
 import { OCR_SCAN_TOKEN_TTL_MS } from './request-guards'
 

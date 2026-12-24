@@ -223,8 +223,11 @@ describe('Cash Flow (Transactions) E2E Test', () => {
         })
 
         it('CF-14: should navigate to /add?edit={id} when clicking Edit button', async () => {
-            const rows = await $$('tbody tr')
-            const firstRow = rows[0]
+            await browser.waitUntil(
+                async () => (await $('tbody tr')).isDisplayed(),
+                { timeout: 10000, timeoutMsg: 'No visible transaction row before hover' }
+            )
+            const firstRow = await $('tbody tr')
 
             // B4: Force hover dengan mouse move ke tengah elemen
             await browser.action('pointer')
