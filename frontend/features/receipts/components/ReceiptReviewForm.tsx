@@ -320,7 +320,7 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
             Discard
           </Button>
           <Button
-            className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-10 shadow-md shadow-emerald-100"
+            className="flex-1 bg-emerald-700 hover:bg-emerald-800 text-white font-bold h-10 shadow-md shadow-emerald-100"
             onClick={handleSaveScannedItems}
             disabled={saving}
             aria-busy={saving}

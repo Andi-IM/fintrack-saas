@@ -82,7 +82,7 @@ export function DashboardCashCard({ accounts }: DashboardCashCardProps) {
           </div>
           <Link
             href="/accounts"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm shadow-md shadow-emerald-600/30 transition-all hover:scale-[1.02] active:scale-[0.98] shrink-0"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-sm shadow-md shadow-emerald-600/30 transition-all hover:scale-[1.02] active:scale-[0.98] shrink-0"
           >
             <span>Kelola Akun Tunai</span>
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
