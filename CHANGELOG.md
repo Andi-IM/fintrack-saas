@@ -1,3 +1,10 @@
+# [1.38.0-rc.7](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.6...v1.38.0-rc.7) (2026-12-24)
+
+
+### Bug Fixes
+
+* **security:** revoke anon table grants on finance tables ([9d08be2](https://github.com/Andi-IM/fintrack-saas/commit/9d08be2857da17dec4ab721ca58b5f7fd590345d)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
 # [1.38.0-rc.6](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.5...v1.38.0-rc.6) (2026-12-24)
 
 
