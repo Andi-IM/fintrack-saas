@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from 'react'
 import { useForm, useFieldArray, useWatch, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
+import { z } from '@/lib/zod'
 import { 
   Plus, 
   Trash2, 
@@ -32,6 +32,7 @@ import { StatementItemSelect } from './StatementItemSelect'
 import { AccountSelect } from '@/features/accounts/components/AccountSelect'
 import { getAccounts } from '@/features/accounts/actions/accounts'
 import type { Account } from '@/lib/repositories/types'
+import { logError } from '@/lib/logging/log-error'
 
 const receiptItemSchema = z.object({
   productName: z.string().min(1, 'Nama barang harus diisi'),
@@ -210,7 +211,7 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
   const onSubmit = (values: ReceiptEditFormValues) => {
     const parsed = receiptEditSchema.safeParse(values)
     if (!parsed.success) {
-      console.error('Validation error on submit:', parsed.error)
+      logError('receipt_edit_validation', parsed.error)
       return
     }
 

@@ -180,7 +180,7 @@ export function StatementItemSelect({ value, onChange, onSelect, disabled, filte
                             <span className="font-medium truncate">{item.description}</span>
                             <span className={cn(
                               "text-[10px] font-bold px-1.5 py-0.5 rounded",
-                              item.type === 'income' ? "bg-emerald-50 text-emerald-700 dark:text-emerald-400" : "bg-rose-50 text-rose-700 dark:text-rose-400"
+                              item.type === 'income' ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400" : "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400"
                             )}>
                               {item.type === 'income' ? '+' : '-'} {formatCurrency(item.amount)}
                             </span>

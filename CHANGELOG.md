@@ -1,3 +1,66 @@
+# [1.38.0-rc.14](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.13...v1.38.0-rc.14) (2026-12-24)
+
+
+### Bug Fixes
+
+* **a11y:** add dark backgrounds for income/expense pills and delete hover ([d52c430](https://github.com/Andi-IM/fintrack-saas/commit/d52c430e244064e4f2c390cab35088ab9e4470e7)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+# [1.38.0-rc.13](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.12...v1.38.0-rc.13) (2026-12-24)
+
+
+### Bug Fixes
+
+* **a11y:** add dark-mode text pairs for emerald and rose on themed surfaces ([4edb1b5](https://github.com/Andi-IM/fintrack-saas/commit/4edb1b5b9afed86c474076434e069ebe04fb6d04)), closes [#262626](https://github.com/Andi-IM/fintrack-saas/issues/262626) [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+# [1.38.0-rc.12](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.11...v1.38.0-rc.12) (2026-12-24)
+
+
+### Bug Fixes
+
+* **statements:** show safe toast errors instead of native alert ([74b8c79](https://github.com/Andi-IM/fintrack-saas/commit/74b8c79cab2ec9755e12dcb5b94321f6092c9869)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+# [1.38.0-rc.11](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.10...v1.38.0-rc.11) (2026-12-24)
+
+
+### Bug Fixes
+
+* disable zod jit so CSP needs no unsafe-eval ([575d550](https://github.com/Andi-IM/fintrack-saas/commit/575d5509858cb42e8b83463885f7be98f952c4c3)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+# [1.38.0-rc.10](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.9...v1.38.0-rc.10) (2026-12-24)
+
+
+### Bug Fixes
+
+* grant authenticated table privileges for finance tables ([89ec9ed](https://github.com/Andi-IM/fintrack-saas/commit/89ec9eddc98906a9aef2b6ca81f803944174aa32)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+# [1.38.0-rc.9](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.8...v1.38.0-rc.9) (2026-12-24)
+
+
+### Bug Fixes
+
+* **a11y:** stop wrapping mobile cash-flow card in a button ([3d545d5](https://github.com/Andi-IM/fintrack-saas/commit/3d545d5965c673b73c7c8b87be43ba1ff8441978)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+# [1.38.0-rc.8](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.7...v1.38.0-rc.8) (2026-12-24)
+
+
+### Bug Fixes
+
+* **security:** redact financial console logs ([f5096f3](https://github.com/Andi-IM/fintrack-saas/commit/f5096f30c13f74e3b8c221d0acb049e7bfde7379)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+# [1.38.0-rc.7](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.6...v1.38.0-rc.7) (2026-12-24)
+
+
+### Bug Fixes
+
+* **security:** revoke anon table grants on finance tables ([9d08be2](https://github.com/Andi-IM/fintrack-saas/commit/9d08be2857da17dec4ab721ca58b5f7fd590345d)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+# [1.38.0-rc.6](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.5...v1.38.0-rc.6) (2026-12-24)
+
+
+### Bug Fixes
+
+* clear MoneyInput error flag when the field unmounts ([edc978d](https://github.com/Andi-IM/fintrack-saas/commit/edc978df650d9aec3eb11ef9df29c2b45448b0a8)), closes [#100](https://github.com/Andi-IM/fintrack-saas/issues/100) [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
 # [1.38.0-rc.5](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.4...v1.38.0-rc.5) (2026-12-24)
 
 

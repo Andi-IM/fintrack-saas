@@ -1,7 +1,7 @@
 'use server'
 
 import { logError } from '@/lib/logging/log-error'
-import { z } from 'zod'
+import { z } from '@/lib/zod'
 import { invalidateCache } from '@/lib/cache'
 import { Tables } from '@/lib/database.types'
 import { ActionResponse } from '@/lib/actions/types'

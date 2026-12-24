@@ -1,6 +1,6 @@
 'use server'
 
-import { z } from 'zod'
+import { z } from '@/lib/zod'
 import { invalidateCache } from '@/lib/cache'
 import { getInvestmentRepository } from '@/lib/repositories/investments'
 import { requireVaultSession } from '@/lib/auth/vault-guard'

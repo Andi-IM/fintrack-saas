@@ -11,6 +11,8 @@ import {
 } from '@/features/bank-statements/actions/statements'
 import type { Tables } from '@/lib/database.types'
 import type { ItemFormData } from '@/components/statements/ItemEditDialog'
+import { logError } from '@/lib/logging/log-error'
+import { toast } from 'sonner'
 
 export type { ItemFormData }
 
@@ -92,8 +94,8 @@ export function useBankStatements(): UseBankStatementsReturn {
     },
     onSuccess: invalidateAll,
     onError: (err) => {
-      console.error(err)
-      alert(err instanceof Error ? err.message : 'Failed to delete statement')
+      logError('bank_statement_delete', err)
+      toast.error('Could not delete the statement. Try again.')
     },
   })
 
@@ -103,8 +105,8 @@ export function useBankStatements(): UseBankStatementsReturn {
       if (!result.success) throw new Error(result.error)
     },
     onSuccess: invalidateAll,
-    onError: (err) => {
-      alert(err instanceof Error ? err.message : 'Failed to update item')
+    onError: () => {
+      toast.error('Could not update the item. Try again.')
     },
   })
 
@@ -114,8 +116,8 @@ export function useBankStatements(): UseBankStatementsReturn {
       if (!result.success) throw new Error(result.error)
     },
     onSuccess: invalidateAll,
-    onError: (err) => {
-      alert(err instanceof Error ? err.message : 'Failed to delete item')
+    onError: () => {
+      toast.error('Could not delete the item. Try again.')
     },
   })
 
@@ -125,8 +127,8 @@ export function useBankStatements(): UseBankStatementsReturn {
       if (!result.success) throw new Error(result.error)
     },
     onSuccess: invalidateAll,
-    onError: (err) => {
-      alert(err instanceof Error ? err.message : 'Failed to add item')
+    onError: () => {
+      toast.error('Could not add the item. Try again.')
     },
   })
 
@@ -197,12 +199,12 @@ export function useBankStatements(): UseBankStatementsReturn {
     if (result.success) {
       const safeUrl = getSafeExternalUrl(result.data)
       if (!safeUrl) {
-        alert('Invalid file URL')
+        toast.error('Could not open the file. Try again.')
         return
       }
       window.open(safeUrl, '_blank', 'noopener,noreferrer')
     } else {
-      alert(result.error)
+      toast.error('Could not open the file. Try again.')
     }
   }
 

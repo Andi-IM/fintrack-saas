@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, within, fireEvent } from '@testing-library/react'
+import { render, screen, within, fireEvent, waitFor } from '@testing-library/react'
 import { AccountList } from '@/features/accounts/components/AccountList'
+import { updateAccount } from '@/features/accounts/actions/accounts'
 import type { AccountWithBalance } from '@/features/accounts/types'
 
 const refresh = vi.fn()
@@ -105,5 +106,36 @@ describe('AccountList', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Edit BCA Utama' }))
     const editDialog = screen.getByRole('dialog')
     expect(within(editDialog).getByRole('heading', { name: 'Edit Akun' })).toBeInTheDocument()
+  })
+
+  it('blocks saving an invalid opening balance and submits the parsed amount', async () => {
+    vi.mocked(updateAccount).mockResolvedValue({ success: true } as Awaited<ReturnType<typeof updateAccount>>)
+    render(<AccountList accounts={accounts} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit BCA Utama' }))
+    const dialog = screen.getByRole('dialog')
+    const openingBalance = within(dialog).getByLabelText('Saldo Awal')
+    const save = within(dialog).getByRole('button', { name: 'Simpan' })
+
+    fireEvent.change(openingBalance, { target: { value: '1,234' } })
+    expect(save).toBeDisabled()
+
+    fireEvent.change(openingBalance, { target: { value: '-1.234.567' } })
+    expect(save).toBeEnabled()
+    fireEvent.click(save)
+
+    await waitFor(() =>
+      expect(updateAccount).toHaveBeenCalledWith('acc-bank', expect.objectContaining({ opening_balance: -1234567 })),
+    )
+  })
+
+  it('labels the opening balance with the currency typed in the form', () => {
+    render(<AccountList accounts={accounts} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tambah Akun' }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText('Mata Uang'), { target: { value: 'usd' } })
+
+    expect(within(dialog).getByText('USD')).toBeInTheDocument()
   })
 })

@@ -209,15 +209,9 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
               const nominal = isIncome ? Number(tx.income) : Number(tx.expense);
 
               return (
-                <article key={tx.id}>
-                  <button
-                    type="button"
-                    onClick={() => setActiveMobileTx(tx)}
-                    aria-label={`Lihat detail transaksi ${tx.description || 'tanpa deskripsi'}, ${isIncome ? 'pemasukan' : 'pengeluaran'} ${formatCurrency(nominal)}`}
-                    className="w-full text-left rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                  >
+                <article key={tx.id} className="group relative">
                   <Card
-                    className="overflow-hidden border border-border shadow-none bg-card hover:border-primary/40 hover:bg-muted/40 transition-all cursor-pointer active:scale-[0.99]"
+                    className="overflow-hidden border border-border shadow-none bg-card transition-all group-hover:border-primary/40 group-hover:bg-muted/40 group-has-[:focus-visible]:outline group-has-[:focus-visible]:outline-2 group-has-[:focus-visible]:outline-offset-2 group-has-[:focus-visible]:outline-ring group-active:scale-[0.99]"
                   >
                   <CardContent className="p-4 space-y-3">
                     <div className="flex justify-between items-start">
@@ -264,7 +258,12 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
                     </div>
                   </CardContent>
                 </Card>
-                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveMobileTx(tx)}
+                    aria-label={`Lihat detail transaksi ${tx.description || 'tanpa deskripsi'}, ${isIncome ? 'pemasukan' : 'pengeluaran'} ${formatCurrency(nominal)}`}
+                    className="absolute inset-0 w-full cursor-pointer rounded-xl focus-visible:outline-none"
+                  />
                 </article>
               )
             })

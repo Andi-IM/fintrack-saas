@@ -273,7 +273,7 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
                             size="icon-sm"
                             disabled={isPending}
                             onClick={(e) => handleDelete(receipt.id, e)}
-                            className="text-rose-700 hover:text-rose-800 hover:bg-rose-50"
+                            className="text-rose-700 hover:text-rose-800 hover:bg-rose-50 dark:text-rose-400 dark:hover:text-rose-300 dark:hover:bg-rose-950/40"
                             aria-label={`Hapus ${receipt.store_name}`}
                           >
                             <Trash2 className="w-4 h-4" />
@@ -749,7 +749,7 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
                   variant="ghost"
                   disabled={isPending}
                   onClick={(e) => handleDelete(selectedReceipt.id, e)}
-                  className="text-rose-700 dark:text-rose-400 hover:text-rose-700 hover:bg-rose-50 rounded-xl text-xs flex items-center gap-1.5"
+                  className="text-rose-700 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl text-xs flex items-center gap-1.5"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   Hapus Struk

@@ -12,10 +12,11 @@ import { Account } from '@/lib/repositories/types'
 import { Loader2, Plus, Minus, Receipt, Link as LinkIcon } from 'lucide-react'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
+import { z } from '@/lib/zod'
 import { StatementItemSelect } from '@/components/receipts/StatementItemSelect'
 import { ReceiptSelect } from '@/components/receipts/ReceiptSelect'
 import { MoneyInput, canonicalToNumber } from '@/components/ui/money-input'
+import { logError } from '@/lib/logging/log-error'
 
 /** Canonical decimal string: no grouping, '.' decimal, max 2 fraction digits. Blank is allowed and means "not set". */
 const moneyString = z
@@ -141,7 +142,7 @@ export function CashFlowForm({
       router.refresh()
       router.push('/')
     } catch (err) {
-      console.error(err)
+      logError('cash_flow_submit', err)
       setServerError('Terjadi kesalahan yang tidak terduga.')
     } finally {
       setLoading(false)
@@ -353,7 +354,7 @@ export function CashFlowForm({
                                 setValue('date', localDate.toISOString().slice(0, 16))
                               }
                             } catch (e) {
-                              console.error('Invalid date format', e)
+                              logError('cash_flow_statement_date', e)
                             }
                           }
                           if (!getValues('description')) setValue('description', item.store_name)
@@ -386,7 +387,7 @@ export function CashFlowForm({
                                 setValue('date', localDate.toISOString().slice(0, 16))
                               }
                             } catch (e) {
-                              console.error('Invalid date format', e)
+                              logError('cash_flow_statement_date', e)
                             }
                           }
                           if (!getValues('description')) setValue('description', item.description)

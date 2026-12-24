@@ -96,3 +96,5 @@ Setiap keputusan desain yang signifikan dan berpengaruh besar terhadap struktur 
 - [ADR-092](092-security-rescan-remediation.md) - Harden CI Supply Chain, Deployment Config, Price Snapshot Reads, Modal OCR Gate and Trusted Principal
 
 - [ADR-093](093-trusted-oauth-redirect-origin.md) - Use Trusted Origins for OAuth Initiation Redirects
+
+- [ADR-104](104-zod-jitless-for-eval-free-csp.md) - Zod Jitless Through a Single Import Entry Point

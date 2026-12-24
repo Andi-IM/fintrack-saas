@@ -17,6 +17,7 @@ import { DashboardCashFlowEntry } from "@/lib/repositories/types"
 import { formatCurrency } from "@/lib/utils/transaction"
 import { summarizeEntries, emergencyFundRange } from "@/lib/utils/dashboard-summary"
 import { cn } from "@/lib/utils"
+import { logError } from "@/lib/logging/log-error"
 
 function formatMonthName(monthStr: string) {
   if (!monthStr) return ''
@@ -38,7 +39,7 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
       const saved = localStorage.getItem('fintrack_advisor_checklist')
       return saved ? JSON.parse(saved) : {}
     } catch (e) {
-      console.error(e)
+      logError('advisor_checklist_parse', e)
       return {}
     }
   })
@@ -222,7 +223,7 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
                 </div>
                 <div className="mt-4 pt-3 border-t border-slate-200/60 flex items-center justify-between text-xs">
                   <span className="text-muted-foreground">Puncak Surplus ({formatMonthName(peakMonth)})</span>
-                  <span className="font-bold text-emerald-700">+{formatCurrency(peakNet)}</span>
+                  <span className="font-bold text-emerald-700 dark:text-emerald-400">+{formatCurrency(peakNet)}</span>
                 </div>
               </div>
 
@@ -280,7 +281,7 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
                   <PiggyBank className="w-6 h-6" />
                 </div>
                 <div>
-                  <p className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider">Kembalian Resit Diselamatkan</p>
+                  <p className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">Kembalian Resit Diselamatkan</p>
                   <p className="text-xl font-bold text-foreground mt-0.5">{formatCurrency(changeStats.total)}</p>
                   <p className="text-xs text-muted-foreground mt-1">
                     Anda berhasil mencatat <span className="font-bold text-emerald-700">{changeStats.count} kali</span> kembalian belanja mikro. Ini mencegah kebocoran uang kecil!

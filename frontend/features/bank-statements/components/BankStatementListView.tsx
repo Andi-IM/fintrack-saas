@@ -143,7 +143,7 @@ export function BankStatementListView({
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-8 w-8 text-rose-500 hover:text-rose-700 hover:bg-rose-500/100/10"
+                          className="h-8 w-8 text-rose-500 hover:text-rose-700 dark:hover:text-rose-400 hover:bg-rose-500/100/10"
                           aria-label={`Hapus laporan mutasi ${statementPeriodLabel}`}
                           onClick={(e) => handleDeleteStatement(e, statement.id, statement.file_path)}
                           disabled={deleteMutation.isPending && deleteMutation.variables?.id === statement.id}
@@ -268,7 +268,7 @@ export function BankStatementListView({
                                       <Button
                                         variant="ghost"
                                         size="icon"
-                                        className="h-7 w-7 text-rose-700 hover:text-rose-800 hover:bg-rose-500/100/10"
+                                        className="h-7 w-7 text-rose-700 hover:text-rose-800 dark:text-rose-400 dark:hover:text-rose-300 hover:bg-rose-500/100/10"
                                         aria-label={`Hapus item ${item.description}`}
                                         onClick={(e) => handleDeleteItem(e, item.id)}
                                         disabled={deleteItemMutation.isPending && deleteItemMutation.variables === item.id}
@@ -463,7 +463,7 @@ export function BankStatementListView({
             </Button>
             <Button
               variant="outline"
-              className="w-full border-rose-500/30 text-rose-700 hover:bg-rose-500/100/10 hover:text-rose-800 font-bold h-11 flex items-center justify-center gap-2 rounded-xl"
+              className="w-full border-rose-500/30 text-rose-700 dark:text-rose-400 hover:bg-rose-500/100/10 hover:text-rose-800 dark:hover:text-rose-300 font-bold h-11 flex items-center justify-center gap-2 rounded-xl"
               onClick={async () => {
                 if (activeMobileItem && confirm('Delete this transaction item?')) {
                   await deleteItemMutation.mutateAsync(activeMobileItem.item.id)
