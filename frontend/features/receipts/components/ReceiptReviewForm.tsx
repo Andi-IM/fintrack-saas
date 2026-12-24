@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { CheckCircle2, Trash2, Plus } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import { MoneyInput, canonicalToNumber } from '@/components/ui/money-input'
+import { MoneyInput, canonicalToNumber, multiplyCanonical } from '@/components/ui/money-input'
 import { useScanStore } from '@/features/receipts/hooks/use-scan-store'
 import { useSubmitScannedData } from '@/features/receipts/hooks/use-submit-scanned-data'
 import { isReceiptItem } from '../utils/scan-mapper'
@@ -42,6 +42,11 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
     canonical === '' ? undefined : (canonicalToNumber(canonical) ?? undefined)
   const toMoneyValue = (amount: number | undefined): string =>
     amount == null ? '' : String(amount)
+  // Exact decimal subtotal; null when the product cannot be stored as a valid money value.
+  const exactAmount = (canonicalPrice: string, quantity: number): number | null => {
+    const product = multiplyCanonical(canonicalPrice, quantity)
+    return product === null ? null : canonicalToNumber(product)
+  }
 
   // Explicit price, else amount spread over quantity. Undefined when both are blank, so blanks never become 0.
   const derivedPrice = (item: { price?: number | null; amount?: number | null; quantity?: number | null }): number | undefined => {
@@ -277,11 +282,12 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
                          onChange={(e) => {
                            const qty = Number(e.target.value)
                            if (!Number.isFinite(qty) || qty <= 0) return
-                           const price = derivedPrice(item)
+                           const unit = derivedPrice(item)
+                           const amount = unit == null ? null : exactAmount(String(unit), qty)
                            updateScanResultItem(i, 'quantity', qty)
-                           if (price == null) return
-                           updateScanResultItem(i, 'price', price)
-                           updateScanResultItem(i, 'amount', qty * price)
+                           if (unit == null || amount == null) return
+                           updateScanResultItem(i, 'price', unit)
+                           updateScanResultItem(i, 'amount', amount)
                          }}
                          className="h-8 text-xs w-full text-center bg-muted/50 border-border focus-visible:ring-1 font-mono sm:h-7 sm:text-[11px] sm:w-12 sm:bg-transparent sm:border-none rounded-lg"
                          placeholder="Qty"
@@ -300,7 +306,7 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
                            const qty = item.quantity ?? 1
                            updateScanResultItem(i, 'price', price ?? null)
                            updateScanResultItem(i, 'quantity', qty)
-                           updateScanResultItem(i, 'amount', price == null ? null : qty * price)
+                           updateScanResultItem(i, 'amount', price == null ? null : exactAmount(value, qty))
                          }}
                          onErrorChange={(hasError) => setItemPriceInvalid((prev) => ({ ...prev, [i]: hasError }))}
                          className="w-full sm:w-20"

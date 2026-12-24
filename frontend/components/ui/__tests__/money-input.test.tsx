@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
-import { MoneyInput, parseMoneyInput, formatMoneyInput, canonicalToNumber } from '../money-input'
+import { MoneyInput, parseMoneyInput, formatMoneyInput, canonicalToNumber, multiplyCanonical } from '../money-input'
 
 describe('parseMoneyInput', () => {
   it('parses id-ID grouping and decimal comma into a canonical string', () => {
@@ -44,6 +44,21 @@ describe('canonicalToNumber', () => {
     expect(canonicalToNumber('999999999999999.99')).toBeNull()
     // Trailing zeros are exact: "1.000,50" must not be rejected.
     expect(canonicalToNumber('1000.50')).toBe(1000.5)
+  })
+})
+
+describe('multiplyCanonical', () => {
+  it('multiplies exactly where binary floats would drift', () => {
+    // 0.1 * 3 is 0.30000000000000004 in floating point.
+    expect(multiplyCanonical('0.1', 3)).toBe('0.3')
+    expect(multiplyCanonical('1234.56', 2)).toBe('2469.12')
+    expect(multiplyCanonical('0.10', 1.5)).toBe('0.15')
+  })
+
+  it('returns null for non-plain decimals and non-positive quantities', () => {
+    expect(multiplyCanonical('', 2)).toBeNull()
+    expect(multiplyCanonical('1', 0)).toBeNull()
+    expect(multiplyCanonical('1', 1e-7)).toBeNull()
   })
 })
 
