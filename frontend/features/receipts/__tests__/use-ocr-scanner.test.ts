@@ -59,22 +59,13 @@ describe('useOcrScanner', () => {
     expect(mockStore.setScanStatus).not.toHaveBeenCalled()
   })
 
-  it('runs handleProcessScan successfully and animates progress', async () => {
+  it('runs handleProcessScan successfully without simulated progress', async () => {
     // Mock scanDocumentWithAI to take time
     let resolveScan: (value: any) => void
     const scanPromise = new Promise<any>(resolve => {
       resolveScan = resolve
     })
     vi.mocked(scanDocumentWithAI).mockReturnValue(scanPromise)
-    // Mock setScanProgress to track calls
-    let currentProgress = 0
-    vi.mocked(mockStore.setScanProgress).mockImplementation(callback => {
-      if (typeof callback === 'function') {
-        currentProgress = callback(currentProgress)
-      }
-      return currentProgress
-    })
-
     const { result } = renderHook(() => useOcrScanner('Receipt'))
 
     // Start processing
@@ -83,16 +74,12 @@ describe('useOcrScanner', () => {
       processPromise = result.current.handleProcessScan()
     })
 
-    // Fast-forward time multiple times
-    for (let i = 0; i < 20; i++) {
-      act(() => {
-        vi.advanceTimersByTime(150)
-      })
-    }
-
-    // Verify progress reached up to 90
-    expect(mockStore.setScanProgress).toHaveBeenCalled()
-    expect(currentProgress).toBe(90)
+    // No progress is simulated while the request is pending
+    act(() => {
+      vi.advanceTimersByTime(3000)
+    })
+    expect(mockStore.setScanProgress).toHaveBeenCalledTimes(1)
+    expect(mockStore.setScanProgress).toHaveBeenCalledWith(0)
 
     // Resolve the scan
     await act(async () => {
