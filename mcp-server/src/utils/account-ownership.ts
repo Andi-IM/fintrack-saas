@@ -44,6 +44,60 @@ export async function resolveOwnedAccount(
   return data as OwnedAccount;
 }
 
+export interface AccountBalance {
+  account_id: string;
+  current_balance: number | null;
+  balance_source: string | null;
+  balance_as_of: string | null;
+}
+
+/**
+ * Running balances from the account_balances view (migration 20261224000002):
+ * bank = latest statement closing balance + manual cash flow after that
+ * statement month; cash/ewallet = opening balance + ledger. Rows without an
+ * account_id belong to no account and never appear here.
+ */
+export async function fetchAccountBalances(
+  client: any,
+  targetUserId: string,
+  accountIds: string[]
+): Promise<Map<string, AccountBalance>> {
+  const balances = new Map<string, AccountBalance>();
+  if (accountIds.length === 0) return balances;
+  const { data, error } = await client
+    .from('account_balances')
+    .select('account_id, current_balance, balance_source, balance_as_of')
+    .eq('user_id', targetUserId)
+    .in('account_id', accountIds);
+  if (error) throw error;
+  for (const row of data || []) {
+    balances.set(row.account_id, {
+      account_id: row.account_id,
+      current_balance: row.current_balance === null || row.current_balance === undefined
+        ? null
+        : Number(row.current_balance),
+      balance_source: row.balance_source ?? null,
+      balance_as_of: row.balance_as_of ?? null,
+    });
+  }
+  return balances;
+}
+
+export const TRANSFER_MAIN_CATEGORY = 'Transfer Antar Akun';
+
+/**
+ * Internal transfer legs are excluded from income/expense analytics. The fee
+ * leg shares the transfer_group_id but keeps a real expense category
+ * ('Kebutuhan (Needs)' / 'Biaya Transfer'), so it stays counted. This mirrors
+ * the predicate in get_cash_flow_summary / get_financial_analytics.
+ */
+export function isInternalTransferLeg(row: {
+  transfer_group_id?: unknown;
+  main_category?: unknown;
+}): boolean {
+  return Boolean(row.transfer_group_id) && row.main_category === TRANSFER_MAIN_CATEGORY;
+}
+
 export function statementBankName(account: OwnedAccount): string {
   return account.display_name;
 }

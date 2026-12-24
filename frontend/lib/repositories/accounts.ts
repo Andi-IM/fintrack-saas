@@ -1,5 +1,13 @@
 import { createClient } from '@/lib/supabase/server'
 import { Account, AccountInput, AccountRepository, AccountType } from './types'
+import type {
+  AccountRepositoryWithBalance,
+  AccountTransferInput,
+  AccountTransferResult,
+  AccountWithBalance,
+  BalanceSource,
+  TransferLeg,
+} from '@/features/accounts/types'
 import { FakeAccountRepository } from './fake-accounts'
 
 function normalizeCreateInput(data: AccountInput) {
@@ -35,7 +43,7 @@ function normalizeUpdateInput(data: Partial<AccountInput>) {
   return payload
 }
 
-export class SupabaseAccountRepository implements AccountRepository {
+export class SupabaseAccountRepository implements AccountRepositoryWithBalance {
   async findAll(options?: { type?: AccountType; status?: Account['status'] | 'all'; currency?: string }): Promise<Account[]> {
     const supabase = await createClient()
     let query = supabase
@@ -96,13 +104,111 @@ export class SupabaseAccountRepository implements AccountRepository {
   async archive(id: string): Promise<Account> {
     return this.update(id, { status: 'closed', is_default: false })
   }
+
+  async findAllWithBalance(options?: {
+    type?: AccountType
+    status?: Account['status'] | 'all'
+    currency?: string
+  }): Promise<AccountWithBalance[]> {
+    const supabase = await createClient()
+    const [accounts, balancesResult] = await Promise.all([
+      this.findAll(options),
+      supabase
+        .from('account_balances')
+        .select('account_id, current_balance, balance_source, balance_as_of'),
+    ])
+
+    if (balancesResult.error) throw new Error(balancesResult.error.message)
+    const balances = new Map(
+      (balancesResult.data || []).map((row: any) => [row.account_id as string, row])
+    )
+
+    return accounts.map((account) => {
+      const balance = balances.get(account.id)
+      // The view has one row per account; if it is missing (e.g. RLS hides
+      // it), fall back to the opening balance instead of inventing movement.
+      return {
+        ...account,
+        current_balance: balance ? Number(balance.current_balance) : Number(account.opening_balance),
+        balance_source: (balance?.balance_source ?? 'opening_plus_ledger') as BalanceSource,
+        balance_as_of: balance?.balance_as_of ?? account.opening_balance_at,
+      }
+    })
+  }
+
+  async findTransferLegs(transferGroupId: string): Promise<TransferLeg[]> {
+    const supabase = await createClient()
+    const { data, error } = await supabase
+      .from('cash_flow')
+      .select(
+        'id, account_id, counterpart_account_id, transfer_group_id, date, income, expense, main_category, sub_category, description'
+      )
+      .eq('transfer_group_id', transferGroupId)
+
+    if (error) throw new Error(error.message)
+    return (data || []) as TransferLeg[]
+  }
+
+  async createTransfer(
+    userId: string | null,
+    input: AccountTransferInput
+  ): Promise<AccountTransferResult> {
+    if (!userId) throw new Error('Unauthorized')
+    const supabase = await createClient()
+    const { data, error } = await supabase.rpc('create_account_transfer', {
+      p_user_id: userId,
+      p_from_account_id: input.from_account_id,
+      p_to_account_id: input.to_account_id,
+      p_amount: input.amount,
+      p_date: input.date,
+      p_description: input.description?.trim() || null,
+      p_fee: input.fee ?? 0,
+    })
+    if (error) throw new Error(error.message)
+    return data as AccountTransferResult
+  }
+
+  async updateTransfer(
+    userId: string | null,
+    transferGroupId: string,
+    input: AccountTransferInput
+  ): Promise<AccountTransferResult> {
+    if (!userId) throw new Error('Unauthorized')
+    const supabase = await createClient()
+    const { data, error } = await supabase.rpc('update_account_transfer', {
+      p_user_id: userId,
+      p_transfer_group_id: transferGroupId,
+      p_from_account_id: input.from_account_id,
+      p_to_account_id: input.to_account_id,
+      p_amount: input.amount,
+      p_date: input.date,
+      p_description: input.description?.trim() || null,
+      p_fee: input.fee ?? 0,
+    })
+    if (error) throw new Error(error.message)
+    return data as AccountTransferResult
+  }
+
+  async deleteTransfer(
+    userId: string | null,
+    transferGroupId: string
+  ): Promise<AccountTransferResult> {
+    if (!userId) throw new Error('Unauthorized')
+    const supabase = await createClient()
+    const { data, error } = await supabase.rpc('delete_account_transfer', {
+      p_user_id: userId,
+      p_transfer_group_id: transferGroupId,
+    })
+    if (error) throw new Error(error.message)
+    return data as AccountTransferResult
+  }
 }
 
 const globalForRepos = globalThis as unknown as {
-  accountRepositoryInstance: AccountRepository | undefined
+  accountRepositoryInstance: AccountRepositoryWithBalance | undefined
 }
 
-export function getAccountRepository(): AccountRepository {
+export function getAccountRepository(): AccountRepositoryWithBalance {
   if (globalForRepos.accountRepositoryInstance) return globalForRepos.accountRepositoryInstance
 
   globalForRepos.accountRepositoryInstance =
@@ -113,5 +219,7 @@ export function getAccountRepository(): AccountRepository {
 }
 
 export function setAccountRepository(mockRepo: AccountRepository) {
-  globalForRepos.accountRepositoryInstance = mockRepo
+  // Test doubles in other features implement only the base interface; they
+  // never call the balance/transfer methods.
+  globalForRepos.accountRepositoryInstance = mockRepo as AccountRepositoryWithBalance
 }

@@ -3,7 +3,21 @@ import { z } from 'zod';
 import { ServerConfig } from '../config.js';
 import { getSupabaseClient, ensureUserFilter, resolveTargetUserId } from '../db/client.js';
 import { formatSuccessResponse, formatErrorResponse } from '../utils/errors.js';
-import { cashFlowPaymentMethod, resolveOwnedAccount } from '../utils/account-ownership.js';
+import {
+  TRANSFER_MAIN_CATEGORY,
+  cashFlowPaymentMethod,
+  isInternalTransferLeg,
+  resolveOwnedAccount,
+} from '../utils/account-ownership.js';
+
+function assertNotTransferRow(row: { transfer_group_id?: unknown }, action: string) {
+  if (row.transfer_group_id) {
+    throw new Error(
+      `This cash flow entry belongs to transfer group ${row.transfer_group_id}; ` +
+        `${action} the whole transfer with update_account_transfer or delete_account_transfer instead`
+    );
+  }
+}
 
 export function registerCashFlowTools(server: McpServer, config: ServerConfig) {
   server.tool(
@@ -97,7 +111,7 @@ export function registerCashFlowTools(server: McpServer, config: ServerConfig) {
 
   server.tool(
     'create_cash_flow_entry',
-    'Add a new income or expense cash flow transaction with full time precision.',
+    'Add a new income or expense cash flow transaction with full time precision. For moving money between accounts use create_account_transfer, not a manual "Transfer Antar Akun" entry.',
     {
       transaction_time: z
         .string()
@@ -120,6 +134,11 @@ export function registerCashFlowTools(server: McpServer, config: ServerConfig) {
       try {
         const client = getSupabaseClient(config);
         const targetUserId = resolveTargetUserId(config, args.user_id);
+        if (args.main_category?.trim() === TRANSFER_MAIN_CATEGORY) {
+          throw new Error(
+            'Manual "Transfer Antar Akun" entries are not allowed; use create_account_transfer so both legs and the fee stay atomic and analytics exclude the legs'
+          );
+        }
         const now = new Date();
         const oneDayAhead = new Date(now.getTime() + 24 * 60 * 60 * 1000);
 
@@ -215,7 +234,7 @@ export function registerCashFlowTools(server: McpServer, config: ServerConfig) {
 
   server.tool(
     'get_cash_flow_summary',
-    'Calculate aggregated total income, total expense, and net balance over a given date range without 1000-row limits.',
+    'Calculate aggregated total income, total expense, and net balance over a given date range without 1000-row limits. Internal transfer legs are excluded; the transfer fee remains an expense.',
     {
       date_from: z.string().optional().describe('Start date YYYY-MM-DD'),
       date_to: z.string().optional().describe('End date YYYY-MM-DD'),
@@ -265,7 +284,7 @@ export function registerCashFlowTools(server: McpServer, config: ServerConfig) {
         while (hasMore) {
           let query = client
             .from('cash_flow')
-            .select('income, expense')
+            .select('income, expense, main_category, transfer_group_id')
             .eq('user_id', targetUserId)
             .order('id', { ascending: true })
             .range(offset, offset + CHUNK_SIZE - 1);
@@ -282,11 +301,14 @@ export function registerCashFlowTools(server: McpServer, config: ServerConfig) {
 
           const batch = data || [];
           for (const row of batch) {
+            // Same exclusion as the RPC: transfer legs are neither income
+            // nor expense; the fee leg keeps its expense category and counts.
+            if (isInternalTransferLeg(row)) continue;
+            totalCount += 1;
             totalIncome += Number(row.income || 0);
             totalExpense += Number(row.expense || 0);
           }
 
-          totalCount += batch.length;
           if (batch.length < CHUNK_SIZE) {
             hasMore = false;
           } else {
@@ -313,7 +335,7 @@ export function registerCashFlowTools(server: McpServer, config: ServerConfig) {
 
   server.tool(
     'update_cash_flow_entry',
-    'Update an existing cash flow transaction entry (amount, category, description, payment method, or transaction time).',
+    'Update an existing cash flow transaction entry (amount, category, description, payment method, or transaction time). Transfer rows are rejected: use update_account_transfer for the whole transfer group.',
     {
       id: z.string().uuid().describe('UUID of the cash_flow entry to update'),
       transaction_time: z
@@ -341,13 +363,19 @@ export function registerCashFlowTools(server: McpServer, config: ServerConfig) {
         // 1. Verify existence and ownership
         const { data: existing, error: existErr } = await client
           .from('cash_flow')
-          .select('id, user_id, date, transaction_time, account_id, payment_method')
+          .select('id, user_id, date, transaction_time, account_id, payment_method, transfer_group_id')
           .eq('id', args.id)
           .eq('user_id', targetUserId)
           .single();
 
         if (existErr || !existing) {
           throw new Error(`Cash flow entry not found or not owned by user: ${args.id}`);
+        }
+        assertNotTransferRow(existing, 'update');
+        if (args.main_category?.trim() === TRANSFER_MAIN_CATEGORY) {
+          throw new Error(
+            'Manual "Transfer Antar Akun" entries are not allowed; use create_account_transfer so both legs and the fee stay atomic and analytics exclude the legs'
+          );
         }
 
         // 2. Prepare update payload
@@ -419,7 +447,7 @@ export function registerCashFlowTools(server: McpServer, config: ServerConfig) {
 
   server.tool(
     'delete_cash_flow_entry',
-    'Delete a specific cash flow transaction entry by UUID.',
+    'Delete a specific cash flow transaction entry by UUID. Transfer rows are rejected: use delete_account_transfer for the whole transfer group.',
     {
       id: z.string().uuid().describe('UUID of the cash_flow entry to delete'),
       user_id: z.string().optional().describe('Optional assertion; must match the configured FINTRACK_USER_ID'),
@@ -432,7 +460,7 @@ export function registerCashFlowTools(server: McpServer, config: ServerConfig) {
         // 1. Verify existence and ownership
         const { data: existing, error: existErr } = await client
           .from('cash_flow')
-          .select('id, user_id, description, income, expense, date')
+          .select('id, user_id, description, income, expense, date, transfer_group_id')
           .eq('id', args.id)
           .eq('user_id', targetUserId)
           .single();
@@ -440,6 +468,7 @@ export function registerCashFlowTools(server: McpServer, config: ServerConfig) {
         if (existErr || !existing) {
           throw new Error(`Cash flow entry not found or not owned by user: ${args.id}`);
         }
+        assertNotTransferRow(existing, 'delete');
 
         // 2. Perform deletion
         const { error: delErr } = await client

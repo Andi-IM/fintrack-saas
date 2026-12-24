@@ -5,6 +5,13 @@ import { invalidateCache } from '@/lib/cache'
 import { ActionResponse } from '@/lib/actions/types'
 import { Account, AccountType } from '@/lib/repositories/types'
 import { getAccountRepository } from '@/lib/repositories/accounts'
+import { createClient } from '@/lib/supabase/server'
+import {
+  reconstructTransfer,
+  type AccountTransferInput,
+  type AccountTransferResult,
+  type AccountWithBalance,
+} from '@/features/accounts/types'
 
 const accountSchema = z.object({
   type: z.enum(['cash', 'bank', 'ewallet']),
@@ -44,7 +51,7 @@ const accountSchema = z.object({
 
 export type AccountInput = z.input<typeof accountSchema>
 
-const CACHE_PATHS = ['/accounts', '/cash-wallets', '/statements', '/transactions', '/add', '/']
+const CACHE_PATHS = ['/accounts', '/statements', '/transactions', '/add', '/']
 
 function validationError(error: z.ZodError): ActionResponse<never> {
   return {
@@ -123,6 +130,145 @@ export async function archiveAccount(id: string): Promise<ActionResponse<Account
     return { success: true, data: archived }
   } catch (error: any) {
     console.error('Error archiving account:', error)
+    return { success: false, error: error.message || 'Database error occurred' }
+  }
+}
+
+export async function getAccountsWithBalance(options?: {
+  type?: AccountType
+  status?: Account['status'] | 'all'
+  currency?: string
+}): Promise<AccountWithBalance[]> {
+  try {
+    return await getAccountRepository().findAllWithBalance(options)
+  } catch (error) {
+    console.error('Error fetching accounts with balance:', error)
+    return []
+  }
+}
+
+const transferSchema = z
+  .object({
+    from_account_id: z.string().uuid('Akun asal tidak valid'),
+    to_account_id: z.string().uuid('Akun tujuan tidak valid'),
+    amount: z.coerce.number().finite().positive('Nominal transfer harus lebih dari 0'),
+    date: z.string().min(1, 'Tanggal transfer diperlukan'),
+    description: z.string().trim().max(500).nullable().optional(),
+    fee: z.coerce.number().finite().min(0, 'Biaya transfer tidak boleh negatif').optional().default(0),
+  })
+  .superRefine((data, ctx) => {
+    if (data.from_account_id === data.to_account_id) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['to_account_id'],
+        message: 'Akun asal dan tujuan harus berbeda',
+      })
+    }
+    if (Number.isNaN(new Date(data.date).getTime())) {
+      ctx.addIssue({ code: 'custom', path: ['date'], message: 'Tanggal transfer tidak valid' })
+    }
+  })
+
+export type TransferInput = z.input<typeof transferSchema>
+
+/**
+ * Session user id for the transfer RPCs. Returns null only in fake/testing
+ * mode (the fake repository substitutes its mock user) and undefined when
+ * there is no session.
+ */
+async function resolveTransferUserId(): Promise<string | null | undefined> {
+  if (process.env.NEXT_PUBLIC_IS_TESTING === 'true') return null
+  const supabase = await createClient()
+  const { data: auth } = await supabase.auth.getUser()
+  return auth.user?.id
+}
+
+function toTransferInput(data: z.output<typeof transferSchema>): AccountTransferInput {
+  return {
+    from_account_id: data.from_account_id,
+    to_account_id: data.to_account_id,
+    amount: data.amount,
+    date: new Date(data.date).toISOString(),
+    description: data.description?.trim() || null,
+    fee: data.fee,
+  }
+}
+
+/** Editable transfer reconstructed from its legs, for /add?edit=<leg id>. */
+export async function getAccountTransfer(
+  transferGroupId: string
+): Promise<(AccountTransferInput & { transfer_group_id: string }) | null> {
+  try {
+    const legs = await getAccountRepository().findTransferLegs(transferGroupId)
+    return reconstructTransfer(legs)
+  } catch (error) {
+    console.error('Error fetching account transfer:', error)
+    return null
+  }
+}
+
+export async function createTransfer(
+  input: TransferInput
+): Promise<ActionResponse<AccountTransferResult>> {
+  const parsed = transferSchema.safeParse(input)
+  if (!parsed.success) return validationError(parsed.error)
+
+  const userId = await resolveTransferUserId()
+  if (userId === undefined) return { success: false, error: 'Sesi tidak ditemukan' }
+
+  try {
+    const result = await getAccountRepository().createTransfer(userId, toTransferInput(parsed.data))
+    invalidateCache(CACHE_PATHS)
+    return { success: true, data: result }
+  } catch (error: any) {
+    console.error('Error creating transfer:', error)
+    return { success: false, error: error.message || 'Database error occurred' }
+  }
+}
+
+export async function updateTransfer(
+  transferGroupId: string,
+  input: TransferInput
+): Promise<ActionResponse<AccountTransferResult>> {
+  if (!z.string().uuid().safeParse(transferGroupId).success) {
+    return { success: false, error: 'Transfer tidak valid' }
+  }
+  const parsed = transferSchema.safeParse(input)
+  if (!parsed.success) return validationError(parsed.error)
+
+  const userId = await resolveTransferUserId()
+  if (userId === undefined) return { success: false, error: 'Sesi tidak ditemukan' }
+
+  try {
+    const result = await getAccountRepository().updateTransfer(
+      userId,
+      transferGroupId,
+      toTransferInput(parsed.data)
+    )
+    invalidateCache(CACHE_PATHS)
+    return { success: true, data: result }
+  } catch (error: any) {
+    console.error('Error updating transfer:', error)
+    return { success: false, error: error.message || 'Database error occurred' }
+  }
+}
+
+export async function deleteTransfer(
+  transferGroupId: string
+): Promise<ActionResponse<AccountTransferResult>> {
+  if (!z.string().uuid().safeParse(transferGroupId).success) {
+    return { success: false, error: 'Transfer tidak valid' }
+  }
+
+  const userId = await resolveTransferUserId()
+  if (userId === undefined) return { success: false, error: 'Sesi tidak ditemukan' }
+
+  try {
+    const result = await getAccountRepository().deleteTransfer(userId, transferGroupId)
+    invalidateCache(CACHE_PATHS)
+    return { success: true, data: result }
+  } catch (error: any) {
+    console.error('Error deleting transfer:', error)
     return { success: false, error: error.message || 'Database error occurred' }
   }
 }

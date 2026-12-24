@@ -3,13 +3,16 @@
 import { FormEvent, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
-import { Archive, Building2, Edit, Loader2, Plus, Smartphone, Wallet } from 'lucide-react'
+import Link from 'next/link'
+import { Archive, ArrowRightLeft, Building2, Edit, Loader2, Plus, Smartphone, Wallet } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Account, AccountType } from '@/lib/repositories/types'
+import type { AccountWithBalance } from '@/features/accounts/types'
+import { formatMoney, totalsByCurrency } from '@/features/accounts/money'
 import { archiveAccount, insertAccount, updateAccount } from '@/features/accounts/actions/accounts'
 
 const TYPE_LABELS: Record<AccountType, string> = {
@@ -24,19 +27,7 @@ const TYPE_ICONS = {
   cash: Wallet,
 }
 
-function formatMoney(amount: number, currency: string) {
-  try {
-    return new Intl.NumberFormat('id-ID', {
-      style: 'currency',
-      currency,
-      maximumFractionDigits: currency === 'IDR' ? 0 : 2,
-    }).format(amount)
-  } catch {
-    return `${currency} ${amount.toLocaleString('id-ID')}`
-  }
-}
-
-export function AccountList({ accounts }: { accounts: Account[] }) {
+export function AccountList({ accounts }: { accounts: AccountWithBalance[] }) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [isCreateOpen, setIsCreateOpen] = useState(false)
@@ -62,11 +53,21 @@ export function AccountList({ accounts }: { accounts: Account[] }) {
           <h1 className="text-2xl font-poppins font-bold tracking-tight text-slate-900">Akun</h1>
           <p className="text-muted-foreground">Rekening bank, e-wallet, dan uang tunai dalam satu daftar</p>
         </div>
-        <Button onClick={() => setIsCreateOpen(true)} className="bg-indigo-600 hover:bg-indigo-700">
-          <Plus className="w-4 h-4 mr-2" />
-          Tambah Akun
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline">
+            <Link href="/add?mode=transfer">
+              <ArrowRightLeft className="w-4 h-4 mr-2" aria-hidden="true" />
+              Transfer Antar Akun
+            </Link>
+          </Button>
+          <Button onClick={() => setIsCreateOpen(true)} className="bg-indigo-600 hover:bg-indigo-700">
+            <Plus className="w-4 h-4 mr-2" />
+            Tambah Akun
+          </Button>
+        </div>
       </div>
+
+      {accounts.length > 0 && <AccountTotals accounts={accounts} />}
 
       {accounts.length === 0 ? (
         <Card>
@@ -137,13 +138,40 @@ export function AccountList({ accounts }: { accounts: Account[] }) {
   )
 }
 
+function formatBalanceDate(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return iso
+  return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }).format(date)
+}
+
+function AccountTotals({ accounts }: { accounts: AccountWithBalance[] }) {
+  // Custodial / out-of-net-worth money and archived accounts never enter the
+  // total, and currencies are summed separately, never added together raw.
+  const totals = totalsByCurrency(
+    accounts.filter((account) => account.include_in_net_worth && account.status === 'active')
+  )
+  if (totals.length === 0) return null
+  return (
+    <section aria-label="Total saldo akun" className="flex flex-wrap gap-3">
+      {totals.map(([currency, total]) => (
+        <div key={currency} className="rounded-xl border border-slate-200 bg-white px-4 py-3">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            Total {currency} · masuk net worth
+          </div>
+          <div className="text-lg font-bold text-slate-900">{formatMoney(total, currency)}</div>
+        </div>
+      ))}
+    </section>
+  )
+}
+
 function AccountCard({
   account,
   onEdit,
   onArchive,
   isPending,
 }: {
-  account: Account
+  account: AccountWithBalance
   onEdit: () => void
   onArchive: () => void
   isPending: boolean
@@ -195,8 +223,18 @@ function AccountCard({
           {account.is_default && <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-indigo-700">Default</span>}
           {account.status === 'closed' && <span className="rounded-full bg-slate-200 px-2 py-0.5 text-slate-600">Arsip</span>}
         </div>
-        <div className="text-xs text-muted-foreground pt-2 border-t">
-          Saldo awal: {formatMoney(Number(account.opening_balance), account.currency)}
+        <div className="pt-2 border-t space-y-0.5">
+          <div className="text-base font-bold text-slate-900">
+            {formatMoney(Number(account.current_balance), account.currency)}
+          </div>
+          <div className="text-xs text-muted-foreground">
+            {account.balance_source === 'latest_statement'
+              ? `Saldo berjalan dari statement terakhir${account.balance_as_of ? ` (per ${formatBalanceDate(account.balance_as_of)})` : ''}`
+              : 'Saldo berjalan dari saldo awal + transaksi'}
+          </div>
+          <div className="text-xs text-muted-foreground">
+            Saldo awal: {formatMoney(Number(account.opening_balance), account.currency)}
+          </div>
         </div>
       </CardContent>
     </Card>

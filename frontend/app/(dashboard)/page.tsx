@@ -1,7 +1,7 @@
 import { Suspense } from 'react'
 import { getDashboardCashFlow } from '@/features/cash-flow/actions/cash_flow'
 import { getInvestmentOverview } from '@/features/investments/actions/investments'
-import { getCashWallets } from '@/features/cash-wallets/actions/cash-wallets'
+import { getAccountsWithBalance } from '@/features/accounts/actions/accounts'
 import { OverviewCards } from '@/components/dashboard/OverviewCards'
 import { DashboardInvestmentCard } from '@/components/dashboard/DashboardInvestmentCard'
 import { DashboardCashCard } from '@/components/dashboard/DashboardCashCard'
@@ -10,11 +10,11 @@ import { DashboardSkeleton } from '@/components/ui/dashboard-skeleton'
 import Link from 'next/link'
 
 async function DashboardData({ range }: { range: string }) {
-  const [transactions, previousTransactions, investmentRes, cashWallets] = await Promise.all([
+  const [transactions, previousTransactions, investmentRes, cashAccounts] = await Promise.all([
     getDashboardCashFlow({ range }),
     getDashboardCashFlow({ range, previous: true }),
     getInvestmentOverview().catch(() => ({ success: false as const, data: null })),
-    getCashWallets().catch(() => []),
+    getAccountsWithBalance({ type: 'cash', status: 'active' }),
   ])
 
   const investmentOverview = investmentRes?.success ? investmentRes.data : null
@@ -26,7 +26,7 @@ async function DashboardData({ range }: { range: string }) {
         previousTransactions={previousTransactions} 
       />
       <section aria-label="Uang Tunai">
-        <DashboardCashCard wallets={cashWallets} />
+        <DashboardCashCard accounts={cashAccounts} />
       </section>
       <section aria-label="Portofolio Investasi">
         <DashboardInvestmentCard overview={investmentOverview} />

@@ -143,8 +143,8 @@ SET LOCAL ROLE service_role;
 SELECT set_config('request.jwt.claim.role', 'service_role', true);
 SELECT set_config('request.jwt.claim.sub', '', true);
 
-SELECT ok(
-  (public.create_bank_statement_with_items(
+SELECT throws_ok(
+  $$SELECT public.create_bank_statement_with_items(
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
     'Legacy Bank',
     DATE '2026-10-01',
@@ -153,8 +153,10 @@ SELECT ok(
     0,
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/legacy.pdf',
     '[]'::jsonb
-  )->>'statement_id') IS NOT NULL,
-  'legacy create_bank_statement_with_items call without p_account_id works'
+  )$$,
+  '23502',
+  'account_id is required for new bank statements; select or create the bank account during review',
+  'create_bank_statement_with_items without p_account_id is rejected after tightening (ADR-096)'
 );
 
 SELECT is(

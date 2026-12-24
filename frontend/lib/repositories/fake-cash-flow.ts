@@ -15,6 +15,9 @@ export class FakeCashFlowRepository implements CashFlowRepository {
       income: entry.income,
       expense: entry.expense,
       payment_method: entry.payment_method,
+      sub_category: entry.sub_category,
+      account_id: entry.account_id,
+      transfer_group_id: entry.transfer_group_id,
     }))
   }
 

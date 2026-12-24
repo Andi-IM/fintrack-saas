@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { BankStatementReviewForm } from '@/features/receipts/components/BankStatementReviewForm'
 import { useScanStore } from '@/features/receipts/hooks/use-scan-store'
 import { formatDateForInput } from '@/lib/utils/date'
@@ -20,6 +20,12 @@ vi.mock('../hooks/use-bank-statement-rescan', () => ({
 }))
 
 const mockHandleSaveScannedItems = vi.fn()
+
+const mockInsertAccount = vi.fn()
+
+vi.mock('@/features/accounts/actions/accounts', () => ({
+  insertAccount: (...args: unknown[]) => mockInsertAccount(...args),
+}))
 
 vi.mock('../hooks/use-submit-scanned-data', () => ({
   useSubmitScannedData: vi.fn(() => ({
@@ -165,6 +171,7 @@ describe('BankStatementReviewForm Component', () => {
       ...mockStore,
       scanResult: {
         bank: 'BCA',
+        accountId: 'acc-bca',
         statementPeriod: 'May 2026',
         openingBalance: 100000,
         closingBalance: 200000,
@@ -283,5 +290,98 @@ describe('BankStatementReviewForm Component', () => {
     render(<BankStatementReviewForm />)
 
     expect(screen.getByRole('alert')).toHaveTextContent('Failed to re-scan bank statement.')
+  })
+
+  const bniAccount = {
+    id: 'acc-bni',
+    user_id: 'user-1',
+    type: 'bank',
+    institution_name: 'BNI',
+    display_name: 'BNI',
+    account_last4: '9012',
+    currency: 'IDR',
+    ownership: 'own',
+    owner_label: null,
+    include_in_net_worth: true,
+    opening_balance: 0,
+    opening_balance_at: '2026-01-01T00:00:00.000Z',
+    status: 'active',
+    is_default: false,
+    sort_order: 0,
+    metadata: {},
+    created_at: '2026-01-01T00:00:00.000Z',
+    updated_at: '2026-01-01T00:00:00.000Z',
+  }
+
+  it('blocks saving without an account and explains why', () => {
+    vi.mocked(useScanStore).mockReturnValue({
+      ...mockStore,
+      scanResult: { bank: 'BNI', statementPeriod: 'May 2026', items: [] },
+    } as any)
+    render(<BankStatementReviewForm accounts={[bniAccount as any]} />)
+    expect(screen.getByText('Confirm & Save')).toBeDisabled()
+    expect(
+      screen.getByText(/statement tidak dapat disimpan tanpa akun/)
+    ).toBeInTheDocument()
+  })
+
+  it('offers the suggested account and applies it on click', () => {
+    vi.mocked(useScanStore).mockReturnValue({
+      ...mockStore,
+      scanResult: {
+        bank: 'BNI',
+        accountLast4: '9012',
+        currency: 'IDR',
+        statementPeriod: 'May 2026',
+        items: [],
+      },
+    } as any)
+    render(<BankStatementReviewForm accounts={[bniAccount as any]} />)
+    expect(screen.getByText(/Saran akun:/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Pakai akun ini' }))
+    expect(mockStore.updateScanResultField).toHaveBeenCalledWith('accountId', 'acc-bni')
+    expect(mockStore.updateScanResultField).toHaveBeenCalledWith('bank', 'BNI')
+  })
+
+  it('creates an account inline only after explicit confirmation, prefilled from OCR', async () => {
+    mockInsertAccount.mockResolvedValue({
+      success: true,
+      data: { ...bniAccount, id: 'acc-jago', institution_name: 'Bank Jago', display_name: 'Bank JAGO - Kantong Utama' },
+    })
+    vi.mocked(useScanStore).mockReturnValue({
+      ...mockStore,
+      scanResult: {
+        bank: 'Bank JAGO - Kantong Utama',
+        accountLast4: '4567',
+        currency: 'IDR',
+        statementPeriod: 'May 2026',
+        items: [],
+      },
+    } as any)
+    render(<BankStatementReviewForm accounts={[]} />)
+
+    // Nothing is created just by rendering the review.
+    expect(mockInsertAccount).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Buat akun bank baru' }))
+    expect(screen.getByLabelText('Institusi')).toHaveValue('Bank Jago')
+    expect(screen.getByLabelText('Nama Akun')).toHaveValue('Bank JAGO - Kantong Utama')
+    expect(screen.getByLabelText('4 Digit Terakhir')).toHaveValue('4567')
+    expect(screen.getByLabelText('Mata Uang Akun Baru')).toHaveValue('IDR')
+    expect(mockInsertAccount).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Buat akun & pakai' }))
+    await waitFor(() => {
+      expect(mockInsertAccount).toHaveBeenCalledWith({
+        type: 'bank',
+        institution_name: 'Bank Jago',
+        display_name: 'Bank JAGO - Kantong Utama',
+        account_last4: '4567',
+        currency: 'IDR',
+      })
+    })
+    await waitFor(() => {
+      expect(mockStore.updateScanResultField).toHaveBeenCalledWith('accountId', 'acc-jago')
+    })
   })
 })

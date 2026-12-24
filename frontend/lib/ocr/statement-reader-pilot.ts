@@ -77,6 +77,9 @@ export const statementReaderResultSchema = z.object({
   openingBalance: z.number().finite(),
   closingBalance: z.number().finite(),
   items: z.array(bankTransactionSchema),
+  // Last 4 digits only; the worker must never send a full account number.
+  accountLast4: z.string().regex(/^\d{4}$/).nullable().optional(),
+  currency: z.string().regex(/^[A-Z]{3}$/).nullable().optional(),
   totalItems: z.number().int().nonnegative().optional(),
   warnings: z.array(z.string().max(500)).max(20).optional(),
 }).strict()

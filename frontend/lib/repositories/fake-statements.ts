@@ -4,6 +4,13 @@ import { StatementRepository } from './types'
 import { MOCK_USER_ID, readDB, writeDB } from './fs-mock-db'
 import type { StatementPeriodDate } from './types'
 
+export const STATEMENT_ACCOUNT_REQUIRED_ERROR =
+  'Akun bank wajib dipilih sebelum menyimpan statement.'
+
+export function duplicateStatementPeriodError(period: string): string {
+  return `Statement untuk akun ini dengan periode ${period} sudah ada. Hapus statement lama dulu bila ingin menggantinya.`
+}
+
 export class FakeStatementRepository implements StatementRepository {
   async findAllWithItems(): Promise<(Tables<'bank_statements'> & { bank_statement_items: Tables<'bank_statement_items'>[] })[]> {
     const db = readDB()
@@ -34,9 +41,16 @@ export class FakeStatementRepository implements StatementRepository {
     items: any[]
     file: File
   }): Promise<{ id: string }> {
+    if (!data.accountId?.trim()) throw new Error(STATEMENT_ACCOUNT_REQUIRED_ERROR)
     const id = `stmt-${Date.now()}`
     const db = readDB()
     assertStatementPeriodDate(data.statementPeriod)
+    const duplicate = db.statements.some(
+      (statement) =>
+        statement.account_id === data.accountId &&
+        statement.statement_period === data.statementPeriod
+    )
+    if (duplicate) throw new Error(duplicateStatementPeriodError(data.statementPeriod))
     
     db.statements.push({
       id,

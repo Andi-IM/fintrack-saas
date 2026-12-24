@@ -9,7 +9,16 @@ const TRANSFER_KEYWORDS = /\b(transfer|trf|pemindahan|pindah\s*dana|kantong|top\
  * Heuristic: an entry is an internal fund movement (not real spending/earning)
  * when its category or description indicates a transfer between own accounts.
  */
-export function isFundTransfer(entry: Pick<DashboardCashFlowEntry, 'main_category' | 'description'>): boolean {
+export function isFundTransfer(
+  entry: Pick<DashboardCashFlowEntry, 'main_category' | 'description'> &
+    Partial<Pick<DashboardCashFlowEntry, 'sub_category' | 'transfer_group_id'>>
+): boolean {
+  // Internal transfer legs are identified by group, never by name. The fee
+  // leg shares the group but is a real expense.
+  if (entry.transfer_group_id) {
+    return (entry.main_category ?? '').trim() === 'Transfer Antar Akun'
+  }
+  if ((entry.sub_category ?? '').trim() === 'Biaya Transfer') return false
   const category = (entry.main_category ?? '').trim()
   if (category) {
     return /transfer/i.test(category)

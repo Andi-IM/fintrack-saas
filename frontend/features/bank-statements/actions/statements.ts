@@ -110,7 +110,8 @@ export async function deleteBankStatement(id: string, filePath: string): Promise
 }
 
 const saveStatementSchema = z.object({
-  accountId: z.string().uuid().optional().nullable(),
+  accountId: z.string({ error: 'Akun bank wajib dipilih sebelum menyimpan statement.' })
+    .uuid('Akun bank wajib dipilih sebelum menyimpan statement.'),
   bankName: z.string().min(1, 'Bank name is required'),
   statementPeriod: z.string().min(1, 'Statement period is required')
     .refine((period) => normalizeStatementPeriodToDate(period) !== null, 'Statement period must include a valid month and year'),
@@ -340,27 +341,30 @@ export async function saveBankStatement({
     items,
   })
   if (!parsed.success) {
+    const fieldErrors = parsed.error.flatten().fieldErrors as Record<string, string[]>
     return {
       success: false,
-      error: 'Validation failed',
-      fieldErrors: parsed.error.flatten().fieldErrors as Record<string, string[]>,
+      error: fieldErrors.accountId?.[0] ?? 'Validation failed',
+      fieldErrors,
     }
   }
 
   const repo = getStatementRepository()
   try {
-    let resolvedBankName = bankName
-    if (accountId) {
-      const account = await getAccountRepository().findById(accountId)
-      if (!account) return { success: false, error: 'Akun bank tidak ditemukan atau bukan milik pengguna' }
-      if (account.type !== 'bank') return { success: false, error: 'Statement hanya dapat dikaitkan ke akun bank' }
-      if (account.status !== 'active') return { success: false, error: 'Akun bank sudah diarsipkan' }
-      resolvedBankName = account.display_name
-    }
-    const existingStatements = accountId
-      ? await repo.checkExistingForAccount(accountId)
-      : await repo.checkExistingForBank(resolvedBankName)
+    const account = await getAccountRepository().findById(accountId)
+    if (!account) return { success: false, error: 'Akun bank tidak ditemukan atau bukan milik pengguna' }
+    if (account.type !== 'bank') return { success: false, error: 'Statement hanya dapat dikaitkan ke akun bank' }
+    if (account.status !== 'active') return { success: false, error: 'Akun bank sudah diarsipkan' }
+    const resolvedBankName = account.display_name
+    const existingStatements = await repo.checkExistingForAccount(accountId)
     const normalizedStatementPeriod = normalizeStatementPeriodToDate(statementPeriod)!
+
+    const samePeriod = existingStatements?.find(
+      (existing) => normalizeStatementPeriodToDate(existing.statement_period) === normalizedStatementPeriod
+    )
+    if (samePeriod) {
+      return { success: false, error: `Statement ${resolvedBankName} periode ${formatStatementPeriodLabel(statementPeriod)} sudah ada untuk akun ini. Hapus statement lama dulu bila ingin menggantinya.` }
+    }
 
     const newRange = getPeriodRange(statementPeriod)
     if (existingStatements && existingStatements.length > 0) {
@@ -388,7 +392,7 @@ export async function saveBankStatement({
     }
 
     const statement = await repo.save({
-      accountId: accountId ?? null,
+      accountId,
       bankName: resolvedBankName,
       statementPeriod: normalizedStatementPeriod,
       openingBalance: openingBalance ?? 0,

@@ -182,7 +182,7 @@ export type Database = {
       }
       bank_statements: {
         Row: {
-          account_id: string | null
+          account_id: string
           bank_name: string
           closing_balance: number | null
           created_at: string | null
@@ -195,7 +195,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
-          account_id?: string | null
+          account_id: string
           bank_name: string
           closing_balance?: number | null
           created_at?: string | null
@@ -208,7 +208,7 @@ export type Database = {
           user_id: string
         }
         Update: {
-          account_id?: string | null
+          account_id?: string
           bank_name?: string
           closing_balance?: number | null
           created_at?: string | null
@@ -315,39 +315,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
-      }
-      cash_wallets: {
-        Row: {
-          created_at: string | null
-          currency: string
-          id: string
-          metadata: Json | null
-          name: string
-          opening_balance: number
-          updated_at: string | null
-          user_id: string
-        }
-        Insert: {
-          created_at?: string | null
-          currency?: string
-          id?: string
-          metadata?: Json | null
-          name: string
-          opening_balance?: number
-          updated_at?: string | null
-          user_id: string
-        }
-        Update: {
-          created_at?: string | null
-          currency?: string
-          id?: string
-          metadata?: Json | null
-          name?: string
-          opening_balance?: number
-          updated_at?: string | null
-          user_id?: string
-        }
-        Relationships: []
       }
       investment_accounts: {
         Row: {
@@ -675,8 +642,66 @@ export type Database = {
       }
     }
     Views: {
+      account_balances: {
+        Row: {
+          account_id: string | null
+          balance_as_of: string | null
+          balance_source: string | null
+          current_balance: number | null
+          user_id: string | null
+        }
+        Insert: {
+          account_id?: string | null
+          balance_as_of?: string | null
+          balance_source?: string | null
+          current_balance?: number | null
+          user_id?: string | null
+        }
+        Update: {
+          account_id?: string | null
+          balance_as_of?: string | null
+          balance_source?: string | null
+          current_balance?: number | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      cash_wallets: {
+        Row: {
+          created_at: string | null
+          currency: string
+          id: string
+          metadata: Json | null
+          name: string
+          opening_balance: number
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          currency?: string
+          id?: string
+          metadata?: Json | null
+          name: string
+          opening_balance?: number
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string | null
+          currency?: string
+          id?: string
+          metadata?: Json | null
+          name?: string
+          opening_balance?: number
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       dashboard_cash_flow_entries: {
         Row: {
+          account_id: string | null
           date: string | null
           description: string | null
           expense: number | null
@@ -684,8 +709,11 @@ export type Database = {
           income: number | null
           main_category: string | null
           payment_method: string | null
+          sub_category: string | null
+          transfer_group_id: string | null
         }
         Insert: {
+          account_id?: string | null
           date?: string | null
           description?: string | null
           expense?: number | null
@@ -693,8 +721,11 @@ export type Database = {
           income?: number | null
           main_category?: string | null
           payment_method?: string | null
+          sub_category?: string | null
+          transfer_group_id?: string | null
         }
         Update: {
+          account_id?: string | null
           date?: string | null
           description?: string | null
           expense?: number | null
@@ -702,11 +733,25 @@ export type Database = {
           income?: number | null
           main_category?: string | null
           payment_method?: string | null
+          sub_category?: string | null
+          transfer_group_id?: string | null
         }
         Relationships: []
       }
     }
     Functions: {
+      create_account_transfer: {
+        Args: {
+          p_amount: number
+          p_date?: string
+          p_description?: string
+          p_fee?: number
+          p_from_account_id: string
+          p_to_account_id: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
       create_bank_statement_with_items: {
         Args: {
           p_account_id?: string
@@ -721,6 +766,10 @@ export type Database = {
         }
         Returns: Json
       }
+      delete_account_transfer: {
+        Args: { p_transfer_group_id: string; p_user_id: string }
+        Returns: Json
+      }
       get_cash_flow_summary: {
         Args: { p_date_from?: string; p_date_to?: string; p_user_id: string }
         Returns: {
@@ -732,6 +781,19 @@ export type Database = {
       }
       get_financial_analytics: {
         Args: { p_date_from?: string; p_date_to?: string; p_user_id: string }
+        Returns: Json
+      }
+      update_account_transfer: {
+        Args: {
+          p_amount: number
+          p_date?: string
+          p_description?: string
+          p_fee?: number
+          p_from_account_id: string
+          p_to_account_id: string
+          p_transfer_group_id: string
+          p_user_id: string
+        }
         Returns: Json
       }
       recalculate_holding_avg_price: {

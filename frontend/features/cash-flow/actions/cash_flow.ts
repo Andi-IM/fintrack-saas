@@ -6,6 +6,7 @@ import { Tables } from '@/lib/database.types'
 import { ActionResponse } from '@/lib/actions/types'
 import { getCashFlowRepository } from '@/lib/repositories/cash_flow'
 import { getAccountRepository } from '@/lib/repositories/accounts'
+import { createClient } from '@/lib/supabase/server'
 
 const cashFlowSchema = z.object({
   date: z.string().min(1, 'Date is required'),
@@ -106,6 +107,13 @@ export async function updateCashFlow(
 
   try {
     const repo = getCashFlowRepository()
+    const existingRow = await repo.findById(id)
+    if (existingRow?.transfer_group_id) {
+      return {
+        success: false,
+        error: 'Baris transfer antar-akun harus diedit sebagai satu transfer, bukan per baris',
+      }
+    }
     const payload: Record<string, unknown> = { ...parsed.data }
     if (parsed.data.account_id === undefined) {
       delete payload.account_id
@@ -130,6 +138,19 @@ export async function updateCashFlow(
 export async function deleteCashFlow(id: string): Promise<ActionResponse<void>> {
   try {
     const repo = getCashFlowRepository()
+    const existing = await repo.findById(id)
+    if (existing?.transfer_group_id) {
+      const supabase = await createClient()
+      const { data: auth } = await supabase.auth.getUser()
+      if (!auth.user) return { success: false, error: 'Sesi tidak ditemukan' }
+      const { error } = await supabase.rpc('delete_account_transfer', {
+        p_user_id: auth.user.id,
+        p_transfer_group_id: existing.transfer_group_id,
+      })
+      if (error) throw new Error(error.message)
+      invalidateCache(['/', '/transactions', '/accounts'])
+      return { success: true }
+    }
     await repo.delete(id)
     invalidateCache(['/', '/transactions'])
     return { success: true }

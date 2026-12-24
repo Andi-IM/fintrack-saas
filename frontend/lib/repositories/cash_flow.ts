@@ -138,7 +138,7 @@ export class SupabaseCashFlowRepository implements CashFlowRepository {
     const validatedRange = parseDashboardRange(options?.range)
     let query = supabase
       .from('dashboard_cash_flow_entries')
-      .select('id,date,main_category,description,income,expense,payment_method')
+      .select('id,date,main_category,description,income,expense,payment_method,sub_category,account_id,transfer_group_id')
       .order('date', { ascending: false })
 
     query = this.applyDateFilters(query, { range: validatedRange, previous: options?.previous })
