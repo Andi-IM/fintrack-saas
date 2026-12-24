@@ -276,7 +276,8 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
           aria-label="Daftar Transaksi Desktop"
           aria-live="polite"
           aria-atomic="false"
-          className="hidden md:block overflow-hidden"
+          className="hidden md:block overflow-x-auto focus-visible:outline-2 focus-visible:outline-ring"
+          tabIndex={0}
         >
           <Table className="w-full text-left">
             <TableHeader className="bg-slate-50 dark:bg-muted text-[10px] uppercase text-muted-foreground font-bold border-b border-slate-100">
@@ -307,7 +308,7 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
                       <TableCell className="px-6 py-4 text-muted-foreground whitespace-nowrap align-top text-xs">
                         {format(new Date(tx.date), "dd MMM yyyy, HH:mm")}
                       </TableCell>
-                      <TableCell className="px-6 py-4 font-medium text-foreground min-w-[300px] max-w-md">
+                      <TableCell className="px-6 py-4 font-medium text-foreground">
                         <span data-testid="tx-desc" className="block mb-1 group-hover:text-indigo-600 transition-colors break-words leading-relaxed text-sm">
                           {tx.description || "Tanpa Deskripsi"}
                         </span>
