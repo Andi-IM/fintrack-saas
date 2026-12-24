@@ -41,3 +41,12 @@ jobs:
     - name: Run Lighthouse budgets
       run: pnpm test:perf
       working-directory: frontend
+
+    - name: Upload Lighthouse reports
+      if: always()
+      uses: actions/upload-artifact@v7
+      with:
+        name: lighthouse-reports
+        path: frontend/e2e/.lighthouseci/artifacts
+        if-no-files-found: warn
+        retention-days: 14
