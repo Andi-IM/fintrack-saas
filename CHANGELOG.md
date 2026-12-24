@@ -1,3 +1,10 @@
+# [1.38.0-rc.27](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.26...v1.38.0-rc.27) (2026-12-24)
+
+
+### Bug Fixes
+
+* **statements:** match analytics skeleton to two-column chart layout ([4dd8870](https://github.com/Andi-IM/fintrack-saas/commit/4dd8870c50a9fff983afa3336aa58ca4b05be1f2)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
 # [1.38.0-rc.26](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.25...v1.38.0-rc.26) (2026-12-24)
 
 
