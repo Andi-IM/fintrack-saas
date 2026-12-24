@@ -1,3 +1,14 @@
+# [1.38.0-rc.15](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.14...v1.38.0-rc.15) (2026-12-24)
+
+
+### Bug Fixes
+
+* **a11y:** correct heading hierarchy on dashboard, cash flow, accounts and statements ([7b3dd40](https://github.com/Andi-IM/fintrack-saas/commit/7b3dd4036c25ca1dfc099c325082ba890b9e612f)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+* **a11y:** correct heading levels and control labels in investments and statements ([9ee37cc](https://github.com/Andi-IM/fintrack-saas/commit/9ee37ccc667f93e413b4c0dc668116673c15e859)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+* **a11y:** correct receipt list heading levels ([36777d5](https://github.com/Andi-IM/fintrack-saas/commit/36777d5d302cfd961c48651ef9315825ed4af2e8)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+* darken light muted-foreground token for AA on muted surfaces ([c6f9443](https://github.com/Andi-IM/fintrack-saas/commit/c6f944303996db3b320176cb18e0eb6c3f06266c)), closes [#737373](https://github.com/Andi-IM/fintrack-saas/issues/737373) [#6e6e6e](https://github.com/Andi-IM/fintrack-saas/issues/6e6e6e) [#737373](https://github.com/Andi-IM/fintrack-saas/issues/737373) [#f7f7f7](https://github.com/Andi-IM/fintrack-saas/issues/f7f7f7) [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+* **receipts:** report delete and update errors with toast ([840cb4a](https://github.com/Andi-IM/fintrack-saas/commit/840cb4a05be478ea7c2e17f68819c0f6270a8969)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
 # [1.38.0-rc.14](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.13...v1.38.0-rc.14) (2026-12-24)
 
 
