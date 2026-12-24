@@ -1,7 +1,11 @@
 import { Tables } from '@/lib/database.types'
 import { createClient } from '@/lib/supabase/server'
 import { assertStatementPeriodDate } from '@/lib/utils/statement-period'
-import { FakeStatementRepository } from './fake-statements'
+import {
+  FakeStatementRepository,
+  STATEMENT_ACCOUNT_REQUIRED_ERROR,
+  duplicateStatementPeriodError,
+} from './fake-statements'
 import { StatementRepository } from './types'
 import type { StatementPeriodDate } from './types'
 export class SupabaseStatementsRepository implements StatementRepository {
@@ -11,6 +15,20 @@ export class SupabaseStatementsRepository implements StatementRepository {
       .from('bank_statements')
       .select('id, statement_period, file_path')
       .eq('bank_name', bankName)
+
+    if (error) {
+      console.error('Error checking for duplicate statements:', error)
+      throw new Error(`Failed to check for duplicate statements: ${error.message}`)
+    }
+    return data || []
+  }
+
+  async checkExistingForAccount(accountId: string): Promise<Pick<Tables<'bank_statements'>, 'id' | 'statement_period' | 'file_path'>[]> {
+    const supabase = await createClient()
+    const { data, error } = await supabase
+      .from('bank_statements')
+      .select('id, statement_period, file_path')
+      .eq('account_id', accountId)
 
     if (error) {
       console.error('Error checking for duplicate statements:', error)
@@ -61,6 +79,7 @@ export class SupabaseStatementsRepository implements StatementRepository {
   }
 
   async save(data: {
+    accountId?: string | null
     bankName: string
     statementPeriod: StatementPeriodDate
     openingBalance: number | null
@@ -68,13 +87,31 @@ export class SupabaseStatementsRepository implements StatementRepository {
     items: any[]
     file: File
   }): Promise<{ id: string }> {
+    if (!data.accountId?.trim()) throw new Error(STATEMENT_ACCOUNT_REQUIRED_ERROR)
     const supabase = await createClient()
     const { data: authData, error: authError } = await supabase.auth.getUser()
     if (authError || !authData?.user) throw new Error('Unauthorized')
     const user = authData.user
 
-    const { bankName: actualBankName, statementPeriod: actualPeriod, openingBalance, closingBalance, items, file } = data
+    const { accountId, bankName: actualBankName, statementPeriod: actualPeriod, openingBalance, closingBalance, items, file } = data
     assertStatementPeriodDate(actualPeriod)
+
+    // One statement per account per period. The action layer resolves
+    // wider-range replacements before calling save, so an exact-period row
+    // still present here is a duplicate, never a replacement target.
+    const { data: duplicates, error: duplicateError } = await supabase
+      .from('bank_statements')
+      .select('id')
+      .eq('account_id', accountId)
+      .eq('statement_period', actualPeriod)
+      .limit(1)
+    if (duplicateError) {
+      console.error('Error checking duplicate statement period:', duplicateError)
+      throw new Error(`Failed to check for duplicate statements: ${duplicateError.message}`)
+    }
+    if (duplicates && duplicates.length > 0) {
+      throw new Error(duplicateStatementPeriodError(actualPeriod))
+    }
 
     const bytes = await file.arrayBuffer()
     const buffer = Buffer.from(bytes)
@@ -99,6 +136,11 @@ export class SupabaseStatementsRepository implements StatementRepository {
     const { data: statement, error: statementError } = await supabase
       .from('bank_statements')
       .insert({
+        // Explicit owner: the file_path guard trigger runs before the
+        // auto-fill user_id trigger (alphabetical trigger order), so relying
+        // on auto-fill leaves NEW.user_id NULL and the guard rejects the row.
+        user_id: user.id,
+        account_id: accountId ?? null,
         bank_name: actualBankName,
         statement_period: actualPeriod,
         file_path: uploadedPath,

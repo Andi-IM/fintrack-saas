@@ -21,6 +21,12 @@ export function useSubmitScannedData(scanContext: 'Receipt' | 'BankStatement') {
 
   const handleSaveScannedItems = async () => {
     if (!scanResult || !fileToScan) return
+    if (scanContext === 'BankStatement' && !scanResult.accountId) {
+      // Keep the review form open (status stays 'success') so the user can
+      // pick or create the account instead of losing the extraction.
+      setErrorMessage('Pilih akun bank yang sudah ada atau buat akun baru dulu — statement tidak dapat disimpan tanpa akun.')
+      return
+    }
     setScanStatus('scanning') // Use scanning as loading state for save
 
     try {
@@ -34,7 +40,7 @@ export function useSubmitScannedData(scanContext: 'Receipt' | 'BankStatement') {
         }
       } else if (scanContext === 'BankStatement') {
         const payload = mapBankStatementResultToPayload(scanResult, fileToScan)
-        const result = await saveBankStatement(payload)
+        const result = await saveBankStatement({ ...payload, accountId: scanResult.accountId as string })
         if (!result.success) {
           setScanStatus('error')
           setErrorMessage(result.error)

@@ -57,7 +57,7 @@ describe('ReceiptReviewForm Component', () => {
     render(<ReceiptReviewForm />)
 
     // Edit type (select box)
-    const typeSelect = screen.getByRole('combobox')
+    const typeSelect = screen.getByRole('combobox', { name: 'Receipt Type' })
     fireEvent.change(typeSelect, { target: { value: 'atm' } })
     expect(mockStore.updateScanResultField).toHaveBeenCalledWith('type', 'atm')
 

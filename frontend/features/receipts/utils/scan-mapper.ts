@@ -21,6 +21,7 @@ export function mapReceiptResultToPayload(scanResult: OCRResult, fileToScan: Fil
     date: scanResult.date || new Date().toISOString(),
     totalPrice: scanResult.total || 0,
     paymentMethod: scanResult.paymentMethod || 'Cash',
+    accountId: scanResult.accountId ?? null,
     amountPaid: scanResult.amountPaid || scanResult.total || 0,
     change: scanResult.change || 0,
     atmId: scanResult.atmId || null,
@@ -42,6 +43,7 @@ export function mapBankStatementResultToPayload(scanResult: OCRResult, fileToSca
     : []
 
   return {
+    accountId: scanResult.accountId ?? null,
     bankName: scanResult.bank || 'Unknown Bank',
     statementPeriod: formatStatementPeriodInputDate(scanResult.statementPeriod) || scanResult.statementPeriod || 'Unknown Period',
     openingBalance: scanResult.openingBalance,

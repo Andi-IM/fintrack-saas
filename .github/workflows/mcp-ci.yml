@@ -40,3 +40,7 @@ jobs:
       - name: Build TypeScript
         run: pnpm run build
         working-directory: mcp-server
+
+      - name: Run MCP server tests
+        run: pnpm test
+        working-directory: mcp-server

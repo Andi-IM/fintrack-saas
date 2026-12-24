@@ -1,0 +1,26 @@
+# Example systemd unit for the ADR-094 statement-reader pilot worker on the
+# Muse VM. Adjust paths to the actual checkout, then install as a system unit
+# (the guest boots a minimal default.target, so WantedBy=default.target).
+# Secrets live ONLY in the EnvironmentFile (mode 0600, outside the repo) —
+# never inline them here.
+[Unit]
+Description=FinTrack statement-reader pilot worker (ADR-094)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/workspace/fintrack-saas-work/fintrack-saas/backend/statement-reader-service
+EnvironmentFile=%h/.config/statement-reader/env
+ExecStart=/usr/bin/node dist/worker.js
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=15
+KillMode=control-group
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=%h/workspace/statement-reader-jobs
+
+[Install]
+WantedBy=default.target

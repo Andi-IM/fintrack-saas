@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { useDropzone } from 'react-dropzone'
 import { UploadCloud, Sparkles, AlertCircle } from 'lucide-react'
@@ -8,15 +8,19 @@ import { compressImageIfNeeded } from '@/lib/ocr/compress-image'
 import { Button } from "@/components/ui/button"
 import { useScanStore } from '@/features/receipts/hooks/use-scan-store'
 import { useOcrScanner } from '@/features/receipts/hooks/use-ocr-scanner'
+import { isStatementReaderPilotAvailable } from '@/features/receipts/actions/statement-reader'
 import { ScanProgressIndicator } from './ScanProgressIndicator'
 import { ReceiptReviewForm } from './ReceiptReviewForm'
 import { BankStatementReviewForm } from './BankStatementReviewForm'
 import { cn } from '@/lib/utils'
+import { Account } from '@/lib/repositories/types'
 
-export function ScanDialog({ scanContext }: { scanContext: 'Receipt' | 'BankStatement' }) {
+export function ScanDialog({ scanContext, accounts = [] }: { scanContext: 'Receipt' | 'BankStatement'; accounts?: Account[] }) {
   const {
     fileToScan,
     scanStatus,
+    pilotJobPhase,
+    pilotStartedAt,
     scanProgress,
     scanResult,
     errorMessage,
@@ -26,7 +30,37 @@ export function ScanDialog({ scanContext }: { scanContext: 'Receipt' | 'BankStat
     setErrorMessage,
   } = useScanStore()
 
-  const { handleProcessScan } = useOcrScanner(scanContext)
+  const { handleProcessScan, handleProcessPilotScan } = useOcrScanner(scanContext)
+  const [pilotAvailable, setPilotAvailable] = useState(false)
+  const [pilotElapsedSeconds, setPilotElapsedSeconds] = useState(0)
+
+  // Tick the elapsed timer while a pilot job is queued or being read, so the
+  // waiting state visibly progresses instead of looking stuck.
+  useEffect(() => {
+    if (scanStatus !== 'waiting' || pilotStartedAt === null) return
+    const update = () =>
+      setPilotElapsedSeconds(Math.max(0, Math.floor((Date.now() - pilotStartedAt) / 1000)))
+    update()
+    const interval = setInterval(update, 1000)
+    return () => clearInterval(interval)
+  }, [scanStatus, pilotStartedAt])
+
+  // ADR-094 pilot is opt-in per account (server-side allowlist). When it is
+  // off, this stays false and the dialog behaves exactly as before.
+  useEffect(() => {
+    if (scanContext !== 'BankStatement') return
+    let cancelled = false
+    isStatementReaderPilotAvailable()
+      .then((result) => {
+        if (!cancelled) setPilotAvailable(result.success && result.data?.available === true)
+      })
+      .catch(() => {
+        if (!cancelled) setPilotAvailable(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [scanContext])
 
   const onDrop = useCallback(async (acceptedFiles: File[]) => {
     if (acceptedFiles && acceptedFiles.length > 0) {
@@ -128,6 +162,39 @@ export function ScanDialog({ scanContext }: { scanContext: 'Receipt' | 'BankStat
             <Button onClick={handleProcessScan} className="w-full mt-4 bg-indigo-600 hover:bg-indigo-700 font-bold shadow-md shadow-indigo-200">
               <Sparkles className="w-4 h-4 mr-2" /> Extract with AI
             </Button>
+            {scanContext === 'BankStatement' && pilotAvailable && (
+              <Button
+                onClick={handleProcessPilotScan}
+                variant="outline"
+                className="w-full mt-2 font-bold border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+              >
+                Baca via Statement Reader (pilot, asinkron)
+              </Button>
+            )}
+          </div>
+        )}
+
+        {scanStatus === 'waiting' && (
+          <div
+            className="bg-white border border-indigo-100 rounded-xl p-6 text-center space-y-2 shadow-sm"
+            role="status"
+            aria-live="polite"
+            aria-label="Waiting for statement reader"
+          >
+            <p className="text-sm font-bold text-slate-800">
+              {pilotJobPhase === 'reading'
+                ? 'Sedang dibaca…'
+                : 'Mengantre di Statement Reader…'}
+            </p>
+            <p className="text-xs text-slate-500">
+              {pilotJobPhase === 'reading'
+                ? 'E-statement sudah diambil dan sedang dibaca. Hasil review akan muncul di halaman ini begitu selesai; jangan tutup tab ini.'
+                : 'Job sudah terkirim dan menunggu diambil pembaca. Status akan berubah begitu pembacaan dimulai; jangan tutup tab ini.'}
+            </p>
+            <p className="text-xs font-medium text-indigo-600" aria-label="Elapsed time">
+              {Math.floor(pilotElapsedSeconds / 60)}:
+              {String(pilotElapsedSeconds % 60).padStart(2, '0')} berjalan
+            </p>
           </div>
         )}
 
@@ -141,7 +208,7 @@ export function ScanDialog({ scanContext }: { scanContext: 'Receipt' | 'BankStat
         )}
 
         {scanStatus === 'success' && scanResult && (
-          scanContext === 'Receipt' ? <ReceiptReviewForm /> : <BankStatementReviewForm />
+          scanContext === 'Receipt' ? <ReceiptReviewForm accounts={accounts} /> : <BankStatementReviewForm accounts={accounts.filter((account) => account.type === 'bank')} />
         )}
       </CardContent>
     </Card>

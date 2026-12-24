@@ -12,6 +12,7 @@ export interface CashFlowFilterOptions {
   search?: string
   category?: string
   payment_method?: string
+  account_id?: string
   source?: string
   page?: number
   limit?: number
@@ -25,7 +26,7 @@ export interface PaginatedResult<T> {
 
 export type DashboardCashFlowEntry = Pick<
   Tables<'cash_flow'>,
-  'id' | 'date' | 'main_category' | 'description' | 'income' | 'expense' | 'payment_method'
+  'id' | 'date' | 'main_category' | 'sub_category' | 'description' | 'income' | 'expense' | 'payment_method' | 'account_id' | 'transfer_group_id'
 >
 
 export const DASHBOARD_RANGES = ['TODAY', 'MTD', 'YTD', '1W', '1M', '3M', '1Y', 'ALL'] as const
@@ -44,7 +45,7 @@ export interface CashFlowRepository {
   findAll(options?: CashFlowFilterOptions & { previous?: boolean }): Promise<PaginatedResult<Tables<'cash_flow'>>>
   findDashboardEntries(options?: { range?: DashboardRange; previous?: boolean }): Promise<DashboardCashFlowEntry[]>
   findById(id: string): Promise<Tables<'cash_flow'> | null>
-  create(data: Omit<Tables<'cash_flow'>, 'id' | 'created_at' | 'user_id' | 'source_item_id' | 'transaction_time'> & { source_item_id?: string | null; transaction_time?: string | null }): Promise<Tables<'cash_flow'>>
+  create(data: Omit<Tables<'cash_flow'>, 'id' | 'created_at' | 'user_id' | 'source_item_id' | 'transaction_time' | 'account_id' | 'counterpart_account_id' | 'transfer_group_id'> & { source_item_id?: string | null; transaction_time?: string | null; account_id?: string | null; counterpart_account_id?: string | null; transfer_group_id?: string | null }): Promise<Tables<'cash_flow'>>
   update(id: string, data: Partial<Omit<Tables<'cash_flow'>, 'id' | 'created_at' | 'user_id'>>): Promise<void>
   delete(id: string): Promise<void>
 }
@@ -55,6 +56,7 @@ export interface StatementRepository {
   delete(id: string, filePath: string): Promise<void>
 
   save({
+    accountId,
     bankName,
     statementPeriod,
     openingBalance,
@@ -62,6 +64,7 @@ export interface StatementRepository {
     items,
     file,
   }: {
+    accountId?: string | null
     bankName: string
     statementPeriod: StatementPeriodDate
     openingBalance: number | null
@@ -105,31 +108,57 @@ export interface StatementRepository {
   remove(paths: string[]): Promise<void>
 
   checkExistingForBank(bankName: string): Promise<Pick<Tables<'bank_statements'>, 'id' | 'statement_period' | 'file_path'>[]>
+  checkExistingForAccount(accountId: string): Promise<Pick<Tables<'bank_statements'>, 'id' | 'statement_period' | 'file_path'>[]>
 }
 
-export interface CashWallet {
+export type AccountType = 'cash' | 'bank' | 'ewallet'
+export type AccountOwnership = 'own' | 'custodial' | 'shared'
+export type AccountStatus = 'active' | 'closed'
+
+export interface Account {
   id: string
   user_id: string
-  name: string
+  type: AccountType
+  institution_name: string | null
+  display_name: string
+  account_last4: string | null
   currency: string
+  ownership: AccountOwnership
+  owner_label: string | null
+  include_in_net_worth: boolean
   opening_balance: number
-  metadata: Json | null
-  created_at: string | null
-  updated_at: string | null
+  opening_balance_at: string
+  status: AccountStatus
+  is_default: boolean
+  sort_order: number
+  metadata: Json
+  created_at: string
+  updated_at: string
 }
 
-export interface CashWalletWithBalance extends CashWallet {
-  income: number
-  expense: number
-  balance: number
+export interface AccountInput {
+  type: AccountType
+  institution_name?: string | null
+  display_name: string
+  account_last4?: string | null
+  currency?: string
+  ownership?: AccountOwnership
+  owner_label?: string | null
+  include_in_net_worth?: boolean
+  opening_balance?: number
+  opening_balance_at?: string
+  status?: AccountStatus
+  is_default?: boolean
+  sort_order?: number
+  metadata?: Json
 }
 
-export interface CashWalletRepository {
-  findAll(): Promise<CashWalletWithBalance[]>
-  findById(id: string): Promise<CashWallet | null>
-  create(data: { name: string; currency?: string; opening_balance?: number }): Promise<CashWallet>
-  update(id: string, data: { name?: string; currency?: string; opening_balance?: number }): Promise<void>
-  delete(id: string): Promise<void>
+export interface AccountRepository {
+  findAll(options?: { type?: AccountType; status?: AccountStatus | 'all'; currency?: string }): Promise<Account[]>
+  findById(id: string): Promise<Account | null>
+  create(data: AccountInput): Promise<Account>
+  update(id: string, data: Partial<AccountInput>): Promise<Account>
+  archive(id: string): Promise<Account>
 }
 
 export interface InvestmentAccount {

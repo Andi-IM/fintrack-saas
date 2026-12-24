@@ -6,6 +6,7 @@ import { getReceiptRepository } from '@/lib/repositories/receipts'
 import { Tables } from '@/lib/database.types'
 import { ActionResponse } from '@/lib/actions/types'
 import { getCachedUser } from '@/lib/supabase/cached-user'
+import { getAccountRepository } from '@/lib/repositories/accounts'
 
 const receiptItemSchema = z.object({
   productName: z.string().min(1, 'Product name is required'),
@@ -20,6 +21,7 @@ const saveReceiptSchema = z.object({
   date: z.string().min(1, 'Date is required'),
   totalPrice: z.number().nonnegative('Total price must be greater than or equal to 0'),
   paymentMethod: z.string().optional().nullable(),
+  accountId: z.string().uuid().optional().nullable(),
   amountPaid: z.number().nonnegative().optional().nullable(),
   change: z.number().nonnegative().optional().nullable(),
   atmId: z.string().optional().nullable(),
@@ -31,6 +33,14 @@ const saveReceiptSchema = z.object({
 
 export interface SaveReceiptInput extends z.infer<typeof saveReceiptSchema> {
   file?: File | null
+}
+
+async function resolveReceiptAccount(accountId: string | null | undefined) {
+  if (!accountId) return null
+  const account = await getAccountRepository().findById(accountId)
+  if (!account) throw new Error('Akun tidak ditemukan atau bukan milik pengguna')
+  if (account.status !== 'active') throw new Error('Akun sudah diarsipkan')
+  return account
 }
 
 export async function saveReceipt(input: SaveReceiptInput): Promise<ActionResponse<{ receiptId: string }>> {
@@ -50,6 +60,7 @@ export async function saveReceipt(input: SaveReceiptInput): Promise<ActionRespon
       return { success: false, error: 'User not authenticated' }
     }
 
+    const account = await resolveReceiptAccount(parsed.data.accountId)
     const repo = getReceiptRepository()
 
     const receipt = await repo.save({
@@ -59,7 +70,8 @@ export async function saveReceipt(input: SaveReceiptInput): Promise<ActionRespon
       storeAddress: parsed.data.storeAddress ?? null,
       date: parsed.data.date,
       totalPrice: parsed.data.totalPrice,
-      paymentMethod: parsed.data.paymentMethod ?? null,
+      paymentMethod: account?.display_name ?? parsed.data.paymentMethod ?? null,
+      accountId: account?.id ?? null,
       amountPaid: parsed.data.amountPaid ?? null,
       change: parsed.data.change ?? null,
       atmId: parsed.data.atmId ?? null,
@@ -152,6 +164,7 @@ export async function updateReceipt(
   }
 
   try {
+    const account = await resolveReceiptAccount(parsed.data.accountId)
     const repo = getReceiptRepository()
 
     await repo.update(id, {
@@ -160,7 +173,8 @@ export async function updateReceipt(
       storeAddress: parsed.data.storeAddress ?? null,
       date: parsed.data.date,
       totalPrice: parsed.data.totalPrice,
-      paymentMethod: parsed.data.paymentMethod ?? null,
+      paymentMethod: account?.display_name ?? parsed.data.paymentMethod ?? null,
+      accountId: account?.id ?? null,
       amountPaid: parsed.data.amountPaid ?? null,
       change: parsed.data.change ?? null,
       atmId: parsed.data.atmId ?? null,

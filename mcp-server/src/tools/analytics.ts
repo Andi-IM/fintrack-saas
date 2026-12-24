@@ -3,11 +3,12 @@ import { z } from 'zod';
 import { ServerConfig } from '../config.js';
 import { getSupabaseClient, resolveTargetUserId } from '../db/client.js';
 import { formatSuccessResponse, formatErrorResponse } from '../utils/errors.js';
+import { isInternalTransferLeg } from '../utils/account-ownership.js';
 
 export function registerAnalyticsTools(server: McpServer, config: ServerConfig) {
   server.tool(
     'get_financial_analytics',
-    'Calculate income vs expense analytics matching FinTrack dashboard ranges (TODAY, MTD, YTD, 1W, 1M, 3M, 1Y, ALL) without 1000-row limits.',
+    'Calculate income vs expense analytics matching FinTrack dashboard ranges (TODAY, MTD, YTD, 1W, 1M, 3M, 1Y, ALL) without 1000-row limits. Internal transfer legs (transfer_group_id set, main_category "Transfer Antar Akun") are excluded from income, expense, and counts; the transfer fee remains a separate expense.',
     {
       range: z
         .enum(['TODAY', 'MTD', 'YTD', '1W', '1M', '3M', '1Y', 'ALL'])
@@ -108,7 +109,7 @@ export function registerAnalyticsTools(server: McpServer, config: ServerConfig) 
         while (hasMore) {
           let query = client
             .from('cash_flow')
-            .select('main_category, income, expense, payment_method')
+            .select('main_category, income, expense, payment_method, transfer_group_id')
             .eq('user_id', targetUserId)
             .order('id', { ascending: true })
             .range(offset, offset + CHUNK_SIZE - 1);
@@ -122,6 +123,10 @@ export function registerAnalyticsTools(server: McpServer, config: ServerConfig) 
 
           const batch = data || [];
           for (const row of batch) {
+            // Same exclusion as the RPC: transfer legs are neither income
+            // nor expense; the fee leg keeps its expense category and counts.
+            if (isInternalTransferLeg(row)) continue;
+            totalCount += 1;
             const inc = Number(row.income || 0);
             const exp = Number(row.expense || 0);
             totalIncome += inc;
@@ -138,7 +143,6 @@ export function registerAnalyticsTools(server: McpServer, config: ServerConfig) 
             paymentMethodBreakdown[pm] = (paymentMethodBreakdown[pm] || 0) + (inc + exp);
           }
 
-          totalCount += batch.length;
           if (batch.length < CHUNK_SIZE) {
             hasMore = false;
           } else {

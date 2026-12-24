@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { AlertCircle, CheckCircle2, RefreshCw, Trash2 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -7,8 +8,12 @@ import { useBankStatementRescan } from '@/features/receipts/hooks/use-bank-state
 import { isBankTransaction } from '../utils/scan-mapper'
 import { cn } from '@/lib/utils'
 import { formatDateForInput } from '@/lib/utils/date'
+import { Account } from '@/lib/repositories/types'
+import { AccountSelect } from '@/features/accounts/components/AccountSelect'
+import { insertAccount } from '@/features/accounts/actions/accounts'
+import { splitBankLabel, suggestAccount } from '../utils/account-suggestion'
 
-export function BankStatementReviewForm() {
+export function BankStatementReviewForm({ accounts = [] }: { accounts?: Account[] }) {
   const {
     scanResult,
     errorMessage,
@@ -21,7 +26,90 @@ export function BankStatementReviewForm() {
   const { handleSaveScannedItems } = useSubmitScannedData('BankStatement')
   const { handleReparseBankStatement, isRescanning, canReparseBankStatement } = useBankStatementRescan()
 
+  // Accounts created inline during this review, merged into the prop list so
+  // the new account is selectable (and selected) without a page reload.
+  const [createdAccounts, setCreatedAccounts] = useState<Account[]>([])
+  const [showCreateAccount, setShowCreateAccount] = useState(false)
+  const [isCreatingAccount, setIsCreatingAccount] = useState(false)
+  const [createAccountError, setCreateAccountError] = useState<string | null>(null)
+  type AccountDraft = {
+    institution?: string
+    displayName?: string
+    last4?: string
+    currency?: string
+  }
+  const [draftState, setDraftState] = useState<{ key: string; values: AccountDraft }>({
+    key: '',
+    values: {},
+  })
+
+  // A re-scan can change the OCR identity; keying the draft to it keeps
+  // stale values from leaking into the next account creation.
+  const identityKey = `${scanResult?.bank ?? ''}|${scanResult?.accountLast4 ?? ''}|${scanResult?.currency ?? ''}`
+  const draft = draftState.key === identityKey ? draftState.values : {}
+  const setDraft = (update: (prev: AccountDraft) => AccountDraft) =>
+    setDraftState((prev) => ({
+      key: identityKey,
+      values: update(prev.key === identityKey ? prev.values : {}),
+    }))
+
   if (!scanResult) return null
+
+  const allAccounts = [
+    ...accounts,
+    ...createdAccounts.filter((created) => !accounts.some((account) => account.id === created.id)),
+  ]
+  const suggestion = suggestAccount(scanResult, allAccounts)
+  const selectedAccountId = scanResult.accountId ?? null
+
+  const bankLabel = splitBankLabel(scanResult.bank)
+  const draftInstitution = draft.institution ?? bankLabel.institution
+  const draftDisplayName = draft.displayName ?? bankLabel.display
+  const draftLast4 = draft.last4 ?? scanResult.accountLast4 ?? ''
+  const draftCurrency = draft.currency ?? scanResult.currency ?? 'IDR'
+
+  const selectAccount = (account: Account) => {
+    updateScanResultField('accountId', account.id)
+    updateScanResultField('bank', account.display_name)
+  }
+
+  // Account creation is always an explicit user action here; a scan never
+  // creates an account on its own.
+  const handleCreateAccount = async () => {
+    const institution = draftInstitution.trim()
+    const displayName = draftDisplayName.trim()
+    const last4 = draftLast4.trim()
+    if (!institution || !displayName) {
+      setCreateAccountError('Institusi dan nama akun wajib diisi.')
+      return
+    }
+    if (last4 && !/^\d{4}$/.test(last4)) {
+      setCreateAccountError('Isi hanya 4 digit terakhir nomor rekening, atau kosongkan.')
+      return
+    }
+    setIsCreatingAccount(true)
+    setCreateAccountError(null)
+    try {
+      const result = await insertAccount({
+        type: 'bank',
+        institution_name: institution,
+        display_name: displayName,
+        account_last4: last4 || null,
+        currency: draftCurrency,
+      })
+      if (!result.success || !result.data) {
+        setCreateAccountError(result.success ? 'Gagal membuat akun.' : result.error)
+        return
+      }
+      setCreatedAccounts((prev) => [...prev, result.data as Account])
+      setShowCreateAccount(false)
+      selectAccount(result.data as Account)
+    } catch {
+      setCreateAccountError('Gagal membuat akun. Coba lagi.')
+    } finally {
+      setIsCreatingAccount(false)
+    }
+  }
 
   return (
     <div className="bg-white border border-emerald-100 rounded-xl p-0 overflow-hidden shadow-sm">
@@ -51,6 +139,150 @@ export function BankStatementReviewForm() {
         )}
 
         <div className="grid grid-cols-2 gap-4">
+          <div className="col-span-2">
+            <AccountSelect
+              id="statement-account"
+              label="Akun Bank"
+              accounts={allAccounts}
+              value={scanResult.accountId}
+              disabled={isRescanning}
+              onChange={(account) => {
+                updateScanResultField('accountId', account?.id ?? null)
+                if (account) updateScanResultField('bank', account.display_name)
+              }}
+            />
+            <p className="text-[11px] text-muted-foreground mt-1">Pilih rekening tujuan statement. Nama bank di bawah menjadi snapshot legacy.</p>
+            {(scanResult.accountLast4 || scanResult.currency) && (
+              <p className="text-[11px] text-muted-foreground mt-1">
+                Terbaca dari statement:
+                {scanResult.accountLast4 ? ` rekening •••• ${scanResult.accountLast4}` : ''}
+                {scanResult.currency ? ` · mata uang ${scanResult.currency}` : ''}
+              </p>
+            )}
+          </div>
+
+          {suggestion.suggested && selectedAccountId !== suggestion.suggested.id && (
+            <div className="col-span-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2">
+              <p className="text-xs text-indigo-900">
+                Saran akun: <strong>{suggestion.suggested.display_name}</strong>
+                {suggestion.suggested.account_last4 ? ` •••• ${suggestion.suggested.account_last4}` : ''}
+                {' — '}{suggestion.reason}
+              </p>
+              <Button
+                type="button"
+                size="sm"
+                className="h-8 bg-indigo-600 hover:bg-indigo-700 text-white"
+                onClick={() => selectAccount(suggestion.suggested as Account)}
+                disabled={isRescanning}
+              >
+                Pakai akun ini
+              </Button>
+            </div>
+          )}
+
+          {!suggestion.suggested && !selectedAccountId && (
+            <div className="col-span-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-slate-700">{suggestion.reason}</p>
+                {!showCreateAccount && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8"
+                    onClick={() => setShowCreateAccount(true)}
+                    disabled={isRescanning}
+                  >
+                    Buat akun bank baru
+                  </Button>
+                )}
+              </div>
+              {showCreateAccount && (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="new-account-institution" className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Institusi</label>
+                      <Input
+                        id="new-account-institution"
+                        value={draftInstitution}
+                        onChange={(e) => setDraft((prev) => ({ ...prev, institution: e.target.value }))}
+                        className="h-8 text-xs font-bold"
+                        disabled={isCreatingAccount || isRescanning}
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="new-account-display-name" className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Nama Akun</label>
+                      <Input
+                        id="new-account-display-name"
+                        value={draftDisplayName}
+                        onChange={(e) => setDraft((prev) => ({ ...prev, displayName: e.target.value }))}
+                        className="h-8 text-xs font-bold"
+                        disabled={isCreatingAccount || isRescanning}
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="new-account-last4" className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">4 Digit Terakhir</label>
+                      <Input
+                        id="new-account-last4"
+                        value={draftLast4}
+                        onChange={(e) => setDraft((prev) => ({ ...prev, last4: e.target.value.replace(/\D/g, '').slice(0, 4) }))}
+                        className="h-8 text-xs font-bold font-mono"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        maxLength={4}
+                        pattern="[0-9]{4}"
+                        placeholder="1234"
+                        disabled={isCreatingAccount || isRescanning}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="new-account-currency" className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Mata Uang</label>
+                      <select
+                        id="new-account-currency"
+                        aria-label="Mata Uang Akun Baru"
+                        value={draftCurrency}
+                        onChange={(e) => setDraft((prev) => ({ ...prev, currency: e.target.value }))}
+                        className="h-8 w-full text-xs font-bold rounded-md border border-slate-200 bg-white px-2 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                        disabled={isCreatingAccount || isRescanning}
+                      >
+                        <option value="IDR">IDR</option>
+                        <option value="USD">USD</option>
+                        {draftCurrency !== 'IDR' && draftCurrency !== 'USD' && (
+                          <option value={draftCurrency}>{draftCurrency}</option>
+                        )}
+                      </select>
+                    </div>
+                  </div>
+                  {createAccountError && (
+                    <p role="alert" className="text-xs font-medium text-rose-700">{createAccountError}</p>
+                  )}
+                  <div className="flex gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="h-8 bg-emerald-600 hover:bg-emerald-700 text-white"
+                      onClick={handleCreateAccount}
+                      disabled={isCreatingAccount || isRescanning}
+                    >
+                      {isCreatingAccount ? 'Membuat akun…' : 'Buat akun & pakai'}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-8"
+                      onClick={() => setShowCreateAccount(false)}
+                      disabled={isCreatingAccount}
+                    >
+                      Batal
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
           <div>
             <label htmlFor="bank-name" className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Bank Name</label>
             <Input
@@ -155,10 +387,15 @@ export function BankStatementReviewForm() {
           <Button variant="outline" className="flex-1 font-bold h-10 shadow-sm" onClick={resetScan} disabled={isRescanning}>
             Discard
           </Button>
-          <Button className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-10 shadow-md shadow-emerald-100" onClick={handleSaveScannedItems} disabled={isRescanning}>
+          <Button className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-10 shadow-md shadow-emerald-100" onClick={handleSaveScannedItems} disabled={isRescanning || !selectedAccountId}>
             Confirm & Save
           </Button>
         </div>
+        {!selectedAccountId && (
+          <p className="text-xs font-medium text-amber-800">
+            Pilih akun bank yang sudah ada atau buat akun baru dulu — statement tidak dapat disimpan tanpa akun.
+          </p>
+        )}
       </div>
     </div>
   )

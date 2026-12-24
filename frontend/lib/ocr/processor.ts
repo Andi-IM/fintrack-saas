@@ -9,6 +9,7 @@ import { BniParser } from './banks/bni-parser'
 import { BsiParser } from './banks/bsi-parser'
 import { OcrProcessingError, logOcrError, ocrErrorCode } from './observability'
 import { MAX_OCR_UPLOAD_BYTES, RAW_OCR_TEXT_MAX_LENGTH } from './request-guards'
+import { extractAccountIdentity } from './account-identity'
 
 import { OpenAIReceiptParser, OpenAIBankStatementParser } from './openai-parser'
 
@@ -110,7 +111,15 @@ export class DocumentProcessor {
       signal: options?.signal,
       requestId: options?.requestId,
     })
-    return result ? { ...result, rawText } : result
+    if (!result) return result
+    // Statement identity (last4 + explicit currency) is extracted generically
+    // from the raw text so every bank parser benefits without each one
+    // re-implementing account-number handling. Receipts are excluded: a
+    // number printed there is usually the counterparty's, not the owner's.
+    const identity = context === 'BankStatement'
+      ? extractAccountIdentity(rawText)
+      : { accountLast4: result.accountLast4 ?? null, currency: result.currency ?? null }
+    return { ...result, ...identity, rawText }
   }
 
   private inferMimeType(filename: string): string {

@@ -35,6 +35,20 @@ describe('dashboard-summary', () => {
     expect(s.status).toBe('healthy')
   })
 
+  it('excludes internal transfer legs by group but keeps the fee as real expense', () => {
+    const group = '11111111-1111-4111-8111-111111111111'
+    const s = summarizeEntries([
+      entry({ income: 1000 }),
+      entry({ expense: 400, main_category: 'Transfer Antar Akun', sub_category: 'Transfer Keluar', transfer_group_id: group }),
+      entry({ income: 400, main_category: 'Transfer Antar Akun', sub_category: 'Transfer Masuk', transfer_group_id: group }),
+      entry({ expense: 25, main_category: 'Kebutuhan (Needs)', sub_category: 'Biaya Transfer', transfer_group_id: group }),
+    ])
+    expect(s.realIncome).toBe(1000)
+    expect(s.realExpense).toBe(25)
+    expect(s.transferIn).toBe(400)
+    expect(s.transferOut).toBe(400)
+  })
+
   it('marks deficit and healthy states', () => {
     expect(summarizeEntries([entry({ income: 100, expense: 150 })]).status).toBe('deficit')
     expect(summarizeEntries([entry({ income: 100, expense: 50 })]).status).toBe('healthy')
