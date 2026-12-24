@@ -96,7 +96,18 @@ Setiap keputusan desain yang signifikan dan berpengaruh besar terhadap struktur 
 - [ADR-092](092-security-rescan-remediation.md) - Harden CI Supply Chain, Deployment Config, Price Snapshot Reads, Modal OCR Gate and Trusted Principal
 
 - [ADR-093](093-trusted-oauth-redirect-origin.md) - Use Trusted Origins for OAuth Initiation Redirects
-
+- [ADR-094](094-gitflow-branching-model.md) - GitFlow Branching Model
+- [ADR-094](094-statement-reader-pilot-claude-vm.md) - Pull-based statement-reader pilot on the Muse VM (single-account)
+- [ADR-095](095-accounts-entity.md) - Unified Accounts Entity for Cash, Bank, and E-Wallet Positions
+- [ADR-096](096-accounts-completion.md) - Accounts Completion: Transfers, Balances, Tightening, Legacy Cleanup
+- [ADR-097](097-server-only-e2e-mode-and-no-fake-production-build.md) - Server-only E2E mode on `next dev`; no fakes in production builds
+- [ADR-098](098-security-headers-and-nonce-csp.md) - Security response headers and per-request nonce CSP
+- [ADR-099](099-scan-idempotency-and-atomic-writes.md) - Scan save idempotency and atomic receipt/statement writes
+- [ADR-100](100-investment-data-routes-and-price-refresh-job.md) - Investment Data Routes and Price Refresh Job
+- [ADR-101](101-route-scoped-providers-fonts-and-lhci-budgets.md) - Route-scoped providers, font subsets, reflow regions, and authenticated Lighthouse CI budgets
+- [ADR-102](102-retry-fingerprint-scope-investment-backup-cap-and-ingestion-success.md) - Retry Fingerprint Scope, Investment Backup Cap, and Ingestion Success
+- [ADR-103](103-decimal-strings-in-investment-backup.md) - Decimal Strings in Investment Backup Files
 - [ADR-104](104-zod-jitless-for-eval-free-csp.md) - Zod Jitless Through a Single Import Entry Point
+- [ADR-105](105-scan-request-ledger.md) - Scan request ledger for idempotent saves
 
 - [ADR-107](107-session-manual-price-refresh-with-durable-rate-limit.md) - Session-Authenticated Manual Price Refresh with Durable Rate Limit
