@@ -39,8 +39,10 @@ without server-only credentials.
 3. **Production refuses the flags.** `next.config.ts` and the server startup
    guard (`instrumentation.ts`) throw when `NODE_ENV === 'production'` and any of
    `FINTRACK_E2E`, `BYPASS_AUTH` or `NEXT_PUBLIC_IS_TESTING` is `'true'`. A
-   production build artifact therefore never contains fake code paths, and a
-   misconfigured production server refuses to start.
+   production build never activates fake code paths, and a misconfigured
+   production server refuses to start. Fake modules are still statically
+   imported by the repositories and auth service, so they may remain in the
+   server bundle; excluding them from the artifact is not verified.
 4. **Fake E2E runs use `next dev`.** `run-alternated-tests.js` and
    `wdio.conf.js` start `next dev --hostname 127.0.0.1` with `FINTRACK_E2E=true`
    and a per-run `FINTRACK_E2E_RESET_SECRET`. The production build is never
