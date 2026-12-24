@@ -155,7 +155,7 @@ describe('Supabase receipt save atomic RPC + compensation', () => {
   })
 
   it('removes the uploaded receipt object when the RPC fails', async () => {
-    mocks.rpc.mockResolvedValue({ data: null, error: { message: 'insert failed' } })
+    mocks.rpc.mockResolvedValue({ data: null, error: { message: 'insert failed', code: '23514' } })
     const repo = new SupabaseReceiptsRepository()
 
     await expect(repo.save(makeReceiptInput(REQUEST_ID))).rejects.toThrow(
@@ -222,7 +222,7 @@ describe('Supabase statement save compensation', () => {
   })
 
   it('removes the uploaded statement object when the RPC fails', async () => {
-    mocks.rpc.mockResolvedValue({ data: null, error: { message: 'rpc failed' } })
+    mocks.rpc.mockResolvedValue({ data: null, error: { message: 'rpc failed', code: '23514' } })
     const repo = new SupabaseStatementsRepository()
 
     await expect(repo.save(makeStatementInput(REQUEST_ID))).rejects.toThrow(

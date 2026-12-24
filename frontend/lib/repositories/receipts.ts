@@ -163,7 +163,7 @@ export class SupabaseReceiptsRepository implements ReceiptRepository {
       rpc: (
         fn: string,
         args: Record<string, unknown>
-      ) => Promise<{ data: unknown; error: { message: string } | null }>
+      ) => Promise<{ data: unknown; error: { message: string; code?: string } | null }>
     }
     const { data: result, error: rpcError } = await rpc.rpc('save_receipt_with_items', {
       p_user_id: userId,
@@ -194,7 +194,11 @@ export class SupabaseReceiptsRepository implements ReceiptRepository {
 
     if (rpcError) {
       logError('Error saving receipt atomically:', rpcError)
-      await removeUploadedFile()
+      // Only a SQLSTATE from the rolled-back transaction proves the object is unreferenced.
+      // Without one (network or timeout) the commit may have happened, so the object is kept.
+      if (rpcError.code && /^(22|23|42)[0-9A-Z]{3}$/.test(rpcError.code)) {
+        await removeUploadedFile()
+      }
       if (rpcError.message.includes('different payload')) {
         throw new Error(IDEMPOTENCY_CONFLICT_ERROR)
       }
@@ -207,7 +211,6 @@ export class SupabaseReceiptsRepository implements ReceiptRepository {
     } | null
     if (!payload?.receipt?.id) {
       logError('Error saving receipt atomically:', new Error('RPC returned no receipt'))
-      await removeUploadedFile()
       throw new Error('Failed to save receipt')
     }
 
