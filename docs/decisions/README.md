@@ -114,3 +114,4 @@ Setiap keputusan desain yang signifikan dan berpengaruh besar terhadap struktur 
 
 - [ADR-108](108-csp-report-only-rollout-and-enforcement-gate.md) - CSP Report-Only Rollout and Enforcement Gate
 - [ADR-110](110-server-rendered-statement-analytics.md) - Server-rendered statement analytics
+- [ADR-111](111-dashboard-independent-suspense-sections.md) - Dashboard sections stream independently
