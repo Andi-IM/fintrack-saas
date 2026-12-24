@@ -1,3 +1,10 @@
+# [1.38.0-rc.20](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.19...v1.38.0-rc.20) (2026-12-24)
+
+
+### Bug Fixes
+
+* **a11y:** opaque focus rings and 44px statement row targets ([f34caf2](https://github.com/Andi-IM/fintrack-saas/commit/f34caf2683c1beba013d96afb05672634f05278a)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
 # [1.38.0-rc.19](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.18...v1.38.0-rc.19) (2026-12-24)
 
 
