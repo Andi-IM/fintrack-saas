@@ -19,6 +19,20 @@ export class SupabaseStatementsRepository implements StatementRepository {
     return data || []
   }
 
+  async checkExistingForAccount(accountId: string): Promise<Pick<Tables<'bank_statements'>, 'id' | 'statement_period' | 'file_path'>[]> {
+    const supabase = await createClient()
+    const { data, error } = await supabase
+      .from('bank_statements')
+      .select('id, statement_period, file_path')
+      .eq('account_id', accountId)
+
+    if (error) {
+      console.error('Error checking for duplicate statements:', error)
+      throw new Error(`Failed to check for duplicate statements: ${error.message}`)
+    }
+    return data || []
+  }
+
   async findAllWithItems(): Promise<Tables<'bank_statements'>[]> {
     const supabase = await createClient()
     const { data, error } = await supabase
@@ -61,6 +75,7 @@ export class SupabaseStatementsRepository implements StatementRepository {
   }
 
   async save(data: {
+    accountId?: string | null
     bankName: string
     statementPeriod: StatementPeriodDate
     openingBalance: number | null
@@ -73,7 +88,7 @@ export class SupabaseStatementsRepository implements StatementRepository {
     if (authError || !authData?.user) throw new Error('Unauthorized')
     const user = authData.user
 
-    const { bankName: actualBankName, statementPeriod: actualPeriod, openingBalance, closingBalance, items, file } = data
+    const { accountId, bankName: actualBankName, statementPeriod: actualPeriod, openingBalance, closingBalance, items, file } = data
     assertStatementPeriodDate(actualPeriod)
 
     const bytes = await file.arrayBuffer()
@@ -103,6 +118,7 @@ export class SupabaseStatementsRepository implements StatementRepository {
         // auto-fill user_id trigger (alphabetical trigger order), so relying
         // on auto-fill leaves NEW.user_id NULL and the guard rejects the row.
         user_id: user.id,
+        account_id: accountId ?? null,
         bank_name: actualBankName,
         statement_period: actualPeriod,
         file_path: uploadedPath,

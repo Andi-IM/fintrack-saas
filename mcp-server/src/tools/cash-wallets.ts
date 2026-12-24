@@ -29,7 +29,7 @@ async function deriveWalletBalance(
 export function registerCashWalletTools(server: McpServer, config: ServerConfig) {
   server.tool(
     'list_cash_wallets',
-    'List all cash wallets (dompet tunai) with derived current balance. Balance = opening_balance + sum(income) - sum(expense) from cash_flow entries matching the wallet name.',
+    'Legacy compatibility: list cash wallets (dompet tunai) with derived current balance. Prefer list_accounts with type=cash for new work. Balance = opening_balance + sum(income) - sum(expense) from cash_flow entries matching the wallet name.',
     {
       user_id: z.string().optional().describe('Optional assertion; must match the configured FINTRACK_USER_ID'),
     },
@@ -68,7 +68,7 @@ export function registerCashWalletTools(server: McpServer, config: ServerConfig)
 
   server.tool(
     'create_cash_wallet',
-    'Create a new cash wallet (dompet tunai) for tracking physical cash holdings.',
+    'Legacy compatibility: create a cash wallet. Prefer create_account with type=cash for new work; bank/e-wallet accounts must use create_account.',
     {
       name: z.string().min(1).describe('Wallet name (e.g., "Dompet Utama", "Cash Tunai", "Dompet Belanja")'),
       opening_balance: z.number().nonnegative().optional().describe('Initial cash amount held when creating the wallet. Defaults to 0.'),
@@ -110,7 +110,7 @@ export function registerCashWalletTools(server: McpServer, config: ServerConfig)
 
   server.tool(
     'update_cash_wallet',
-    'Update an existing cash wallet (rename, adjust opening balance, or change currency).',
+    'Legacy compatibility: update a cash wallet. Prefer update_account for unified accounts.',
     {
       id: z.string().uuid().describe('UUID of the cash wallet to update'),
       name: z.string().min(1).optional().describe('New wallet name'),
@@ -168,7 +168,7 @@ export function registerCashWalletTools(server: McpServer, config: ServerConfig)
 
   server.tool(
     'delete_cash_wallet',
-    'Delete a cash wallet by UUID. Note: this does not delete associated cash_flow entries.',
+    'Legacy compatibility: delete a cash wallet by UUID. Prefer archive_account for unified accounts; this does not delete associated cash_flow entries.',
     {
       id: z.string().uuid().describe('UUID of the cash wallet to delete'),
       user_id: z.string().optional().describe('Optional assertion; must match the configured FINTRACK_USER_ID'),

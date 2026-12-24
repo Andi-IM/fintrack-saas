@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { insertCashFlow, updateCashFlow } from "@/features/cash-flow/actions/cash_flow"
 import { useRouter } from 'next/navigation'
 import { Tables } from '@/lib/database.types'
+import { Account } from '@/lib/repositories/types'
 import { Loader2, Plus, Minus, Receipt, Link as LinkIcon } from 'lucide-react'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -29,18 +30,21 @@ const cashFlowFormSchema = z.object({
   sub_category: z.string().optional(),
   description: z.string().optional(),
   payment_method: z.string().optional(),
+  account_id: z.string().uuid().nullable().optional(),
   receipt_id: z.string().uuid().nullable().optional(),
   source_item_id: z.string().uuid().nullable().optional(),
 })
 
 type CashFlowFormValues = z.infer<typeof cashFlowFormSchema>
 
-export function CashFlowForm({ 
-  initialData, 
+export function CashFlowForm({
+  initialData,
   cashWallets = [],
-}: { 
+  accounts = [],
+}: {
   initialData?: Tables<'cash_flow'> | null
   cashWallets?: string[]
+  accounts?: Account[]
 }) {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
@@ -71,6 +75,7 @@ export function CashFlowForm({
       sub_category: '',
       description: '',
       payment_method: 'Tunai',
+      account_id: null,
       receipt_id: null,
       source_item_id: null,
     },
@@ -86,6 +91,7 @@ export function CashFlowForm({
         sub_category: initialData.sub_category || '',
         description: initialData.description || '',
         payment_method: initialData.payment_method || 'Tunai',
+        account_id: initialData.account_id,
         receipt_id: initialData.receipt_id,
         source_item_id: initialData.source_item_id,
       })
@@ -104,6 +110,7 @@ export function CashFlowForm({
         sub_category: data.sub_category || '',
         description: data.description || '',
         payment_method: data.payment_method || 'Tunai',
+        account_id: data.account_id || null,
         receipt_id: data.receipt_id || null,
         source_item_id: data.source_item_id || null,
       }
@@ -242,6 +249,43 @@ export function CashFlowForm({
                 />
                 {errors.expense && <p id="expense-error" className="text-[11px] text-rose-500 font-semibold" role="alert">{errors.expense.message}</p>}
               </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="account_id" className="text-xs font-bold text-slate-500 uppercase tracking-wider">Akun</Label>
+              <Controller
+                name="account_id"
+                control={control}
+                render={({ field }) => (
+                  <select
+                    id="account_id"
+                    value={field.value ?? ''}
+                    onChange={(event) => {
+                      const accountId = event.target.value || null
+                      field.onChange(accountId)
+                      const account = accounts.find((item) => item.id === accountId)
+                      if (account) setValue('payment_method', account.display_name)
+                    }}
+                    className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600"
+                  >
+                    <option value="">Tanpa akun (legacy)</option>
+                    {initialData?.account_id && !accounts.some((account) => account.id === initialData.account_id) && (
+                      <option value={initialData.account_id}>{initialData.payment_method || 'Akun terarsip'}</option>
+                    )}
+                    {accounts.map((account) => (
+                      <option key={account.id} value={account.id}>
+                        {account.display_name}
+                        {account.institution_name && account.institution_name !== account.display_name
+                          ? ` (${account.institution_name})`
+                          : ''}
+                        {account.account_last4 ? ` •••• ${account.account_last4}` : ''}
+                        {account.currency !== 'IDR' ? ` · ${account.currency}` : ''}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              />
+              <p className="text-[11px] text-muted-foreground">Pilih akun agar transaksi terhubung ke saldo akun, bukan hanya nama metode pembayaran.</p>
             </div>
 
             <div className="space-y-2">

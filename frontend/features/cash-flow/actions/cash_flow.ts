@@ -5,6 +5,7 @@ import { invalidateCache } from '@/lib/cache'
 import { Tables } from '@/lib/database.types'
 import { ActionResponse } from '@/lib/actions/types'
 import { getCashFlowRepository } from '@/lib/repositories/cash_flow'
+import { getAccountRepository } from '@/lib/repositories/accounts'
 
 const cashFlowSchema = z.object({
   date: z.string().min(1, 'Date is required'),
@@ -14,8 +15,16 @@ const cashFlowSchema = z.object({
   sub_category: z.string().optional().default(''),
   description: z.string().optional().default(''),
   payment_method: z.string().optional().default('Cash'),
+  account_id: z.string().uuid().optional().nullable(),
   receipt_id: z.string().uuid().optional().nullable(),
 })
+
+async function resolveAccountSnapshot(accountId: string | null | undefined) {
+  if (!accountId) return null
+  const account = await getAccountRepository().findById(accountId)
+  if (!account) throw new Error('Akun tidak ditemukan atau bukan milik pengguna')
+  return account
+}
 
 import { CashFlowFilterOptions, DashboardCashFlowEntry, PaginatedResult, parseDashboardRange } from '@/lib/repositories/types'
 
@@ -64,13 +73,17 @@ export async function insertCashFlow(
   }
 
   try {
+    const account = await resolveAccountSnapshot(parsed.data.account_id)
+    if (account && account.status !== 'active') throw new Error('Akun sudah diarsipkan')
     const repo = getCashFlowRepository()
     const insertedData = await repo.create({
       ...parsed.data,
+      account_id: account?.id ?? null,
+      payment_method: account?.display_name ?? parsed.data.payment_method,
       receipt_id: parsed.data.receipt_id ?? null,
       date: parsed.data.date || new Date().toISOString()
     })
-    invalidateCache(['/', '/transactions'])
+    invalidateCache(['/', '/transactions', '/accounts'])
     return { success: true, data: insertedData }
   } catch (error: any) {
     console.error("Error inserting cash flow:", error)
@@ -93,8 +106,20 @@ export async function updateCashFlow(
 
   try {
     const repo = getCashFlowRepository()
-    await repo.update(id, parsed.data)
-    invalidateCache(['/', '/transactions'])
+    const payload: Record<string, unknown> = { ...parsed.data }
+    if (parsed.data.account_id === undefined) {
+      delete payload.account_id
+    } else {
+      const account = await resolveAccountSnapshot(parsed.data.account_id)
+      if (account && account.status !== 'active') {
+        const existing = await repo.findById(id)
+        if (existing?.account_id !== account.id) throw new Error('Akun sudah diarsipkan')
+      }
+      payload.account_id = account?.id ?? null
+      if (account) payload.payment_method = account.display_name
+    }
+    await repo.update(id, payload as typeof parsed.data)
+    invalidateCache(['/', '/transactions', '/accounts'])
     return { success: true }
   } catch (error: any) {
     console.error("Error updating cash flow:", error)

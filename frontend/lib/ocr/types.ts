@@ -7,6 +7,7 @@ export interface OCRResult {
   statementPeriod?: string
   totalItems?: number
   bank?: string
+  accountId?: string | null
   openingBalance?: number
   closingBalance?: number
   address?: string

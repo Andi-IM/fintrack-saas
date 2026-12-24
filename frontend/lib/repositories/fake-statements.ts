@@ -26,6 +26,7 @@ export class FakeStatementRepository implements StatementRepository {
   }
 
   async save(data: {
+    accountId?: string | null
     bankName: string
     statementPeriod: StatementPeriodDate
     openingBalance: number | null
@@ -39,6 +40,7 @@ export class FakeStatementRepository implements StatementRepository {
     
     db.statements.push({
       id,
+      account_id: data.accountId ?? null,
       bank_name: data.bankName,
       statement_period: data.statementPeriod,
       opening_balance: data.openingBalance || 0,
@@ -191,6 +193,13 @@ export class FakeStatementRepository implements StatementRepository {
     const db = readDB()
     return db.statements
       .filter((s) => s.bank_name === bankName)
+      .map((s) => ({ id: s.id, statement_period: s.statement_period, file_path: s.file_path }))
+  }
+
+  async checkExistingForAccount(accountId: string): Promise<Pick<Tables<'bank_statements'>, 'id' | 'statement_period' | 'file_path'>[]> {
+    const db = readDB()
+    return db.statements
+      .filter((s) => s.account_id === accountId)
       .map((s) => ({ id: s.id, statement_period: s.statement_period, file_path: s.file_path }))
   }
 }

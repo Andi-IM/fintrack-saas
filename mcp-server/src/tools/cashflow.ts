@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { ServerConfig } from '../config.js';
 import { getSupabaseClient, ensureUserFilter, resolveTargetUserId } from '../db/client.js';
 import { formatSuccessResponse, formatErrorResponse } from '../utils/errors.js';
+import { cashFlowPaymentMethod, resolveOwnedAccount } from '../utils/account-ownership.js';
 
 export function registerCashFlowTools(server: McpServer, config: ServerConfig) {
   server.tool(
@@ -14,7 +15,8 @@ export function registerCashFlowTools(server: McpServer, config: ServerConfig) {
       date_from: z.string().optional().describe('Filter start date in ISO format YYYY-MM-DD or YYYY-MM-DDTHH:mm:ssZ'),
       date_to: z.string().optional().describe('Filter end date in ISO format YYYY-MM-DD or YYYY-MM-DDTHH:mm:ssZ'),
       category: z.string().optional().describe('Filter by main category name'),
-      payment_method: z.string().optional().describe('Filter by payment method'),
+      payment_method: z.string().optional().describe('Filter by legacy payment method snapshot'),
+      account_id: z.string().uuid().optional().describe('Filter by owned account UUID'),
       search: z.string().optional().describe('Search in description'),
       user_id: z.string().optional().describe('Optional assertion; must match the configured FINTRACK_USER_ID'),
     },
@@ -28,6 +30,11 @@ export function registerCashFlowTools(server: McpServer, config: ServerConfig) {
           .select('*', { count: 'exact' });
 
         query = ensureUserFilter(query, config, args.user_id);
+        const targetUserId = resolveTargetUserId(config, args.user_id);
+        if (args.account_id) {
+          await resolveOwnedAccount(client, targetUserId, args.account_id);
+          query = query.eq('account_id', args.account_id);
+        }
 
         if (args.date_from) {
           query = query.gte('date', args.date_from);
@@ -53,9 +60,22 @@ export function registerCashFlowTools(server: McpServer, config: ServerConfig) {
 
         if (error) throw error;
 
+        const accountIds = [...new Set((data || []).map((row: any) => row.account_id).filter(Boolean))];
+        const accountNames = new Map<string, string>();
+        if (accountIds.length > 0) {
+          const { data: accounts, error: accountsError } = await client
+            .from('accounts')
+            .select('id, display_name')
+            .eq('user_id', targetUserId)
+            .in('id', accountIds);
+          if (accountsError) throw accountsError;
+          for (const account of accounts || []) accountNames.set(account.id, account.display_name);
+        }
+
         // Ensure transaction_time and created_at are explicitly surfaced with exact hour & minute
         const formattedEntries = (data || []).map((row: any) => ({
           ...row,
+          account_display_name: row.account_id ? accountNames.get(row.account_id) ?? null : null,
           transaction_time: row.transaction_time || row.date,
           created_at: row.created_at || null,
         }));
@@ -92,7 +112,8 @@ export function registerCashFlowTools(server: McpServer, config: ServerConfig) {
       description: z.string().optional().describe('Notes or description for transaction'),
       income: z.number().nonnegative().optional().describe('Income amount in IDR/currency, set 0 if expense'),
       expense: z.number().nonnegative().optional().describe('Expense amount in IDR/currency, set 0 if income'),
-      payment_method: z.string().optional().describe('Method: Cash, BCA, Mandiri, Jago, QRIS, etc.'),
+      payment_method: z.string().optional().describe('Legacy payment method snapshot. When account_id is provided, the account display_name snapshot wins.'),
+      account_id: z.string().uuid().optional().describe('Owned cash/bank/e-wallet account UUID'),
       user_id: z.string().optional().describe('Optional assertion; must match the configured FINTRACK_USER_ID'),
     },
     async (args) => {
@@ -132,6 +153,9 @@ export function registerCashFlowTools(server: McpServer, config: ServerConfig) {
         }
 
         const isoTimestamp = resolvedTime.toISOString();
+        const account = args.account_id
+          ? await resolveOwnedAccount(client, targetUserId, args.account_id, { requireActive: true })
+          : null;
 
         const basePayload: any = {
           user_id: targetUserId,
@@ -141,7 +165,8 @@ export function registerCashFlowTools(server: McpServer, config: ServerConfig) {
           description: args.description ?? null,
           income: args.income ?? 0,
           expense: args.expense ?? 0,
-          payment_method: args.payment_method ?? null,
+          payment_method: account ? cashFlowPaymentMethod(account) : args.payment_method ?? null,
+          account_id: account?.id ?? null,
         };
 
         // Try inserting with transaction_time first
@@ -304,7 +329,8 @@ export function registerCashFlowTools(server: McpServer, config: ServerConfig) {
       description: z.string().nullable().optional().describe('New description or null to clear'),
       income: z.number().nonnegative().optional().describe('New income amount'),
       expense: z.number().nonnegative().optional().describe('New expense amount'),
-      payment_method: z.string().nullable().optional().describe('New payment method or null to clear'),
+      payment_method: z.string().nullable().optional().describe('New legacy payment method snapshot or null to clear. Ignored when account_id sets a snapshot.'),
+      account_id: z.string().uuid().nullable().optional().describe('Owned account UUID, or null to unlink while keeping the historical payment_method snapshot'),
       user_id: z.string().optional().describe('Optional assertion; must match the configured FINTRACK_USER_ID'),
     },
     async (args) => {
@@ -315,7 +341,7 @@ export function registerCashFlowTools(server: McpServer, config: ServerConfig) {
         // 1. Verify existence and ownership
         const { data: existing, error: existErr } = await client
           .from('cash_flow')
-          .select('id, user_id, date, transaction_time')
+          .select('id, user_id, date, transaction_time, account_id, payment_method')
           .eq('id', args.id)
           .eq('user_id', targetUserId)
           .single();
@@ -333,6 +359,19 @@ export function registerCashFlowTools(server: McpServer, config: ServerConfig) {
         if (args.income !== undefined) updatePayload.income = args.income;
         if (args.expense !== undefined) updatePayload.expense = args.expense;
         if (args.payment_method !== undefined) updatePayload.payment_method = args.payment_method;
+        if (args.account_id !== undefined) {
+          if (args.account_id === null) {
+            updatePayload.account_id = null;
+          } else {
+            const account = await resolveOwnedAccount(client, targetUserId, args.account_id, {
+              requireActive: existing.account_id !== args.account_id,
+            });
+            updatePayload.account_id = account.id;
+            updatePayload.payment_method = cashFlowPaymentMethod(account);
+          }
+        } else if (args.payment_method !== undefined && existing.account_id) {
+          throw new Error('payment_method is an account snapshot for linked entries; pass account_id to change the account or account_id=null to unlink first');
+        }
 
         if (args.transaction_time !== undefined || args.date !== undefined) {
           const rawTime = args.transaction_time || args.date;

@@ -28,7 +28,7 @@ interface ScanState {
   updateScanResultItem: (index: number, field: string, value: string | number) => void
   deleteScanResultItem: (index: number) => void
   addScanResultItem: () => void
-  updateScanResultField: (field: keyof OCRResult, value: string | number) => void
+  updateScanResultField: (field: keyof OCRResult, value: string | number | null) => void
 }
 
 export const useScanStore = create<ScanState>((set) => ({

@@ -25,6 +25,7 @@ export interface ReceiptRepository {
     date: string
     totalPrice: number
     paymentMethod: string | null
+    accountId?: string | null
     amountPaid: number | null
     change: number | null
     atmId: string | null
@@ -45,6 +46,7 @@ export interface ReceiptRepository {
     date: string
     totalPrice: number
     paymentMethod: string | null
+    accountId?: string | null
     amountPaid: number | null
     change: number | null
     atmId: string | null
@@ -66,7 +68,7 @@ export interface ReceiptRepository {
 export class SupabaseReceiptsRepository implements ReceiptRepository {
   async save(data: Parameters<ReceiptRepository['save']>[0]): Promise<Tables<'receipts'>> {
     const supabase = await createClient()
-    const { userId, type, storeName, storeAddress, date, totalPrice, paymentMethod, amountPaid, change, atmId, transactionType, fee, bankStatementItemId, file, items } = data
+    const { userId, type, storeName, storeAddress, date, totalPrice, paymentMethod, accountId, amountPaid, change, atmId, transactionType, fee, bankStatementItemId, file, items } = data
 
     let filePath: string | null = null
     if (file) {
@@ -101,6 +103,7 @@ export class SupabaseReceiptsRepository implements ReceiptRepository {
         date,
         total_price: totalPrice,
         payment_method: paymentMethod || null,
+        account_id: accountId ?? null,
         amount_paid: amountPaid ?? null,
         change: change ?? null,
         atm_id: atmId || null,
@@ -202,6 +205,7 @@ export class SupabaseReceiptsRepository implements ReceiptRepository {
     date: string
     totalPrice: number
     paymentMethod: string | null
+    accountId?: string | null
     amountPaid: number | null
     change: number | null
     atmId: string | null
@@ -219,6 +223,7 @@ export class SupabaseReceiptsRepository implements ReceiptRepository {
         date: data.date,
         total_price: data.totalPrice,
         payment_method: data.paymentMethod || null,
+        account_id: data.accountId ?? null,
         amount_paid: data.amountPaid ?? null,
         change: data.change ?? null,
         atm_id: data.atmId || null,

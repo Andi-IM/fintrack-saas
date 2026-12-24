@@ -7,8 +7,10 @@ import { useBankStatementRescan } from '@/features/receipts/hooks/use-bank-state
 import { isBankTransaction } from '../utils/scan-mapper'
 import { cn } from '@/lib/utils'
 import { formatDateForInput } from '@/lib/utils/date'
+import { Account } from '@/lib/repositories/types'
+import { AccountSelect } from '@/features/accounts/components/AccountSelect'
 
-export function BankStatementReviewForm() {
+export function BankStatementReviewForm({ accounts = [] }: { accounts?: Account[] }) {
   const {
     scanResult,
     errorMessage,
@@ -51,6 +53,20 @@ export function BankStatementReviewForm() {
         )}
 
         <div className="grid grid-cols-2 gap-4">
+          <div className="col-span-2">
+            <AccountSelect
+              id="statement-account"
+              label="Akun Bank"
+              accounts={accounts}
+              value={scanResult.accountId}
+              disabled={isRescanning}
+              onChange={(account) => {
+                updateScanResultField('accountId', account?.id ?? null)
+                if (account) updateScanResultField('bank', account.display_name)
+              }}
+            />
+            <p className="text-[11px] text-muted-foreground mt-1">Pilih rekening tujuan statement. Nama bank di bawah menjadi snapshot legacy.</p>
+          </div>
           <div>
             <label htmlFor="bank-name" className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Bank Name</label>
             <Input

@@ -115,7 +115,7 @@ describe('BankStatementReviewForm Component', () => {
     expect(mockStore.updateScanResultItem).toHaveBeenCalledWith(0, 'name', 'Salary')
 
     // Edit transaction type (line 82)
-    const typeSelect = screen.getByRole('combobox')
+    const typeSelect = screen.getByRole('combobox', { name: 'Transaction Type' })
     fireEvent.change(typeSelect, { target: { value: 'expense' } })
     expect(mockStore.updateScanResultItem).toHaveBeenCalledWith(0, 'type', 'expense')
 
