@@ -1,3 +1,10 @@
+# [1.38.0-rc.8](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.7...v1.38.0-rc.8) (2026-12-24)
+
+
+### Bug Fixes
+
+* **security:** redact financial console logs ([f5096f3](https://github.com/Andi-IM/fintrack-saas/commit/f5096f30c13f74e3b8c221d0acb049e7bfde7379)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
 # [1.38.0-rc.7](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.6...v1.38.0-rc.7) (2026-12-24)
 
 
