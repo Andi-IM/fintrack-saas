@@ -89,14 +89,14 @@ export function BankStatementListView({
               type="button"
               onClick={() => toggleBank(bank)}
               aria-expanded={expandedBanks.includes(bank)}
-              className="w-full flex items-center justify-between p-4 hover:bg-slate-50 transition-colors bg-slate-50/50"
+              className="w-full flex items-center justify-between gap-3 p-4 hover:bg-slate-50 transition-colors bg-slate-50/50"
             >
-              <div className="flex items-center gap-3">
-                <div className="bg-indigo-100 p-2 rounded-lg text-indigo-600">
-                  <Building2 className="w-5 h-5" />
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="bg-indigo-100 p-2 rounded-lg text-indigo-600 shrink-0">
+                  <Building2 className="w-5 h-5" aria-hidden="true" />
                 </div>
-                <h3 className="font-bold text-slate-900">{bank}</h3>
-                <span className="text-xs font-medium bg-slate-200 text-slate-600 px-2 py-0.5 rounded-full">
+                <h3 className="break-words text-left font-bold text-slate-900">{bank}</h3>
+                <span className="shrink-0 text-xs font-medium bg-slate-200 text-slate-600 px-2 py-0.5 rounded-full">
                   {statements.length} Statements
                 </span>
               </div>
@@ -129,17 +129,17 @@ export function BankStatementListView({
 
                   return (
                     <article key={statement.id} className="bg-white">
-                    <div className="w-full flex items-center justify-between px-6 py-3 hover:bg-slate-50/50 transition-colors">
+                    <div className="w-full flex flex-wrap items-center justify-between gap-2 px-6 py-3 hover:bg-slate-50/50 transition-colors">
                       <button
                         type="button"
                         onClick={() => togglePeriod(statement.id)}
                         aria-expanded={expandedPeriods.includes(statement.id)}
-                        className="flex-1 flex items-center gap-3 text-left focus-visible:outline-indigo-500 cursor-pointer outline-none"
+                        className="min-w-0 flex-1 flex items-center gap-3 text-left focus-visible:outline-indigo-500 cursor-pointer outline-none"
                       >
                         <Calendar className="w-4 h-4 text-slate-400" aria-hidden="true" />
                         <span className="text-sm font-semibold text-slate-700 hover:text-indigo-600 transition-colors">{statementPeriodLabel}</span>
                       </button>
-                      <div className="flex items-center gap-2">
+                      <div className="flex shrink-0 items-center gap-2">
                         <Button
                           variant="ghost"
                           size="icon"
@@ -201,7 +201,7 @@ export function BankStatementListView({
 
                         {/* Desktop Table View */}
                         <div
-                          className="hidden md:block rounded-lg border border-border bg-card shadow-sm overflow-x-auto"
+                          className="hidden md:block rounded-lg border border-border bg-card shadow-sm overflow-x-auto focus-visible:outline-2 focus-visible:outline-ring"
                           role="region"
                           aria-label={`Tabel transaksi statement ${statement.bank_name} ${statement.statement_period}`}
                           tabIndex={0}
