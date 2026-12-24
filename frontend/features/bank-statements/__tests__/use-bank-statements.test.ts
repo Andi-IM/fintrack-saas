@@ -70,7 +70,19 @@ describe('useBankStatements hook', () => {
     vi.mocked(getGroupedBankStatements).mockResolvedValue({ success: false, error: 'DB error' })
     const { result } = renderHook(() => useBankStatements(), { wrapper: makeWrapper() })
     await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(result.current.isError).toBe(true)
     expect(result.current.groupedData).toBeUndefined()
+  })
+
+  it('refetch re-runs the grouped statements query', async () => {
+    vi.mocked(getGroupedBankStatements).mockResolvedValue({ success: true, data: mockGroupedData as any })
+    const { result } = renderHook(() => useBankStatements(), { wrapper: makeWrapper() })
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(getGroupedBankStatements).toHaveBeenCalledTimes(1)
+
+    act(() => result.current.refetch())
+
+    await waitFor(() => expect(getGroupedBankStatements).toHaveBeenCalledTimes(2))
   })
 
   it('toggleBank adds and removes bank from expandedBanks', async () => {

@@ -119,6 +119,18 @@ describe('statements server actions', () => {
       expect(result.success).toBe(false)
       expect((result as any).error).toBe('Failed to fetch bank statements')
     })
+
+    it('falls back to bank_name label when fetching accounts fails', async () => {
+      mockRepo.findAllWithItems = vi.fn().mockResolvedValue([
+        { id: '1', account_id: bsiAccount.id, bank_name: 'BSI' } as any,
+      ])
+      mockAccountRepo.findAll = vi.fn().mockRejectedValue(new Error('db down'))
+
+      const result = await getGroupedBankStatements()
+      expect(result.success).toBe(true)
+      expect(Object.keys((result as any).data)).toEqual(['BSI'])
+      expect((result as any).data['BSI']).toHaveLength(1)
+    })
   })
 
   describe('getFileUrl', () => {
@@ -226,6 +238,22 @@ describe('statements server actions', () => {
         requestId: REQUEST_ID,
         replaceStatementIds: ['existing'],
       }))
+      expect(mockRepo.removeFile).toHaveBeenCalledWith('old_file.pdf')
+    })
+
+    it('still succeeds when removing the replaced statement file fails', async () => {
+      mockRepo.checkExistingForAccount = vi.fn().mockResolvedValue([
+        { id: 'existing', statement_period: 'Jun 2026', file_path: 'old_file.pdf' } as any,
+      ])
+      mockRepo.removeFile = vi.fn().mockRejectedValue(new Error('storage down'))
+      mockRepo.save = vi.fn().mockResolvedValue({ id: 'stmt-new' })
+
+      const result = await saveBankStatement({
+        ...validSave,
+        statementPeriod: 'May 2026 - Jul 2026',
+      })
+      expect(result.success).toBe(true)
+      expect((result as any).data?.statementId).toBe('stmt-new')
       expect(mockRepo.removeFile).toHaveBeenCalledWith('old_file.pdf')
     })
 
