@@ -73,4 +73,17 @@ describe('MoneyInput', () => {
     expect(screen.getByRole('alert')).toBeInTheDocument()
     expect(input).toHaveAttribute('aria-invalid', 'true')
   })
+
+  it('reports no error to the parent once an invalid field unmounts', () => {
+    const onErrorChange = vi.fn()
+    const { unmount } = render(
+      <MoneyInput id="total" value="" onValueChange={vi.fn()} onErrorChange={onErrorChange} />,
+    )
+
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '1,234' } })
+    expect(onErrorChange).toHaveBeenLastCalledWith(true)
+
+    unmount()
+    expect(onErrorChange).toHaveBeenLastCalledWith(false)
+  })
 })
