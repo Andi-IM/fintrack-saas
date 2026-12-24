@@ -6,8 +6,8 @@ export default function TransactionsLoading() {
       {/* Header Row (Duplicated for 0ms transitions) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-poppins font-bold tracking-tight text-slate-900">Arus Kas</h1>
-          <p className="text-sm text-slate-500">Kelola dan lihat riwayat arus kas Anda</p>
+          <h1 className="text-2xl font-poppins font-bold tracking-tight text-foreground">Arus Kas</h1>
+          <p className="text-sm text-muted-foreground">Kelola dan lihat riwayat arus kas Anda</p>
         </div>
 
         <div className="flex items-center gap-3">

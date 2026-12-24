@@ -149,10 +149,10 @@ export function CashFlowForm({
   }
 
   return (
-    <Card className="shadow-sm border-slate-200 rounded-xl bg-white flex-1 overflow-hidden relative">
+    <Card className="shadow-sm border-slate-200 rounded-xl bg-card flex-1 overflow-hidden relative">
       <div className="absolute top-0 left-0 w-full h-1 bg-indigo-600"></div>
       <CardHeader className="border-b border-slate-100 pb-4">
-        <CardTitle className="text-lg font-bold text-slate-800">
+        <CardTitle className="text-lg font-bold text-foreground">
           {initialData ? 'Edit Arus Kas' : 'Entri Arus Kas Manual'}
         </CardTitle>
         <CardDescription>
@@ -174,7 +174,7 @@ export function CashFlowForm({
 
           <div className="space-y-5">
             <div className="space-y-2">
-              <Label htmlFor="date" className="text-xs font-bold text-slate-500 uppercase tracking-wider">Tanggal & Waktu</Label>
+              <Label htmlFor="date" className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Tanggal & Waktu</Label>
               <Input 
                 id="date"
                 type="datetime-local" 
@@ -188,11 +188,11 @@ export function CashFlowForm({
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="main_category" className="text-xs font-bold text-slate-500 uppercase tracking-wider">Kategori Besar</Label>
+                <Label htmlFor="main_category" className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Kategori Besar</Label>
                 <select 
                   id="main_category"
                   {...register('main_category')}
-                  className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600"
+                  className="h-11 w-full rounded-lg border border-slate-200 bg-card px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600"
                   aria-invalid={!!errors.main_category}
                   aria-describedby={errors.main_category ? 'main_category-error' : undefined}
                 >
@@ -205,7 +205,7 @@ export function CashFlowForm({
                 {errors.main_category && <p id="main_category-error" className="text-xs text-rose-500 font-semibold" role="alert">{errors.main_category.message}</p>}
               </div>
               <div className="space-y-2">
-                <Label htmlFor="sub_category" className="text-xs font-bold text-slate-500 uppercase tracking-wider">Sub Kategori</Label>
+                <Label htmlFor="sub_category" className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Sub Kategori</Label>
                 <Input 
                   id="sub_category"
                   type="text" 
@@ -217,7 +217,7 @@ export function CashFlowForm({
             </div>
             
             <div className="space-y-2">
-              <Label htmlFor="description" className="text-xs font-bold text-slate-500 uppercase tracking-wider">Deskripsi / Catatan</Label>
+              <Label htmlFor="description" className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Deskripsi / Catatan</Label>
               <Input 
                 id="description"
                 type="text" 
@@ -271,7 +271,7 @@ export function CashFlowForm({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="account_id" className="text-xs font-bold text-slate-500 uppercase tracking-wider">Akun</Label>
+              <Label htmlFor="account_id" className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Akun</Label>
               <Controller
                 name="account_id"
                 control={control}
@@ -285,7 +285,7 @@ export function CashFlowForm({
                       const account = accounts.find((item) => item.id === accountId)
                       if (account) setValue('payment_method', account.display_name)
                     }}
-                    className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600"
+                    className="h-11 w-full rounded-lg border border-slate-200 bg-card px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600"
                   >
                     <option value="">Tanpa akun (legacy)</option>
                     {initialData?.account_id && !accounts.some((account) => account.id === initialData.account_id) && (
@@ -308,11 +308,11 @@ export function CashFlowForm({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="payment_method" className="text-xs font-bold text-slate-500 uppercase tracking-wider">Metode Pembayaran / Sumber Dana</Label>
+              <Label htmlFor="payment_method" className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Metode Pembayaran / Sumber Dana</Label>
               <select 
                 id="payment_method"
                 {...register('payment_method')}
-                className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600"
+                className="h-11 w-full rounded-lg border border-slate-200 bg-card px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600"
               >
                 {initialData?.payment_method && !accounts.some((account) => account.display_name === initialData.payment_method) && (
                   <option value={initialData.payment_method}>{initialData.payment_method} (legacy)</option>
@@ -332,7 +332,7 @@ export function CashFlowForm({
               
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <Label className="text-xs font-semibold text-slate-700 flex items-center gap-1">
+                  <Label className="text-xs font-semibold text-foreground flex items-center gap-1">
                     <Receipt className="w-3.5 h-3.5 text-muted-foreground" aria-hidden="true" />
                     Kaitkan dengan Resit
                   </Label>
@@ -365,7 +365,7 @@ export function CashFlowForm({
                 </div>
 
                 <div className="space-y-2">
-                  <Label className="text-xs font-semibold text-slate-700 flex items-center gap-1">
+                  <Label className="text-xs font-semibold text-foreground flex items-center gap-1">
                     <LinkIcon className="w-3.5 h-3.5 text-muted-foreground" aria-hidden="true" />
                     Kaitkan dengan Mutasi Bank
                   </Label>

@@ -128,7 +128,7 @@ export function ExtensionApiKeyManager() {
                 type="text"
                 readOnly
                 value={newlyCreatedKey}
-                className="flex-1 px-3 py-1.5 text-xs font-mono bg-white dark:bg-slate-900 border border-amber-300 rounded-lg outline-none select-all"
+                className="flex-1 px-3 py-1.5 text-xs font-mono bg-card dark:bg-slate-900 border border-amber-300 rounded-lg outline-none select-all"
               />
               <Button
                 size="sm"
@@ -143,7 +143,7 @@ export function ExtensionApiKeyManager() {
                 size="sm"
                 variant="ghost"
                 onClick={() => setNewlyCreatedKey(null)}
-                className="text-xs text-slate-500 hover:text-slate-800"
+                className="text-xs text-muted-foreground hover:text-foreground"
               >
                 Tutup
               </Button>
@@ -153,12 +153,12 @@ export function ExtensionApiKeyManager() {
 
         {/* Existing keys table */}
         {isLoading ? (
-          <div className="text-sm text-slate-500 py-4 flex items-center gap-2">
+          <div className="text-sm text-muted-foreground py-4 flex items-center gap-2">
             <RefreshCw className="w-4 h-4 animate-spin" />
             Memuat daftar API Key...
           </div>
         ) : keys.length === 0 ? (
-          <div className="text-xs text-slate-500 py-3 italic bg-slate-50 dark:bg-slate-900/50 px-3 rounded-lg border border-dashed border-slate-200 dark:border-slate-800">
+          <div className="text-xs text-muted-foreground py-3 italic bg-slate-50 dark:bg-slate-900/50 px-3 rounded-lg border border-dashed border-slate-200 dark:border-slate-800">
             Belum ada API Key aktif. Klik tombol &ldquo;Buat Key Baru&rdquo; di atas untuk menghubungkan ekstensi Chrome.
           </div>
         ) : (
@@ -166,7 +166,7 @@ export function ExtensionApiKeyManager() {
             {keys.map((k) => (
               <div key={k.id} className="p-3.5 flex items-center justify-between text-xs hover:bg-slate-50 dark:hover:bg-slate-900/50 transition-colors">
                 <div className="space-y-1">
-                  <div className="flex items-center gap-2 font-medium text-slate-800 dark:text-slate-200">
+                  <div className="flex items-center gap-2 font-medium text-foreground dark:text-slate-200">
                     <span>{k.name}</span>
                     <code className="text-[11px] bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-indigo-600 dark:text-indigo-400 font-mono">
                       {k.keyPrefix}

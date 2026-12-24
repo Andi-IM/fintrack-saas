@@ -59,9 +59,9 @@ function OverviewCards({ data }: { data: StatementAnalyticsData }) {
         </CardContent>
       </Card>
 
-      <Card className="shadow-sm border border-slate-200 rounded-xl bg-white hover:border-emerald-200 transition-colors">
+      <Card className="shadow-sm border border-slate-200 rounded-xl bg-card hover:border-emerald-200 transition-colors">
         <CardContent className="p-5">
-          <p className="font-semibold flex items-center text-slate-500 text-xs tracking-wider uppercase mb-1">
+          <p className="font-semibold flex items-center text-muted-foreground text-xs tracking-wider uppercase mb-1">
             <TrendingUp className="w-4 h-4 mr-2 text-emerald-500" />
             Total Income
           </p>
@@ -74,9 +74,9 @@ function OverviewCards({ data }: { data: StatementAnalyticsData }) {
         </CardContent>
       </Card>
 
-      <Card className="shadow-sm border border-slate-200 rounded-xl bg-white hover:border-rose-200 transition-colors">
+      <Card className="shadow-sm border border-slate-200 rounded-xl bg-card hover:border-rose-200 transition-colors">
         <CardContent className="p-5">
-          <p className="font-semibold flex items-center text-slate-500 text-xs tracking-wider uppercase mb-1">
+          <p className="font-semibold flex items-center text-muted-foreground text-xs tracking-wider uppercase mb-1">
             <TrendingDown className="w-4 h-4 mr-2 text-rose-500" />
             Total Expense
           </p>
@@ -207,13 +207,13 @@ function BalanceChart({ data }: { data: StatementAnalyticsData }) {
       day: '2-digit', month: 'long', year: 'numeric',
     })
     return (
-      <div className="bg-white rounded-lg border border-slate-200 shadow-lg p-3 text-xs max-w-65">
-        <p className="font-bold text-slate-700 mb-2">{dateStr}</p>
+      <div className="bg-card rounded-lg border border-slate-200 shadow-lg p-3 text-xs max-w-65">
+        <p className="font-bold text-foreground mb-2">{dateStr}</p>
         {payload.filter(p => p.value != null && visibleBanks.has(p.name)).map(p => {
           const txs = txLookup.get(`${label}|${p.name}`)
           return (
             <div key={p.name} className="mb-1.5 last:mb-0">
-              <div className="flex items-center gap-1.5 font-bold text-slate-800 mb-1">
+              <div className="flex items-center gap-1.5 font-bold text-foreground mb-1">
                 <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: getBankColor(p.name) }} />
                 {p.name}
                 <span className="ml-auto font-mono">{formatCurrency(p.value)}</span>
@@ -222,7 +222,7 @@ function BalanceChart({ data }: { data: StatementAnalyticsData }) {
                 <div className="space-y-0.5 pl-3.5">
                   {txs.map((tx, i) => (
                     <div key={i} className="flex justify-between gap-2 text-[11px]">
-                      <span className="text-slate-500 truncate">{tx.description}</span>
+                      <span className="text-muted-foreground truncate">{tx.description}</span>
                       <span className={tx.type === 'income' ? 'text-emerald-700 font-mono shrink-0' : 'text-rose-700 font-mono shrink-0'}>
                         {tx.type === 'income' ? '+' : '-'}{formatCurrency(tx.amount)}
                       </span>
@@ -278,8 +278,8 @@ function BalanceChart({ data }: { data: StatementAnalyticsData }) {
                 className={[
                   'px-3 py-1 rounded-md text-[10px] font-bold transition-all',
                   range === r
-                    ? 'bg-white shadow-sm text-indigo-700'
-                    : 'text-slate-600 hover:text-slate-800',
+                    ? 'bg-card shadow-sm text-indigo-700'
+                    : 'text-muted-foreground hover:text-foreground',
                 ].join(' ')}
               >
                 {r}
@@ -385,8 +385,8 @@ function TotalSaldoChart({ data }: { data: StatementAnalyticsData }) {
                 className={[
                   'px-3 py-1 rounded-md text-[10px] font-bold transition-all',
                   range === r
-                    ? 'bg-white shadow-sm text-indigo-700'
-                    : 'text-slate-600 hover:text-slate-800',
+                    ? 'bg-card shadow-sm text-indigo-700'
+                    : 'text-muted-foreground hover:text-foreground',
                 ].join(' ')}
               >
                 {r}
@@ -463,7 +463,7 @@ function BankSummaryGrid({ data }: { data: StatementAnalyticsData }) {
       {data.bankSummaries.map(bank => (
         <Card
           key={bank.accountId ?? bank.bankName}
-          className="shadow-sm border-slate-200 rounded-xl bg-white hover:shadow-md transition-shadow"
+          className="shadow-sm border-slate-200 rounded-xl bg-card hover:shadow-md transition-shadow"
         >
           <CardContent className="p-4">
             <div className="flex items-center gap-2 mb-3">
@@ -476,14 +476,14 @@ function BankSummaryGrid({ data }: { data: StatementAnalyticsData }) {
                   style={{ color: getBankColor(bank.bankName) }}
                 />
               </div>
-              <span className="text-sm font-bold text-slate-800">{bank.bankName}</span>
+              <span className="text-sm font-bold text-foreground">{bank.bankName}</span>
               {bank.includeInNetWorth === false && (
                 <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">
                   Titipan · di luar net worth
                 </span>
               )}
             </div>
-            <p className="text-lg font-bold text-slate-900 font-mono">
+            <p className="text-lg font-bold text-foreground font-mono">
               {formatCurrency(bank.latestBalance)}
             </p>
             <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-100">

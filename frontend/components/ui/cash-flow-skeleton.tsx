@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card'
 
 export function CashFlowSkeleton() {
   return (
-    <Card className="shadow-sm border-slate-200 rounded-xl bg-white">
+    <Card className="shadow-sm border-slate-200 rounded-xl bg-card">
       <CardHeader className="border-b border-slate-100 pb-4 px-6 pt-5">
          <div className="flex justify-between items-center mb-4">
             <Skeleton className="h-6 w-40" />
