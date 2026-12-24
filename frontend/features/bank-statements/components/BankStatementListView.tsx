@@ -136,7 +136,7 @@ export function BankStatementListView({
                         type="button"
                         onClick={() => togglePeriod(statement.id)}
                         aria-expanded={expandedPeriods.includes(statement.id)}
-                        className="min-w-0 flex-1 flex items-center gap-3 text-left focus-visible:outline-indigo-500 cursor-pointer outline-none"
+                        className="min-h-11 min-w-40 flex-1 flex items-center gap-3 text-left focus-visible:outline-indigo-500 cursor-pointer outline-none"
                       >
                         <Calendar className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
                         <span className="text-sm font-semibold text-muted-foreground hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">{statementPeriodLabel}</span>
@@ -145,7 +145,7 @@ export function BankStatementListView({
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-8 w-8 text-rose-500 hover:text-rose-700 dark:hover:text-rose-400 hover:bg-rose-500/100/10"
+                          className="h-11 w-11 lg:h-8 lg:w-8 text-rose-500 hover:text-rose-700 dark:hover:text-rose-400 hover:bg-rose-500/100/10"
                           aria-label={`Hapus laporan mutasi ${statementPeriodLabel}`}
                           onClick={(e) => handleDeleteStatement(e, statement.id, statement.file_path)}
                           disabled={deleteMutation.isPending && deleteMutation.variables?.id === statement.id}
@@ -159,7 +159,7 @@ export function BankStatementListView({
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="h-8 text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 hover:bg-indigo-500/100/10 font-bold text-xs"
+                          className="h-11 lg:h-8 text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 hover:bg-indigo-500/100/10 font-bold text-xs"
                           onClick={(e) => {
                             e.stopPropagation()
                             handleViewFile(statement.file_path)
@@ -172,7 +172,7 @@ export function BankStatementListView({
                           type="button"
                           onClick={() => togglePeriod(statement.id)}
                           tabIndex={-1}
-                          className="outline-none cursor-pointer text-muted-foreground/50 hover:text-muted-foreground ml-1"
+                          className="inline-flex min-h-11 min-w-11 items-center justify-center outline-none cursor-pointer text-muted-foreground/50 hover:text-muted-foreground"
                           aria-hidden="true"
                         >
                           {expandedPeriods.includes(statement.id) ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
