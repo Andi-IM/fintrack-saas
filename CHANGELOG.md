@@ -1,3 +1,10 @@
+# [1.38.0-rc.19](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.18...v1.38.0-rc.19) (2026-12-24)
+
+
+### Bug Fixes
+
+* **a11y:** 44px touch targets and visible focus on transaction cards ([8cbe638](https://github.com/Andi-IM/fintrack-saas/commit/8cbe638461e2eeec22c0e2272fd73901a16355f4)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
 # [1.38.0-rc.18](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.17...v1.38.0-rc.18) (2026-12-24)
 
 
