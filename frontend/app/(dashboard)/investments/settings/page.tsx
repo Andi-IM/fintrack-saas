@@ -107,6 +107,7 @@ export default function InvestmentsSettingsPage() {
   const [importPreview, setImportPreview] = useState<ImportPreview | null>(null)
   const [importError, setImportError] = useState<string | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [isRefreshingPrices, setIsRefreshingPrices] = useState(false)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [deleteConfirmation, setDeleteConfirmation] = useState('')
   const [deleteError, setDeleteError] = useState<string | null>(null)
@@ -230,6 +231,29 @@ export default function InvestmentsSettingsPage() {
       setDeleteError('Failed to delete investment data')
     } finally {
       setIsDeleting(false)
+    }
+  }
+
+  const handleRefreshPrices = async () => {
+    if (isRefreshingPrices) return
+    setIsRefreshingPrices(true)
+    try {
+      const response = await fetch('/api/investments/refresh-prices/manual', { method: 'POST' })
+      if (!response.ok) {
+        toast.error(await readApiError(response, 'Failed to refresh prices'))
+        return
+      }
+      const body = (await response.json().catch(() => null)) as { success?: boolean; error?: string } | null
+      if (!body?.success) {
+        toast.error(body?.error || 'Failed to refresh prices')
+        return
+      }
+      toast.success('Prices refreshed')
+      await refreshInvestmentViews()
+    } catch {
+      toast.error('Failed to refresh prices')
+    } finally {
+      setIsRefreshingPrices(false)
     }
   }
 
@@ -497,12 +521,21 @@ export default function InvestmentsSettingsPage() {
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
-              <Label>Automatic Price Updates</Label>
+              <Label>Price Updates</Label>
               <p className="text-sm text-muted-foreground">
-                Market prices are refreshed by the scheduled price-ingestion job. Manual refresh is not
-                available from this page.
+                Fetch the latest prices for your holdings now. Refresh is limited to once every 5 minutes.
               </p>
             </div>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleRefreshPrices}
+              disabled={isRefreshingPrices}
+              aria-busy={isRefreshingPrices}
+            >
+              <RefreshCw className={`w-4 h-4 mr-2 ${isRefreshingPrices ? 'animate-spin' : ''}`} aria-hidden="true" />
+              {isRefreshingPrices ? 'Refreshing prices…' : 'Refresh prices'}
+            </Button>
           </div>
         </CardContent>
       </Card>

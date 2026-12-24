@@ -98,3 +98,5 @@ Setiap keputusan desain yang signifikan dan berpengaruh besar terhadap struktur 
 - [ADR-093](093-trusted-oauth-redirect-origin.md) - Use Trusted Origins for OAuth Initiation Redirects
 
 - [ADR-104](104-zod-jitless-for-eval-free-csp.md) - Zod Jitless Through a Single Import Entry Point
+
+- [ADR-107](107-session-manual-price-refresh-with-durable-rate-limit.md) - Session-Authenticated Manual Price Refresh with Durable Rate Limit
