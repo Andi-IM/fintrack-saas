@@ -273,7 +273,7 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
                             size="icon-sm"
                             disabled={isPending}
                             onClick={(e) => handleDelete(receipt.id, e)}
-                            className="text-rose-700 hover:text-rose-800 hover:bg-rose-50"
+                            className="text-rose-700 hover:text-rose-800 hover:bg-rose-50 dark:text-rose-400 dark:hover:text-rose-300 dark:hover:bg-rose-950/40"
                             aria-label={`Hapus ${receipt.store_name}`}
                           >
                             <Trash2 className="w-4 h-4" />

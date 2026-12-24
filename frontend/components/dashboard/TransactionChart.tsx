@@ -143,7 +143,7 @@ export function TransactionChart({ transactions }: { transactions: DashboardCash
       {chartView === 'balance' && chartData.length > 0 && (
         <div className="px-6 pt-3 flex items-center justify-between text-[11px] text-muted-foreground border-b border-slate-50 pb-2">
           <div className="flex items-center gap-4 flex-wrap">
-            <span className="flex items-center gap-1 text-emerald-700 font-medium">
+            <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-medium">
               <span className="w-2.5 h-0.5 bg-emerald-500 rounded inline-block" />
               Garis Hijau: Target Aman ({targetSurplus > 0 ? formatCurrency(targetSurplus) : '20%'})
             </span>

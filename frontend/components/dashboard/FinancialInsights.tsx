@@ -223,7 +223,7 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
                 </div>
                 <div className="mt-4 pt-3 border-t border-slate-200/60 flex items-center justify-between text-xs">
                   <span className="text-muted-foreground">Puncak Surplus ({formatMonthName(peakMonth)})</span>
-                  <span className="font-bold text-emerald-700">+{formatCurrency(peakNet)}</span>
+                  <span className="font-bold text-emerald-700 dark:text-emerald-400">+{formatCurrency(peakNet)}</span>
                 </div>
               </div>
 
@@ -281,7 +281,7 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
                   <PiggyBank className="w-6 h-6" />
                 </div>
                 <div>
-                  <p className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider">Kembalian Resit Diselamatkan</p>
+                  <p className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">Kembalian Resit Diselamatkan</p>
                   <p className="text-xl font-bold text-foreground mt-0.5">{formatCurrency(changeStats.total)}</p>
                   <p className="text-xs text-muted-foreground mt-1">
                     Anda berhasil mencatat <span className="font-bold text-emerald-700">{changeStats.count} kali</span> kembalian belanja mikro. Ini mencegah kebocoran uang kecil!
