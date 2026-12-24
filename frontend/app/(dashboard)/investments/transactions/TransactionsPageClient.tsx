@@ -7,6 +7,7 @@ import { format } from 'date-fns'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { MoneyInput } from '@/components/ui/money-input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog'
@@ -58,6 +59,9 @@ interface HoldingWithValue {
   gainLossPct: number
 }
 
+// Money fields hold canonical strings from MoneyInput; blank means zero here.
+const blankToZero = (val: unknown) => (val === '' || val == null ? 0 : Number(val))
+
 const transactionSchema = z.object({
   holdingId: z.string().uuid('Invalid holding ID'),
   type: z.enum([
@@ -66,9 +70,9 @@ const transactionSchema = z.object({
     'staking_reward', 'airdrop'
   ]),
   quantity: z.number().positive('Quantity must be positive'),
-  price: z.number().positive('Price must be positive'),
-  fees: z.number().min(0).default(0),
-  taxes: z.number().min(0).default(0),
+  price: z.preprocess(blankToZero, z.number().positive('Price must be positive')),
+  fees: z.preprocess(blankToZero, z.number().min(0)),
+  taxes: z.preprocess(blankToZero, z.number().min(0)),
   transactionDate: z.string().min(1, 'Transaction date is required'),
   settlementDate: z.string().optional(),
   notes: z.string().max(1000).optional(),
@@ -511,6 +515,8 @@ function TransactionForm({
   defaultHoldingId?: string
 }) {
   const [today] = useState(() => new Date().toISOString().split('T')[0])
+  const [invalidMoney, setInvalidMoney] = useState<Record<string, boolean>>({})
+  const hasInvalidMoney = Object.values(invalidMoney).some(Boolean)
   const form = useForm<TransactionFormData>({
     resolver: zodResolver(transactionSchema) as any,
     defaultValues: initialData
@@ -610,7 +616,12 @@ function TransactionForm({
               <FormItem>
                 <FormLabel>Price per Unit</FormLabel>
                 <FormControl>
-                  <Input type="number" step="0.01" min="0.01" {...field} />
+                  <MoneyInput
+                    value={field.value == null ? '' : String(field.value)}
+                    onValueChange={field.onChange}
+                    onBlur={field.onBlur}
+                    onErrorChange={(hasError) => setInvalidMoney((prev) => ({ ...prev, price: hasError }))}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -625,7 +636,12 @@ function TransactionForm({
               <FormItem>
                 <FormLabel>Fees</FormLabel>
                 <FormControl>
-                  <Input type="number" step="0.01" min="0" {...field} />
+                  <MoneyInput
+                    value={field.value == null ? '' : String(field.value)}
+                    onValueChange={field.onChange}
+                    onBlur={field.onBlur}
+                    onErrorChange={(hasError) => setInvalidMoney((prev) => ({ ...prev, fees: hasError }))}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -638,7 +654,12 @@ function TransactionForm({
               <FormItem>
                 <FormLabel>Taxes</FormLabel>
                 <FormControl>
-                  <Input type="number" step="0.01" min="0" {...field} />
+                  <MoneyInput
+                    value={field.value == null ? '' : String(field.value)}
+                    onValueChange={field.onChange}
+                    onBlur={field.onBlur}
+                    onErrorChange={(hasError) => setInvalidMoney((prev) => ({ ...prev, taxes: hasError }))}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -702,7 +723,7 @@ function TransactionForm({
           <Button type="button" variant="secondary" onClick={() => form.reset()}>
             Cancel
           </Button>
-          <Button type="submit" disabled={isLoading}>
+          <Button type="submit" disabled={isLoading || hasInvalidMoney}>
             {isLoading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
             {initialData ? 'Update' : 'Create'} Transaction
           </Button>
