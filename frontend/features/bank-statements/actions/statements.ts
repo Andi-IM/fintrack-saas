@@ -370,11 +370,9 @@ export async function saveBankStatement({
     const priorRequest = existingStatements?.find(
       (existing) => hasRequestId(existing) && existing.request_id === requestId
     )
-    if (priorRequest) {
-      return { success: true, data: { statementId: priorRequest.id } }
-    }
-
-    const samePeriod = existingStatements?.find(
+    // A same-key retry skips the period checks, which would reject the row this request already committed.
+    // The RPC decides replay or conflict by fingerprint.
+    const samePeriod = priorRequest ? undefined : existingStatements?.find(
       (existing) => normalizeStatementPeriodToDate(existing.statement_period) === normalizedStatementPeriod
     )
     if (samePeriod) {
@@ -386,7 +384,7 @@ export async function saveBankStatement({
       Tables<'bank_statements'>,
       'id' | 'statement_period' | 'file_path'
     >[] = []
-    if (existingStatements && existingStatements.length > 0) {
+    if (!priorRequest && existingStatements && existingStatements.length > 0) {
       for (const existing of existingStatements) {
         const oldRange = getPeriodRange(existing.statement_period)
 

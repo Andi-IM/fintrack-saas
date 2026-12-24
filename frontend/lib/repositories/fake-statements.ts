@@ -55,14 +55,13 @@ export class FakeStatementRepository implements StatementRepository {
     const db = readDB()
     const statements = db.statements as StatementRowWithRequest[]
     const replaceIds = new Set(data.replaceStatementIds ?? [])
+    // Mirrors the repository fingerprint: derived values are excluded so a committed retry still matches.
     const fingerprint = JSON.stringify({
       statement: {
         accountId: data.accountId,
-        bankName: data.bankName,
         statementPeriod: data.statementPeriod,
         openingBalance: data.openingBalance ?? 0,
         closingBalance: data.closingBalance ?? 0,
-        replaceStatementIds: [...replaceIds].sort(),
       },
       items: data.items.map((item) => ({
         date: item.date,

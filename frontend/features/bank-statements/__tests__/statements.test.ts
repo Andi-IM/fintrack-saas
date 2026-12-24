@@ -13,6 +13,7 @@ import { setStatementRepository } from '@/lib/repositories/statements'
 import { Account, AccountRepository, StatementRepository } from '@/lib/repositories/types'
 import { setAccountRepository } from '@/lib/repositories/accounts'
 import { Tables } from '@/lib/database.types'
+import { IDEMPOTENCY_CONFLICT_ERROR } from '@/lib/repositories/receipts'
 
 describe('statements server actions', () => {
   let mockRepo: StatementRepository
@@ -243,7 +244,7 @@ describe('statements server actions', () => {
       expect(mockRepo.removeFile).not.toHaveBeenCalled()
     })
 
-    it('returns a prior committed statement for the same requestId without saving again', async () => {
+    it('sends a same-requestId retry to the repository so the RPC fingerprint decides replay', async () => {
       mockRepo.checkExistingForAccount = vi.fn().mockResolvedValue([
         {
           id: 'stmt-prior',
@@ -252,12 +253,32 @@ describe('statements server actions', () => {
           request_id: REQUEST_ID,
         } as any,
       ])
-      mockRepo.save = vi.fn()
+      mockRepo.save = vi.fn().mockResolvedValue({ id: 'stmt-prior' })
 
       const result = await saveBankStatement(validSave)
       expect(result.success).toBe(true)
       expect((result as any).data?.statementId).toBe('stmt-prior')
-      expect(mockRepo.save).not.toHaveBeenCalled()
+      expect(mockRepo.save).toHaveBeenCalledTimes(1)
+    })
+
+    it('reports a conflict when a same-requestId retry carries a different payload', async () => {
+      mockRepo.checkExistingForAccount = vi.fn().mockResolvedValue([
+        {
+          id: 'stmt-prior',
+          statement_period: '2026-06-01',
+          file_path: 'prior.pdf',
+          request_id: REQUEST_ID,
+        } as any,
+      ])
+      mockRepo.save = vi.fn().mockRejectedValue(new Error(IDEMPOTENCY_CONFLICT_ERROR))
+
+      const result = await saveBankStatement({
+        ...validSave,
+        items: [{ ...validSave.items[0], amount: 1 }],
+      })
+      expect(result.success).toBe(false)
+      expect((result as any).error).toBe(IDEMPOTENCY_CONFLICT_ERROR)
+      expect(mockRepo.save).toHaveBeenCalledTimes(1)
     })
 
     it('blocks overlap periods', async () => {

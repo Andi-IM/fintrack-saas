@@ -133,14 +133,14 @@ export class SupabaseStatementsRepository implements StatementRepository {
 
     const bytes = await file.arrayBuffer()
     const buffer = Buffer.from(bytes)
+    // Derived values (bank name from the account, replacement IDs from current rows) stay out of the
+    // fingerprint so a committed retry still matches.
     const fingerprint = scanRequestFingerprint({
       statement: {
         accountId,
-        bankName: actualBankName,
         statementPeriod: actualPeriod,
         openingBalance: openingBalance ?? 0,
         closingBalance: closingBalance ?? 0,
-        replaceStatementIds: [...(replaceStatementIds ?? [])].sort(),
       },
       items: items.map((item) => ({
         date: item.date,
