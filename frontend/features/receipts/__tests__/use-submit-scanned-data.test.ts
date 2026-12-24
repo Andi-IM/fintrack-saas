@@ -227,4 +227,72 @@ describe('useSubmitScannedData', () => {
     expect(calls[1][0].requestId).toBe(calls[0][0].requestId)
     expect(mockPush).toHaveBeenCalledWith('/receipts')
   })
+
+  it('blocks saving edited data after an ambiguous failure instead of sending a second request', async () => {
+    // The first request may already have committed before the connection
+    // dropped, so an edited payload must not go out under a fresh key.
+    vi.mocked(saveReceipt).mockRejectedValueOnce(new Error('socket closed'))
+    let currentStore = { ...mockStore }
+    vi.mocked(useScanStore).mockImplementation(() => currentStore as never)
+
+    const { result, rerender } = renderHook(() => useSubmitScannedData('Receipt'))
+
+    await act(async () => {
+      await result.current.handleSaveScannedItems()
+    })
+    expect(saveReceipt).toHaveBeenCalledTimes(1)
+    expect(result.current.saveError).toBe('Failed to save data. Please try again.')
+
+    currentStore = {
+      ...mockStore,
+      scanResult: { merchant: 'Indomaret', total: 20000 },
+    }
+    rerender()
+
+    await act(async () => {
+      await result.current.handleSaveScannedItems()
+    })
+
+    expect(result.current.saveError).toBe(
+      'Status simpan sebelumnya belum pasti. Coba simpan ulang tanpa mengubah data, atau muat ulang halaman.'
+    )
+    expect(saveReceipt).toHaveBeenCalledTimes(1)
+    expect(mockStore.resetScan).not.toHaveBeenCalled()
+    expect(mockPush).not.toHaveBeenCalled()
+  })
+
+  it('saves edited data under a new requestId after a definitive failure', async () => {
+    // A { success: false } answer proves nothing was committed, so editing
+    // the review and saving again is a new request, not an idempotent retry.
+    vi.mocked(saveReceipt)
+      .mockResolvedValueOnce({ success: false, error: 'Validation failed' } as never)
+      .mockResolvedValueOnce({ success: true } as never)
+    let currentStore = { ...mockStore }
+    vi.mocked(useScanStore).mockImplementation(() => currentStore as never)
+
+    const { result, rerender } = renderHook(() => useSubmitScannedData('Receipt'))
+
+    await act(async () => {
+      await result.current.handleSaveScannedItems()
+    })
+    expect(result.current.saveError).toBe('Validation failed')
+
+    currentStore = {
+      ...mockStore,
+      scanResult: { merchant: 'Indomaret', total: 20000 },
+    }
+    rerender()
+
+    await act(async () => {
+      await result.current.handleSaveScannedItems()
+    })
+
+    expect(saveReceipt).toHaveBeenCalledTimes(2)
+    const calls = vi.mocked(saveReceipt).mock.calls
+    expect(calls[1][0].requestId).not.toBe(calls[0][0].requestId)
+    expect(calls[1][0].storeName).toBe('Indomaret')
+    expect(result.current.saveError).toBeNull()
+    expect(mockStore.resetScan).toHaveBeenCalled()
+    expect(mockPush).toHaveBeenCalledWith('/receipts')
+  })
 })

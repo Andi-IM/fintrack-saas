@@ -157,16 +157,16 @@ export function ScanDialog({ scanContext, accounts = [] }: { scanContext: 'Recei
   })
 
   return (
-    <Card className="shadow-sm border-slate-200 rounded-xl bg-gradient-to-br from-indigo-50 to-white flex-1 overflow-hidden">
-      <div className="absolute top-0 left-0 w-full h-1 bg-indigo-500"></div>
+    <Card className="shadow-sm border-border rounded-xl bg-gradient-to-br from-indigo-500/10 to-card flex-1 overflow-hidden">
+      <div className="absolute top-0 left-0 w-full h-1 bg-indigo-500/100"></div>
       <CardHeader className="pb-4">
         <div className="flex items-center gap-2 mb-1">
           <Sparkles className="w-5 h-5 text-indigo-500" />
-          <CardTitle className="text-lg font-bold text-indigo-950">
+          <CardTitle className="text-lg font-bold text-foreground">
             {scanContext === 'Receipt' ? 'Smart Receipt Scanner' : 'Bank Statement AI'}
           </CardTitle>
         </div>
-        <CardDescription className="text-indigo-900/60 font-medium">
+        <CardDescription className="text-muted-foreground font-medium">
           {scanContext === 'Receipt' 
             ? 'Upload a receipt and let our AI extract the total and items instantly.' 
             : 'Upload a PDF statement to automatically categorize multiple transactions.'}
@@ -178,27 +178,27 @@ export function ScanDialog({ scanContext, accounts = [] }: { scanContext: 'Recei
           <div 
             {...getRootProps()} 
             className={cn("border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-all duration-200 ease-in-out",
-              isDragActive ? 'border-indigo-500 bg-indigo-100 shadow-inner' : 'border-indigo-200 hover:border-indigo-400 hover:bg-indigo-50 bg-white/50')}
+              isDragActive ? 'border-indigo-500 bg-indigo-500/100/15 shadow-inner' : 'border-indigo-500/30 hover:border-indigo-400 hover:bg-indigo-500/100/10 bg-card/50')}
             role="button"
             aria-label={`Upload ${scanContext === 'Receipt' ? 'receipt image' : 'PDF statement'}`}
             tabIndex={0}
           >
             <input {...getInputProps()} />
-            <div className="bg-indigo-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform">
+            <div className="bg-indigo-500/100/15 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform">
               <UploadCloud className="w-8 h-8 text-indigo-500" aria-hidden="true" />
             </div>
-            <p className="text-sm font-bold tracking-tight text-indigo-950 mb-1">
+            <p className="text-sm font-bold tracking-tight text-foreground mb-1">
               Drag & drop your {scanContext === 'Receipt' ? 'receipt image' : 'PDF statement'} here
             </p>
           </div>
         )}
 
         {!fileToScan && (
-          <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3.5 flex items-start gap-2.5 shadow-sm text-left">
+          <div className="bg-amber-500/100/10 border border-amber-500/30 rounded-xl p-3.5 flex items-start gap-2.5 shadow-sm text-left">
             <AlertCircle className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />
-            <div className="text-xs text-amber-900 leading-relaxed font-semibold">
+            <div className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed font-semibold">
               <p className="font-bold text-amber-950 mb-0.5">Info Unggah PDF (OCR.space API):</p>
-              <ul className="list-disc pl-4 space-y-0.5 text-amber-900/90 font-medium">
+              <ul className="list-disc pl-4 space-y-0.5 text-amber-800 dark:text-amber-300/90 font-medium">
                 <li>JPG atau PNG, dikompresi ke target <strong>1 MB</strong>; PDF tidak dikompres</li>
                 <li>Ukuran file maksimal: <strong>4 MB</strong></li>
                 <li>Maksimal halaman: <strong>3 Halaman</strong></li>
@@ -208,16 +208,16 @@ export function ScanDialog({ scanContext, accounts = [] }: { scanContext: 'Recei
         )}
 
         {fileToScan && scanStatus === 'idle' && (
-          <div className="bg-white border border-indigo-100 rounded-xl p-4 shadow-sm">
+          <div className="bg-card text-card-foreground border border-border rounded-xl p-4 shadow-sm">
             <div className="flex items-center gap-3">
-              <div className="bg-indigo-100 p-2 rounded-lg">
-                <FileText className="w-6 h-6 text-indigo-600" />
+              <div className="bg-indigo-500/100/15 p-2 rounded-lg">
+                <FileText className="w-6 h-6 text-indigo-600 dark:text-indigo-400" />
               </div>
               <div className="flex-1 overflow-hidden">
-                <p className="text-sm font-bold text-slate-800 truncate">{fileToScan.name}</p>
-                <p className="text-xs text-slate-500">{(fileToScan.size / 1024).toFixed(0)} KB</p>
+                <p className="text-sm font-bold text-foreground truncate">{fileToScan.name}</p>
+                <p className="text-xs text-muted-foreground">{(fileToScan.size / 1024).toFixed(0)} KB</p>
               </div>
-              <Button size="sm" variant="ghost" className="text-rose-500 hover:text-rose-700 hover:bg-rose-50" onClick={() => setFileToScan(null)}>
+              <Button size="sm" variant="ghost" className="text-rose-500 hover:text-rose-700 hover:bg-rose-500/100/10" onClick={() => setFileToScan(null)}>
                 Remove
               </Button>
             </div>
@@ -228,7 +228,7 @@ export function ScanDialog({ scanContext, accounts = [] }: { scanContext: 'Recei
               <Button
                 onClick={handleProcessPilotScan}
                 variant="outline"
-                className="w-full mt-2 font-bold border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+                className="w-full mt-2 font-bold border-indigo-500/30 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/100/10"
               >
                 Baca via Statement Reader (pilot, asinkron)
               </Button>
@@ -238,22 +238,22 @@ export function ScanDialog({ scanContext, accounts = [] }: { scanContext: 'Recei
 
         {scanStatus === 'waiting' && (
           <div
-            className="bg-white border border-indigo-100 rounded-xl p-6 text-center space-y-2 shadow-sm"
+            className="bg-card text-card-foreground border border-border rounded-xl p-6 text-center space-y-2 shadow-sm"
             role="status"
             aria-live="polite"
             aria-label="Waiting for statement reader"
           >
-            <p className="text-sm font-bold text-slate-800">
+            <p className="text-sm font-bold text-foreground">
               {pilotJobPhase === 'reading'
                 ? 'Sedang dibaca…'
                 : 'Mengantre di Statement Reader…'}
             </p>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-muted-foreground">
               {pilotJobPhase === 'reading'
                 ? 'E-statement sudah diambil dan sedang dibaca. Hasil review akan muncul di halaman ini begitu selesai; jangan tutup tab ini.'
                 : 'Job sudah terkirim dan menunggu diambil pembaca. Status akan berubah begitu pembacaan dimulai; jangan tutup tab ini.'}
             </p>
-            <p className="text-xs font-medium text-indigo-600" aria-label="Elapsed time">
+            <p className="text-xs font-medium text-indigo-600 dark:text-indigo-400" aria-label="Elapsed time">
               {Math.floor(pilotElapsedSeconds / 60)}:
               {String(pilotElapsedSeconds % 60).padStart(2, '0')} berjalan
             </p>

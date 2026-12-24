@@ -8,6 +8,8 @@ const JWT_SHAPE = /^eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/
 const RATE_LIMIT_SCOPE = 'investment-price-refresh'
 const DEFAULT_RETRY_AFTER_SECONDS = 300
 const FETCH_TIMEOUT_MS = 15_000
+/** Matches the API max_rows cap in supabase/config.toml. */
+const HOLDINGS_PAGE_SIZE = 1000
 
 /** Holdings asset_class -> existing price-ingestion Edge Function. */
 const ASSET_CLASS_FUNCTIONS: Record<string, string> = {
@@ -146,16 +148,27 @@ export async function POST(request: Request): Promise<Response> {
     })
   }
 
-  const { data: holdings, error: holdingsError } = await admin
-    .from('investment_holdings')
-    .select('asset_class')
-  if (holdingsError) {
-    console.error('Price refresh holdings lookup failed')
-    return jsonResponse(500, { success: false, error: 'Failed to load investment holdings' })
+  // Page through every holding: an unpaged select stops at the API max_rows
+  // cap, which could drop a whole asset class from ingestion while the route
+  // still reports success. Ordered by id so offsets stay stable.
+  const holdings: Array<{ asset_class?: unknown }> = []
+  for (let from = 0; ; from += HOLDINGS_PAGE_SIZE) {
+    const { data: page, error: holdingsError } = await admin
+      .from('investment_holdings')
+      .select('asset_class')
+      .order('id', { ascending: true })
+      .range(from, from + HOLDINGS_PAGE_SIZE - 1)
+    if (holdingsError) {
+      console.error('Price refresh holdings lookup failed')
+      return jsonResponse(500, { success: false, error: 'Failed to load investment holdings' })
+    }
+    const rows = (page as Array<{ asset_class?: unknown }> | null) ?? []
+    holdings.push(...rows)
+    if (rows.length < HOLDINGS_PAGE_SIZE) break
   }
 
   const assetClasses = new Set(
-    ((holdings as Array<{ asset_class?: unknown }> | null) ?? [])
+    holdings
       .map((row) => row.asset_class)
       .filter((value): value is string => typeof value === 'string'),
   )

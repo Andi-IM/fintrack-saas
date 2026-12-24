@@ -409,4 +409,19 @@ describe('BankStatementListView', () => {
     // The Kategori section shows "-"
     expect(screen.getAllByText('-').length).toBeGreaterThan(0)
   })
+
+  it('renders query error alert and retries via refetch when isError', () => {
+    const refetch = vi.fn()
+    const props = makeProps({
+      isError: true,
+      error: new Error('DB error'),
+      refetch,
+    })
+    render(<BankStatementListView {...props} />)
+
+    expect(screen.getByText('Could not load bank statements')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Try again/i }))
+    expect(refetch).toHaveBeenCalledTimes(1)
+  })
 })
