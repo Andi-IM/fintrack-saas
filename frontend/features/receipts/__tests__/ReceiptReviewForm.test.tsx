@@ -30,6 +30,26 @@ describe('ReceiptReviewForm Component', () => {
     vi.mocked(useScanStore).mockReturnValue(mockStore as any)
   })
 
+  it('blocks save while the total is blank or a money field holds invalid input', () => {
+    vi.mocked(useScanStore).mockReturnValue({
+      ...mockStore,
+      scanResult: { type: 'shopping', merchant: 'Alfamart', date: '2026-06-19T10:00:00.000Z', items: [] },
+    } as any)
+    const { unmount } = render(<ReceiptReviewForm />)
+    expect(screen.getByRole('button', { name: 'Confirm & Save' })).toBeDisabled()
+    unmount()
+
+    vi.mocked(useScanStore).mockReturnValue({
+      ...mockStore,
+      scanResult: { type: 'shopping', merchant: 'Alfamart', date: '2026-06-19T10:00:00.000Z', total: 10000, items: [] },
+    } as any)
+    render(<ReceiptReviewForm />)
+    expect(screen.getByRole('button', { name: 'Confirm & Save' })).toBeEnabled()
+
+    fireEvent.change(screen.getByLabelText(/Total Amount/i), { target: { value: '1,2,3' } })
+    expect(screen.getByRole('button', { name: 'Confirm & Save' })).toBeDisabled()
+  })
+
   it('returns null if scanResult is null', () => {
     const { container } = render(<ReceiptReviewForm />)
     expect(container.firstChild).toBeNull()
@@ -85,9 +105,9 @@ describe('ReceiptReviewForm Component', () => {
     fireEvent.change(totalInput, { target: { value: '15000' } })
     expect(mockStore.updateScanResultField).toHaveBeenCalledWith('total', 15000)
 
-    // Edit total with invalid/empty value (fallback to 0)
+    // Blank total is null, never a silent 0
     fireEvent.change(totalInput, { target: { value: '' } })
-    expect(mockStore.updateScanResultField).toHaveBeenCalledWith('total', 0)
+    expect(mockStore.updateScanResultField).toHaveBeenCalledWith('total', null)
 
     // Edit address
     const addressInput = screen.getByDisplayValue('Jl. Kemang')
@@ -103,18 +123,18 @@ describe('ReceiptReviewForm Component', () => {
     fireEvent.change(amountPaidInput, { target: { value: '20000' } })
     expect(mockStore.updateScanResultField).toHaveBeenCalledWith('amountPaid', 20000)
 
-    // Edit amount paid with invalid value
+    // Blank amount paid is null, never a silent 0
     fireEvent.change(amountPaidInput, { target: { value: '' } })
-    expect(mockStore.updateScanResultField).toHaveBeenCalledWith('amountPaid', 0)
+    expect(mockStore.updateScanResultField).toHaveBeenCalledWith('amountPaid', null)
 
     // Edit change
     const changeInput = screen.getByDisplayValue('0')
     fireEvent.change(changeInput, { target: { value: '5000' } })
     expect(mockStore.updateScanResultField).toHaveBeenCalledWith('change', 5000)
 
-    // Edit change with invalid value
+    // Blank change is null, never a silent 0
     fireEvent.change(changeInput, { target: { value: '' } })
-    expect(mockStore.updateScanResultField).toHaveBeenCalledWith('change', 0)
+    expect(mockStore.updateScanResultField).toHaveBeenCalledWith('change', null)
 
     // Edit reference number
     const refInput = screen.getByDisplayValue('REF123')
@@ -184,9 +204,9 @@ describe('ReceiptReviewForm Component', () => {
     fireEvent.change(feeInput, { target: { value: '0' } })
     expect(mockStore.updateScanResultField).toHaveBeenCalledWith('fee', 0)
 
-    // Edit Admin Fee with invalid value
+    // Blank admin fee is null, never a silent 0
     fireEvent.change(feeInput, { target: { value: '' } })
-    expect(mockStore.updateScanResultField).toHaveBeenCalledWith('fee', 0)
+    expect(mockStore.updateScanResultField).toHaveBeenCalledWith('fee', null)
 
     // Edit reference number in ATM mode
     const refInput = screen.getByDisplayValue('REF999')

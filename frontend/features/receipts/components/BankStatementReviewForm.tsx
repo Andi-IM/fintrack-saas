@@ -14,13 +14,13 @@ import { AccountSelect } from '@/features/accounts/components/AccountSelect'
 import { insertAccount } from '@/features/accounts/actions/accounts'
 import { splitBankLabel, suggestAccount } from '../utils/account-suggestion'
 
-// Balances are optional: blank stays undefined (server applies its 0 default),
-// never coerced to zero.
-function toBalanceValue(balance: number | undefined): string {
-  return balance == null ? '' : String(balance)
+// Money stays exact and blank stays null, never coerced to zero: balances
+// default on the server, transaction amounts block save while blank.
+function toMoneyValue(amount: number | undefined): string {
+  return amount == null ? '' : String(amount)
 }
 
-function toBalanceNumber(canonical: string): number | null {
+function toMoneyNumber(canonical: string): number | null {
   return canonical === '' ? null : Number(canonical)
 }
 
@@ -44,6 +44,20 @@ export function BankStatementReviewForm({ accounts = [] }: { accounts?: Account[
   const [isCreatingAccount, setIsCreatingAccount] = useState(false)
   const [createAccountError, setCreateAccountError] = useState<string | null>(null)
   const [balanceInvalid, setBalanceInvalid] = useState({ openingBalance: false, closingBalance: false })
+  const [itemAmountInvalid, setItemAmountInvalid] = useState<Record<number, boolean>>({})
+  const hasItemAmountError = Object.values(itemAmountInvalid).some(Boolean)
+
+  // Keeps the per-row error keyed to the right row after a delete shifts indexes.
+  const removeItemAmountError = (index: number) =>
+    setItemAmountInvalid((prev) => {
+      const next: Record<number, boolean> = {}
+      for (const [key, hasError] of Object.entries(prev)) {
+        const rowIndex = Number(key)
+        if (rowIndex === index) continue
+        next[rowIndex > index ? rowIndex - 1 : rowIndex] = hasError
+      }
+      return next
+    })
   type AccountDraft = {
     institution?: string
     displayName?: string
@@ -319,10 +333,10 @@ export function BankStatementReviewForm({ accounts = [] }: { accounts?: Account[
           </div>
           <div>
             <label htmlFor="opening-balance" className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Saldo Awal</label>
-            <MoneyInput
+              <MoneyInput
               id="opening-balance"
-              value={toBalanceValue(scanResult.openingBalance)}
-              onValueChange={(value) => updateScanResultField('openingBalance', toBalanceNumber(value))}
+              value={toMoneyValue(scanResult.openingBalance)}
+              onValueChange={(value) => updateScanResultField('openingBalance', toMoneyNumber(value))}
               onErrorChange={(hasError) => setBalanceInvalid((prev) => ({ ...prev, openingBalance: hasError }))}
               allowNegative
               disabled={isRescanning}
@@ -332,8 +346,8 @@ export function BankStatementReviewForm({ accounts = [] }: { accounts?: Account[
             <label htmlFor="closing-balance" className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1 text-right">Saldo Akhir</label>
             <MoneyInput
               id="closing-balance"
-              value={toBalanceValue(scanResult.closingBalance)}
-              onValueChange={(value) => updateScanResultField('closingBalance', toBalanceNumber(value))}
+              value={toMoneyValue(scanResult.closingBalance)}
+              onValueChange={(value) => updateScanResultField('closingBalance', toMoneyNumber(value))}
               onErrorChange={(hasError) => setBalanceInvalid((prev) => ({ ...prev, closingBalance: hasError }))}
               allowNegative
               disabled={isRescanning}
@@ -372,16 +386,20 @@ export function BankStatementReviewForm({ accounts = [] }: { accounts?: Account[
                   className="h-7 text-[10px] flex-1"
                   disabled={isRescanning}
                 />
-                <Input
-                  aria-label={`Nominal transaksi bank ${i + 1}`}
-                  type="number"
-                  value={item.amount}
-                  onChange={(e) => updateScanResultItem(i, 'amount', parseFloat(e.target.value))}
-                  className="h-7 text-[11px] w-24 text-right font-mono font-bold"
+                <label htmlFor={`bank-item-amount-${i}`} className="sr-only">Nominal transaksi bank {i + 1}</label>
+                <MoneyInput
+                  id={`bank-item-amount-${i}`}
+                  value={toMoneyValue(item.amount)}
+                  onValueChange={(value) => updateScanResultItem(i, 'amount', toMoneyNumber(value))}
+                  onErrorChange={(hasError) => setItemAmountInvalid((prev) => ({ ...prev, [i]: hasError }))}
+                  className="w-32"
                   disabled={isRescanning}
                 />
                 <button
-                  onClick={() => deleteScanResultItem(i)}
+                  onClick={() => {
+                    removeItemAmountError(i)
+                    deleteScanResultItem(i)
+                  }}
                   className="p-1.5 text-muted-foreground hover:text-rose-500 hover:bg-rose-50 rounded transition-colors"
                   aria-label="Hapus transaksi ini"
                   disabled={isRescanning}
@@ -406,7 +424,15 @@ export function BankStatementReviewForm({ accounts = [] }: { accounts?: Account[
           <Button
             className="flex-1 bg-emerald-700 hover:bg-emerald-800 text-white font-bold h-10 shadow-md shadow-emerald-100"
             onClick={handleSaveScannedItems}
-            disabled={isRescanning || saving || !selectedAccountId || balanceInvalid.openingBalance || balanceInvalid.closingBalance}
+            disabled={
+              isRescanning ||
+              saving ||
+              !selectedAccountId ||
+              balanceInvalid.openingBalance ||
+              balanceInvalid.closingBalance ||
+              hasItemAmountError ||
+              (scanResult.items ?? []).some((item) => isBankTransaction(item) && item.amount == null)
+            }
             aria-busy={saving}
           >
             {saving ? 'Saving…' : 'Confirm & Save'}

@@ -136,7 +136,7 @@ describe('BankStatementReviewForm Component', () => {
     expect(mockStore.updateScanResultItem).toHaveBeenCalledWith(0, 'date', '')
 
     // Edit transaction amount (line 99)
-    const amountInput = screen.getByDisplayValue('50000')
+    const amountInput = screen.getByDisplayValue('50.000')
     fireEvent.change(amountInput, { target: { value: '60000' } })
     expect(mockStore.updateScanResultItem).toHaveBeenCalledWith(0, 'amount', 60000)
 

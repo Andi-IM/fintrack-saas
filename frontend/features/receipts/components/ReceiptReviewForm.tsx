@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { CheckCircle2, Trash2, Plus } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { NumericFormat } from 'react-number-format'
+import { MoneyInput, canonicalToNumber } from '@/components/ui/money-input'
 import { useScanStore } from '@/features/receipts/hooks/use-scan-store'
 import { useSubmitScannedData } from '@/features/receipts/hooks/use-submit-scanned-data'
 import { isReceiptItem } from '../utils/scan-mapper'
@@ -19,6 +21,14 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
   } = useScanStore()
 
   const { handleSaveScannedItems, saving, saveError } = useSubmitScannedData('Receipt')
+  const [moneyErrors, setMoneyErrors] = useState<Record<string, boolean>>({})
+  const hasMoneyError = Object.values(moneyErrors).some(Boolean)
+
+  // Blank stays undefined, never 0: a silently zeroed total would be saved as a real value.
+  const toMoneyNumber = (canonical: string): number | undefined =>
+    canonical === '' ? undefined : (canonicalToNumber(canonical) ?? undefined)
+  const toMoneyValue = (amount: number | undefined): string =>
+    amount == null ? '' : String(amount)
 
   if (!scanResult) return null
 
@@ -84,15 +94,11 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
           </div>
           <div>
             <label htmlFor="total-amount" className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1 sm:text-right">Total Amount</label>
-            <NumericFormat
-              customInput={Input}
+            <MoneyInput
               id="total-amount"
-              aria-label="Total Amount"
-              value={scanResult.total || 0}
-              onValueChange={(values) => updateScanResultField('total', values.floatValue || 0)}
-              thousandSeparator="."
-              decimalSeparator=","
-              className="h-8 text-sm font-bold text-right text-indigo-600 font-mono"
+              value={toMoneyValue(scanResult.total)}
+              onValueChange={(value) => updateScanResultField('total', toMoneyNumber(value) ?? null)}
+              onErrorChange={(hasError) => setMoneyErrors((prev) => ({ ...prev, total: hasError }))}
             />
           </div>
 
@@ -125,15 +131,11 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
               </div>
               <div>
                 <label htmlFor="admin-fee" className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1 sm:text-right">Admin Fee</label>
-                <NumericFormat
-                  customInput={Input}
+                <MoneyInput
                   id="admin-fee"
-                  aria-label="Admin Fee"
-                  value={scanResult.fee || 0}
-                  onValueChange={(values) => updateScanResultField('fee', values.floatValue || 0)}
-                  thousandSeparator="."
-                  decimalSeparator=","
-                  className="h-8 text-xs font-bold font-mono text-right"
+                  value={toMoneyValue(scanResult.fee)}
+                  onValueChange={(value) => updateScanResultField('fee', toMoneyNumber(value) ?? null)}
+                  onErrorChange={(hasError) => setMoneyErrors((prev) => ({ ...prev, fee: hasError }))}
                 />
               </div>
               <div>
@@ -173,28 +175,20 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
               </div>
               <div>
                 <label htmlFor="cash-paid" className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1 sm:text-right">Cash Paid</label>
-                <NumericFormat
-                  customInput={Input}
+                <MoneyInput
                   id="cash-paid"
-                  aria-label="Cash Paid"
-                  value={scanResult.amountPaid || scanResult.total || 0}
-                  onValueChange={(values) => updateScanResultField('amountPaid', values.floatValue || 0)}
-                  thousandSeparator="."
-                  decimalSeparator=","
-                  className="h-8 text-xs font-bold text-right font-mono"
+                  value={toMoneyValue(scanResult.amountPaid ?? scanResult.total)}
+                  onValueChange={(value) => updateScanResultField('amountPaid', toMoneyNumber(value) ?? null)}
+                  onErrorChange={(hasError) => setMoneyErrors((prev) => ({ ...prev, amountPaid: hasError }))}
                 />
               </div>
               <div>
                 <label htmlFor="change-amount" className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1 sm:text-right">Change (Kembalian)</label>
-                <NumericFormat
-                  customInput={Input}
+                <MoneyInput
                   id="change-amount"
-                  aria-label="Change"
-                  value={scanResult.change || 0}
-                  onValueChange={(values) => updateScanResultField('change', values.floatValue || 0)}
-                  thousandSeparator="."
-                  decimalSeparator=","
-                  className="h-8 text-xs font-bold text-right font-mono"
+                  value={toMoneyValue(scanResult.change)}
+                  onValueChange={(value) => updateScanResultField('change', toMoneyNumber(value) ?? null)}
+                  onErrorChange={(hasError) => setMoneyErrors((prev) => ({ ...prev, change: hasError }))}
                 />
               </div>
               <div>
@@ -323,7 +317,7 @@ export function ReceiptReviewForm({ accounts = [] }: { accounts?: Account[] }) {
           <Button
             className="flex-1 bg-emerald-700 hover:bg-emerald-800 text-white font-bold h-10 shadow-md shadow-emerald-100"
             onClick={handleSaveScannedItems}
-            disabled={saving}
+            disabled={saving || scanResult.total == null || hasMoneyError}
             aria-busy={saving}
           >
             {saving ? 'Saving…' : 'Confirm & Save'}
