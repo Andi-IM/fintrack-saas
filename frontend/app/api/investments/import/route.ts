@@ -1,8 +1,8 @@
 import { z } from 'zod'
 import { authorizeInvestmentRequest } from '../_auth'
 import { vaultGuardResponse } from '@/lib/auth/vault-guard'
+import { MAX_INVESTMENT_BACKUP_BYTES } from '@/lib/investments/backup-limits'
 
-const MAX_IMPORT_BYTES = 4 * 1024 * 1024
 const INVALID_FILE_ERROR = 'Invalid investment export file'
 const NOT_EMPTY_ERROR =
   'Investment portfolio is not empty. Delete your investment data before importing a backup.'
@@ -196,14 +196,14 @@ async function readImportPayload(request: Request): Promise<ReadPayloadResult> {
         return { ok: false, status: 400, error: 'Import file is required' }
       }
       const blob = file as Blob
-      if (blob.size > MAX_IMPORT_BYTES) {
+      if (blob.size > MAX_INVESTMENT_BACKUP_BYTES) {
         return { ok: false, status: 413, error: 'Import file is too large (maximum 4 MiB)' }
       }
       return { ok: true, text: await blob.text() }
     }
 
     const text = await request.text()
-    if (Buffer.byteLength(text, 'utf8') > MAX_IMPORT_BYTES) {
+    if (Buffer.byteLength(text, 'utf8') > MAX_INVESTMENT_BACKUP_BYTES) {
       return { ok: false, status: 413, error: 'Import file is too large (maximum 4 MiB)' }
     }
     return { ok: true, text }

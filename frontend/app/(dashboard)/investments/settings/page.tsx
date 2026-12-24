@@ -22,8 +22,8 @@ import {
 import { AlertCircle, RefreshCw, Database, Shield, Palette, Bell, Trash2, Download, Upload, Settings } from 'lucide-react'
 import { toast } from 'sonner'
 import { ExtensionApiKeyManager } from '@/components/investments/ExtensionApiKeyManager'
+import { MAX_INVESTMENT_BACKUP_BYTES } from '@/lib/investments/backup-limits'
 
-const MAX_IMPORT_BYTES = 4 * 1024 * 1024
 const DELETE_CONFIRMATION = 'DELETE'
 
 interface ImportPreview {
@@ -59,7 +59,7 @@ async function previewImportFile(file: File): Promise<ImportPreview> {
     transactions: 0,
     portfolioSnapshots: 0,
   }
-  if (file.size > MAX_IMPORT_BYTES) {
+  if (file.size > MAX_INVESTMENT_BACKUP_BYTES) {
     return { ...base, error: 'Import file is too large (maximum 4 MiB).' }
   }
 

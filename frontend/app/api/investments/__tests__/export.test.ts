@@ -8,6 +8,7 @@ vi.mock('../_auth', () => ({
 }))
 
 import { GET } from '@/app/api/investments/export/route'
+import { MAX_INVESTMENT_BACKUP_BYTES } from '@/lib/investments/backup-limits'
 
 function makeTransactions(holdingId: string, count: number): InvestmentTransaction[] {
   return Array.from({ length: count }, (_, i) => ({ id: `${holdingId}-tx-${i}`, holding_id: holdingId }) as unknown as InvestmentTransaction)
@@ -104,5 +105,49 @@ describe('GET /api/investments/export', () => {
 
     expect(response.status).toBe(500)
     expect(await response.json()).toEqual({ success: false, error: 'Failed to export investments' })
+  })
+
+  it('pages through accounts and holdings past the repository default page', async () => {
+    const accounts = Array.from({ length: 1001 }, (_, i) => ({ id: `acc-${i}` }))
+    const holdings = Array.from({ length: 1001 }, (_, i) => ({ id: `hold-${i}`, account_id: 'acc-0' }))
+    const findAccounts = vi.fn(async (limit = 50, offset = 0) => accounts.slice(offset, offset + limit))
+    const findHoldingsByAccount = vi.fn(async (accountId: string, limit = 50, offset = 0) =>
+      accountId === 'acc-0' ? holdings.slice(offset, offset + limit) : [],
+    )
+    const repo = {
+      findAccounts,
+      findHoldingsByAccount,
+      findTransactionsByHolding: vi.fn(async () => []),
+      findPortfolioSnapshots: vi.fn(async () => []),
+    } as unknown as InvestmentRepository
+    authorizeInvestmentRequest.mockResolvedValue({ ok: true, userId: 'user-1', repo })
+
+    const body = await (await GET(new Request('http://localhost/api/investments/export'))).json()
+
+    expect(body.accounts).toHaveLength(1001)
+    expect(body.holdings).toHaveLength(1001)
+    expect(findAccounts.mock.calls.map(([, offset]) => offset)).toEqual([0, 1000])
+    const holdingOffsets = findHoldingsByAccount.mock.calls
+      .filter(([accountId]) => accountId === 'acc-0')
+      .map(([, , offset]) => offset)
+    expect(holdingOffsets).toEqual([0, 1000])
+  })
+
+  it('refuses a backup over the import limit so every export can be restored', async () => {
+    const repo = {
+      findAccounts: vi.fn(async () => [{ id: 'acc-1', name: 'x'.repeat(MAX_INVESTMENT_BACKUP_BYTES) }]),
+      findHoldingsByAccount: vi.fn(async () => []),
+      findTransactionsByHolding: vi.fn(async () => []),
+      findPortfolioSnapshots: vi.fn(async () => []),
+    } as unknown as InvestmentRepository
+    authorizeInvestmentRequest.mockResolvedValue({ ok: true, userId: 'user-1', repo })
+
+    const response = await GET(new Request('http://localhost/api/investments/export'))
+
+    expect(response.status).toBe(413)
+    expect(await response.json()).toEqual({
+      success: false,
+      error: 'Investment backup is too large to export (maximum 4 MiB).',
+    })
   })
 })

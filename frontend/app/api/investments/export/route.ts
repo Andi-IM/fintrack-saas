@@ -1,6 +1,7 @@
 import { authorizeInvestmentRequest } from '../_auth'
 import { vaultGuardResponse } from '@/lib/auth/vault-guard'
 import { ActionResponse } from '@/lib/actions/types'
+import { MAX_INVESTMENT_BACKUP_BYTES } from '@/lib/investments/backup-limits'
 import type {
   InvestmentAccount,
   InvestmentHolding,
@@ -128,12 +129,14 @@ function toExportPortfolioSnapshot(snapshot: PortfolioSnapshot): ExportPortfolio
 }
 
 async function buildExportDocument(repo: InvestmentRepository, userId: string): Promise<InvestmentExportDocument> {
-  const accounts = await repo.findAccounts()
+  const accounts = await readAllPages((offset) => repo.findAccounts(PAGE_SIZE, offset))
   const holdings: InvestmentHolding[] = []
   const transactions: InvestmentTransaction[] = []
 
   for (const account of accounts) {
-    const accountHoldings = await repo.findHoldingsByAccount(account.id)
+    const accountHoldings = await readAllPages((offset) =>
+      repo.findHoldingsByAccount(account.id, PAGE_SIZE, offset),
+    )
     holdings.push(...accountHoldings)
     for (const holding of accountHoldings) {
       transactions.push(
@@ -160,9 +163,21 @@ export async function GET(request: Request): Promise<Response> {
 
   try {
     const document = await buildExportDocument(auth.repo, auth.userId)
+    const body = JSON.stringify(document)
+    // Import rejects files over the limit, so a larger backup would download but never restore.
+    if (Buffer.byteLength(body, 'utf8') > MAX_INVESTMENT_BACKUP_BYTES) {
+      const response: ActionResponse<null> = {
+        success: false,
+        error: 'Investment backup is too large to export (maximum 4 MiB).',
+      }
+      return new Response(JSON.stringify(response), {
+        status: 413,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    }
     const filename = `fintrack-investments-${document.exportedAt.slice(0, 10)}.json`
 
-    return new Response(JSON.stringify(document), {
+    return new Response(body, {
       headers: {
         'Content-Type': 'application/json',
         'Content-Disposition': `attachment; filename="${filename}"`,
