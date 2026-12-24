@@ -1,3 +1,10 @@
+# [1.38.0-rc.14](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.13...v1.38.0-rc.14) (2026-12-24)
+
+
+### Bug Fixes
+
+* **a11y:** add dark backgrounds for income/expense pills and delete hover ([d52c430](https://github.com/Andi-IM/fintrack-saas/commit/d52c430e244064e4f2c390cab35088ab9e4470e7)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
 # [1.38.0-rc.13](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.12...v1.38.0-rc.13) (2026-12-24)
 
 
