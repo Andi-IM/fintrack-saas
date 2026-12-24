@@ -20,7 +20,7 @@ export function Breadcrumbs() {
             <li key={`${item.label}-${index}`} className="flex min-w-0 items-center gap-1">
               {index > 0 && <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />}
               {item.href && !isCurrent ? (
-                <Link href={item.href} className="truncate font-medium text-muted-foreground transition-colors hover:text-foreground">
+                <Link href={item.href} className="truncate py-3 lg:py-0 font-medium text-muted-foreground transition-colors hover:text-foreground">
                   {item.label}
                 </Link>
               ) : (

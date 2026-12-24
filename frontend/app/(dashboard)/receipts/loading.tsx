@@ -12,7 +12,7 @@ export default function ReceiptsLoading() {
         </div>
         
         <div className="flex items-center gap-3">
-          <div className="inline-flex items-center justify-center rounded-md text-sm font-semibold bg-indigo-600 text-white h-10 px-4 py-2 shadow-md shadow-indigo-200 opacity-50 cursor-not-allowed">
+          <div className="inline-flex items-center justify-center rounded-md text-sm font-semibold bg-indigo-600 text-white h-11 px-4 py-2 shadow-md shadow-indigo-200 opacity-50 cursor-not-allowed">
             <Camera className="w-4 h-4 mr-2" /> Pindai Struk Baru
           </div>
         </div>

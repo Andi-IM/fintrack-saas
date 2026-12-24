@@ -162,11 +162,11 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
         </div>
 
         {/* Tab Buttons */}
-        <div className="flex gap-1.5 mt-5 bg-slate-100/80 dark:bg-muted/80 p-1 rounded-lg border border-slate-200/60 max-w-md">
+        <div className="flex flex-wrap gap-1.5 mt-5 bg-slate-100/80 dark:bg-muted/80 p-1 rounded-lg border border-slate-200/60 max-w-md">
           <button 
             onClick={() => setActiveTab('summary')}
             className={cn(
-              "flex-1 py-1.5 px-3 rounded-md text-[11px] font-bold transition-all flex items-center justify-center gap-1.5",
+              "flex-1 min-h-11 py-1.5 px-3 rounded-md text-[11px] font-bold transition-all flex items-center justify-center gap-1.5",
               activeTab === 'summary' 
                 ? 'bg-card text-indigo-700 shadow-sm' 
                 : 'text-muted-foreground hover:text-foreground'
@@ -178,7 +178,7 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
           <button 
             onClick={() => setActiveTab('leak')}
             className={cn(
-              "flex-1 py-1.5 px-3 rounded-md text-[11px] font-bold transition-all flex items-center justify-center gap-1.5",
+              "flex-1 min-h-11 py-1.5 px-3 rounded-md text-[11px] font-bold transition-all flex items-center justify-center gap-1.5",
               activeTab === 'leak' 
                 ? 'bg-card text-indigo-700 shadow-sm' 
                 : 'text-muted-foreground hover:text-foreground'
@@ -190,7 +190,7 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
           <button 
             onClick={() => setActiveTab('recommendations')}
             className={cn(
-              "flex-1 py-1.5 px-3 rounded-md text-[11px] font-bold transition-all flex items-center justify-center gap-1.5",
+              "flex-1 min-h-11 py-1.5 px-3 rounded-md text-[11px] font-bold transition-all flex items-center justify-center gap-1.5",
               activeTab === 'recommendations' 
                 ? 'bg-card text-indigo-700 shadow-sm' 
                 : 'text-muted-foreground hover:text-foreground'

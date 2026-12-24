@@ -53,7 +53,7 @@ export function ScanProgressIndicator({
         </div>
         <Button
           variant="outline"
-          className="w-full font-bold h-10 border-rose-500/30 text-rose-700 hover:bg-rose-500/100/10"
+          className="w-full font-bold h-11 border-rose-500/30 text-rose-700 hover:bg-rose-500/100/10"
           onClick={onRetry}
         >
           Try Again

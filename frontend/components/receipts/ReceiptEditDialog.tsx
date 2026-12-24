@@ -289,7 +289,7 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
                 <select
                   id="type"
                   {...register('type')}
-                  className="w-full h-10 px-3 rounded-lg border border-border text-sm bg-card text-card-foreground focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                  className="w-full h-11 px-3 rounded-lg border border-border text-sm bg-card text-card-foreground focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
                 >
                   <option value="shopping">Belanja (Shopping)</option>
                   <option value="atm">Struk ATM</option>
@@ -305,7 +305,7 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
                     id="date"
                     type="datetime-local"
                     {...register('date')}
-                    className="pl-9 h-10 text-sm"
+                    className="pl-9 h-11 text-sm"
                   />
                 </div>
                 {errors.date && <p className="text-[11px] text-rose-500">{errors.date.message}</p>}
@@ -319,7 +319,7 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
                   id="storeName"
                   placeholder={type === 'atm' ? 'e.g., Bank Syariah Indonesia' : 'e.g., Raudhah Swalayan'}
                   {...register('storeName')}
-                  className="h-10 text-sm"
+                  className="h-11 text-sm"
                 />
                 {errors.storeName && <p className="text-[11px] text-rose-500">{errors.storeName.message}</p>}
               </div>
@@ -373,7 +373,7 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
                   id="storeAddress"
                   placeholder="Alamat toko atau lokasi mesin ATM..."
                   {...register('storeAddress')}
-                  className="h-10 text-sm"
+                  className="h-11 text-sm"
                 />
               </div>
             </div>
@@ -395,7 +395,7 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
                       id="paymentMethod"
                       placeholder="e.g., Tunai, Debit, Qris"
                       {...register('paymentMethod')}
-                      className="h-10 text-sm"
+                      className="h-11 text-sm"
                       disabled={Boolean(accountId)}
                     />
                   </div>
@@ -557,7 +557,7 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
                     id="atmId"
                     placeholder="e.g., S1ARJAGO"
                     {...register('atmId')}
-                    className="h-10 text-sm"
+                    className="h-11 text-sm"
                   />
                 </div>
 
@@ -566,7 +566,7 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
                   <select
                     id="transactionType"
                     {...register('transactionType')}
-                    className="w-full h-10 px-3 rounded-lg border border-border text-sm bg-card text-card-foreground focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                    className="w-full h-11 px-3 rounded-lg border border-border text-sm bg-card text-card-foreground focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
                   >
                     <option value="">Pilih Jenis Transaksi</option>
                     <option value="withdrawal">Tarik Tunai</option>

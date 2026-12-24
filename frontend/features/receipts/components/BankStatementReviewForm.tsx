@@ -419,11 +419,11 @@ export function BankStatementReviewForm({ accounts = [] }: { accounts?: Account[
         )}
 
         <div className="pt-2 flex gap-3">
-          <Button variant="outline" className="flex-1 font-bold h-10 shadow-sm" onClick={resetScan} disabled={isRescanning || saving}>
+          <Button variant="outline" className="flex-1 font-bold h-11 shadow-sm" onClick={resetScan} disabled={isRescanning || saving}>
             Discard
           </Button>
           <Button
-            className="flex-1 bg-emerald-700 hover:bg-emerald-800 text-white font-bold h-10 shadow-md shadow-emerald-100"
+            className="flex-1 bg-emerald-700 hover:bg-emerald-800 text-white font-bold h-11 shadow-md shadow-emerald-100"
             onClick={handleSaveScannedItems}
             disabled={
               isRescanning ||

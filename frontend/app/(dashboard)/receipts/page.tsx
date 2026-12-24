@@ -35,7 +35,7 @@ export default async function ReceiptsPage() {
         <div className="flex items-center gap-3">
           <Link
             href="/add?scan=Receipt"
-            className="inline-flex items-center justify-center rounded-md text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring bg-indigo-600 text-white hover:bg-indigo-700 h-10 px-4 py-2 shadow-md shadow-indigo-200"
+            className="inline-flex items-center justify-center rounded-md text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring bg-indigo-600 text-white hover:bg-indigo-700 h-11 px-4 py-2 shadow-md shadow-indigo-200"
           >
             <Camera className="w-4 h-4 mr-2" /> Pindai Struk Baru
           </Link>

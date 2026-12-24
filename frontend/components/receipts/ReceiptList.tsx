@@ -392,7 +392,7 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
                   setCurrentPage(1)
                 }}
                 aria-label="Jumlah struk per halaman"
-                className="h-8 rounded-md border border-slate-200 bg-card px-2 py-0.5 text-xs font-bold text-foreground focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
+                className="h-11 lg:h-8 rounded-md border border-slate-200 bg-card px-2 py-0.5 text-xs font-bold text-foreground focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
               >
                 <option value="10">10</option>
                 <option value="15">15</option>
@@ -411,7 +411,7 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
                 onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
                 disabled={validPage === 1}
                 aria-label="Halaman sebelumnya"
-                className="h-8 w-8 text-muted-foreground border-slate-200 disabled:opacity-40 disabled:hover:bg-transparent"
+                className="h-11 w-11 lg:h-8 lg:w-8 text-muted-foreground border-slate-200 disabled:opacity-40 disabled:hover:bg-transparent"
               >
                 <ChevronLeft className="w-4 h-4" aria-hidden="true" />
               </Button>
@@ -434,7 +434,7 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
                     aria-label={`Halaman ${pageNum}`}
                     aria-current={validPage === pageNum ? 'page' : undefined}
                     className={cn(
-                      "h-8 w-8 text-xs font-bold transition-all",
+                      "h-11 w-11 lg:h-8 lg:w-8 text-xs font-bold transition-all",
                       validPage === pageNum
                         ? "bg-indigo-600 hover:bg-indigo-700 text-white border-transparent shadow-sm"
                         : "text-muted-foreground border-slate-200 hover:bg-slate-50 dark:hover:bg-muted"
@@ -452,7 +452,7 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
                 onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
                 disabled={validPage === totalPages}
                 aria-label="Halaman berikutnya"
-                className="h-8 w-8 text-muted-foreground border-slate-200 disabled:opacity-40 disabled:hover:bg-transparent"
+                className="h-11 w-11 lg:h-8 lg:w-8 text-muted-foreground border-slate-200 disabled:opacity-40 disabled:hover:bg-transparent"
               >
                 <ChevronRight className="w-4 h-4" aria-hidden="true" />
               </Button>

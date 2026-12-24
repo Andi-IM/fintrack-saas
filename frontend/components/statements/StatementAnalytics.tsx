@@ -265,18 +265,18 @@ function BalanceChart({ data }: { data: StatementAnalyticsData }) {
   return (
     <Card className="shadow-sm border-border rounded-xl bg-card">
       <CardContent className="p-5">
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <h2 id="balance-history-heading" className="text-sm font-bold text-foreground flex items-center gap-2">
             <Landmark className="w-4 h-4 text-primary" aria-hidden="true" />
             Balance History
           </h2>
-          <div className="flex items-center gap-1 bg-slate-100 dark:bg-muted p-1 rounded-lg border border-slate-200">
+          <div className="flex flex-wrap items-center gap-1 bg-slate-100 dark:bg-muted p-1 rounded-lg border border-slate-200">
             {RANGE_OPTIONS.map(r => (
               <button
                 key={r}
                 onClick={() => setRange(r)}
                 className={[
-                  'px-3 py-1 rounded-md text-[10px] font-bold transition-all',
+                  'min-h-11 min-w-11 lg:min-h-0 lg:min-w-0 px-3 py-1 rounded-md text-[10px] font-bold transition-all',
                   range === r
                     ? 'bg-card shadow-sm text-indigo-700'
                     : 'text-muted-foreground hover:text-foreground',
@@ -372,18 +372,18 @@ function TotalSaldoChart({ data }: { data: StatementAnalyticsData }) {
   return (
     <Card className="shadow-sm border-border rounded-xl bg-card">
       <CardContent className="p-5">
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <h2 id="total-saldo-heading" className="text-sm font-bold text-foreground flex items-center gap-2">
             <Wallet className="w-4 h-4 text-primary" aria-hidden="true" />
             Total Saldo
           </h2>
-          <div className="flex items-center gap-1 bg-slate-100 dark:bg-muted p-1 rounded-lg border border-slate-200">
+          <div className="flex flex-wrap items-center gap-1 bg-slate-100 dark:bg-muted p-1 rounded-lg border border-slate-200">
             {RANGE_OPTIONS.map(r => (
               <button
                 key={r}
                 onClick={() => setRange(r)}
                 className={[
-                  'px-3 py-1 rounded-md text-[10px] font-bold transition-all',
+                  'min-h-11 min-w-11 lg:min-h-0 lg:min-w-0 px-3 py-1 rounded-md text-[10px] font-bold transition-all',
                   range === r
                     ? 'bg-card shadow-sm text-indigo-700'
                     : 'text-muted-foreground hover:text-foreground',

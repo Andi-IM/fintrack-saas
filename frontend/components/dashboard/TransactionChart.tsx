@@ -106,7 +106,7 @@ export function TransactionChart({ transactions }: { transactions: DashboardCash
             <button
               onClick={() => setChartView('balance')}
               className={cn(
-                "px-2.5 py-1 rounded-md text-[11px] font-bold transition-all flex items-center gap-1",
+                "min-h-11 lg:min-h-0 px-2.5 py-1 rounded-md text-[11px] font-bold transition-all flex items-center gap-1",
                 chartView === 'balance' ? "bg-card shadow-sm text-indigo-700" : "text-muted-foreground hover:text-foreground"
               )}
             >
@@ -116,7 +116,7 @@ export function TransactionChart({ transactions }: { transactions: DashboardCash
             <button
               onClick={() => setChartView('flow')}
               className={cn(
-                "px-2.5 py-1 rounded-md text-[11px] font-bold transition-all flex items-center gap-1",
+                "min-h-11 lg:min-h-0 px-2.5 py-1 rounded-md text-[11px] font-bold transition-all flex items-center gap-1",
                 chartView === 'flow' ? "bg-card shadow-sm text-indigo-700" : "text-muted-foreground hover:text-foreground"
               )}
             >
@@ -131,7 +131,7 @@ export function TransactionChart({ transactions }: { transactions: DashboardCash
             <button 
               key={r} 
               onClick={() => handleRangeChange(r)}
-              className={cn("px-2 py-1 rounded-md text-[10px] font-bold transition-all", range === r ? 'bg-card shadow-sm text-indigo-700' : 'text-muted-foreground hover:text-foreground')}
+              className={cn("min-h-11 min-w-11 lg:min-h-0 lg:min-w-0 px-2 py-1 rounded-md text-[10px] font-bold transition-all", range === r ? 'bg-card shadow-sm text-indigo-700' : 'text-muted-foreground hover:text-foreground')}
             >
               {r}
             </button>
@@ -237,7 +237,7 @@ export function TransactionChart({ transactions }: { transactions: DashboardCash
               <p className="font-bold text-muted-foreground">No financial data yet</p>
               <p className="text-sm max-w-60 mt-1">Start by adding a manual transaction or scanning a receipt.</p>
             </div>
-            <Link href="/add" className="inline-flex items-center justify-center rounded-md text-sm font-medium border border-indigo-200 text-indigo-600 hover:bg-indigo-50 h-9 px-4">
+            <Link href="/add" className="inline-flex items-center justify-center rounded-md text-sm font-medium border border-indigo-200 text-indigo-600 hover:bg-indigo-50 h-11 px-4">
               Add Transaction
             </Link>
           </div>

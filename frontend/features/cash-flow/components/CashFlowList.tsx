@@ -104,7 +104,7 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
               value={search || ''}
               onChange={(e) => handleSearchChange(e.target.value)}
               aria-label="Cari transaksi berdasarkan deskripsi atau kategori"
-              className="pl-9 pr-8 h-9 text-xs rounded-lg border-slate-200 focus-visible:ring-indigo-500"
+              className="pl-9 pr-8 h-11 lg:h-9 text-xs rounded-lg border-slate-200 focus-visible:ring-indigo-500"
             />
             {search && (
               <button 
@@ -123,7 +123,7 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
               value={category || 'all'}
               onChange={(e) => handleCategoryChange(e.target.value)}
               aria-label="Filter berdasarkan kategori"
-              className="h-9 w-full rounded-lg border border-slate-200 bg-card pl-3 pr-8 text-xs font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 appearance-none cursor-pointer"
+              className="h-11 lg:h-9 w-full rounded-lg border border-slate-200 bg-card pl-3 pr-8 text-xs font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 appearance-none cursor-pointer"
             >
               <option value="all">Semua Kategori</option>
               {uniqueCategories.map(cat => (
@@ -141,7 +141,7 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
               value={payment || 'all'}
               onChange={(e) => handlePaymentChange(e.target.value)}
               aria-label="Filter berdasarkan metode pembayaran"
-              className="h-9 w-full rounded-lg border border-slate-200 bg-card pl-3 pr-8 text-xs font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 appearance-none cursor-pointer"
+              className="h-11 lg:h-9 w-full rounded-lg border border-slate-200 bg-card pl-3 pr-8 text-xs font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 appearance-none cursor-pointer"
             >
               <option value="all">Semua Metode Bayar</option>
               {uniquePaymentMethods.map(method => (
@@ -159,7 +159,7 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
               value={source || 'all'}
               onChange={(e) => handleSourceChange(e.target.value)}
               aria-label="Filter berdasarkan sumber data"
-              className="h-9 w-full rounded-lg border border-slate-200 bg-card pl-3 pr-8 text-xs font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 appearance-none cursor-pointer"
+              className="h-11 lg:h-9 w-full rounded-lg border border-slate-200 bg-card pl-3 pr-8 text-xs font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 appearance-none cursor-pointer"
             >
               <option value="all">Semua Sumber Data</option>
               <option value="receipt">Hanya Resit (Receipt)</option>
@@ -177,7 +177,7 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
               value={range || 'ALL'}
               onChange={(e) => handleRangeChange(e.target.value)}
               aria-label="Filter berdasarkan rentang waktu"
-              className="h-9 w-full rounded-lg border border-slate-200 bg-card pl-3 pr-8 text-xs font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 appearance-none cursor-pointer"
+              className="h-11 lg:h-9 w-full rounded-lg border border-slate-200 bg-card pl-3 pr-8 text-xs font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 appearance-none cursor-pointer"
             >
               <option value="ALL">Semua Waktu</option>
               <option value="TODAY">Hari Ini</option>
@@ -262,7 +262,7 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
                     type="button"
                     onClick={() => setActiveMobileTx(tx)}
                     aria-label={`Lihat detail transaksi ${tx.description || 'tanpa deskripsi'}, ${isIncome ? 'pemasukan' : 'pengeluaran'} ${formatCurrency(nominal)}`}
-                    className="absolute inset-0 w-full cursor-pointer rounded-xl focus-visible:outline-none"
+                    className="absolute inset-0 w-full cursor-pointer rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   />
                 </article>
               )
@@ -381,7 +381,7 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
                   value={String(limit)}
                   onChange={(e) => handlePageSizeChange(e.target.value)}
                   aria-label="Jumlah transaksi per halaman"
-                  className="h-8 rounded-md border border-slate-200 bg-card px-2 py-0.5 text-xs font-bold text-foreground focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
+                  className="h-11 lg:h-8 rounded-md border border-slate-200 bg-card px-2 py-0.5 text-xs font-bold text-foreground focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
                 >
                   <option value="10">10</option>
                   <option value="15">15</option>
@@ -400,7 +400,7 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
                   onClick={() => handlePageChange(validPage - 1)}
                   disabled={validPage === 1}
                   aria-label="Halaman sebelumnya"
-                  className="h-8 w-8 text-muted-foreground border-slate-200 disabled:opacity-40 disabled:hover:bg-transparent"
+                  className="h-11 w-11 lg:h-8 lg:w-8 text-muted-foreground border-slate-200 disabled:opacity-40 disabled:hover:bg-transparent"
                 >
                   <ChevronLeft className="w-4 h-4" aria-hidden="true" />
                 </Button>
@@ -423,7 +423,7 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
                       aria-label={`Halaman ${pageNum}`}
                       aria-current={validPage === pageNum ? 'page' : undefined}
                       className={cn(
-                        "h-8 w-8 text-xs font-bold transition-all",
+                        "h-11 w-11 lg:h-8 lg:w-8 text-xs font-bold transition-all",
                         validPage === pageNum
                           ? "bg-indigo-600 hover:bg-indigo-700 text-white border-transparent shadow-sm"
                           : "text-muted-foreground border-slate-200 hover:bg-slate-50 dark:hover:bg-muted"
@@ -441,7 +441,7 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
                   onClick={() => handlePageChange(validPage + 1)}
                   disabled={validPage === totalPages}
                   aria-label="Halaman berikutnya"
-                  className="h-8 w-8 text-muted-foreground border-slate-200 disabled:opacity-40 disabled:hover:bg-transparent"
+                  className="h-11 w-11 lg:h-8 lg:w-8 text-muted-foreground border-slate-200 disabled:opacity-40 disabled:hover:bg-transparent"
                 >
                   <ChevronRight className="w-4 h-4" aria-hidden="true" />
                 </Button>
