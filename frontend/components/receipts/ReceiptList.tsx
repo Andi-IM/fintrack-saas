@@ -18,6 +18,7 @@ import {
   ChevronRight
 } from 'lucide-react'
 const ReceiptEditDialog = lazy(() => import('./ReceiptEditDialog').then(m => ({ default: m.ReceiptEditDialog })))
+import { toast } from 'sonner'
 import { Card, CardContent } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Button } from "@/components/ui/button"
@@ -144,7 +145,7 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
         }
         router.refresh()
       } else {
-        alert(`Gagal menghapus struk: ${res.error}`)
+        toast.error('Gagal menghapus struk. Coba lagi.')
       }
     })
   }
@@ -215,7 +216,7 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
                 <CardContent className="p-4 space-y-3">
                   <div className="flex justify-between items-start">
                     <div>
-                      <h4 className="font-bold text-foreground text-sm line-clamp-1">{receipt.store_name}</h4>
+                      <h2 className="font-bold text-foreground text-sm line-clamp-1">{receipt.store_name}</h2>
                       <p className="text-[11px] text-muted-foreground mt-0.5">
                         {format(new Date(receipt.date), 'dd MMM yyyy, HH:mm')}
                       </p>
@@ -478,7 +479,7 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
                 </div>
                 
                 <DialogTitle asChild>
-                  <h3 className="text-xl font-bold leading-tight line-clamp-2">{selectedReceipt.store_name}</h3>
+                  <h2 className="text-xl font-bold leading-tight line-clamp-2">{selectedReceipt.store_name}</h2>
                 </DialogTitle>
                 
                 <p className="text-xs text-indigo-200 mt-2 flex items-center gap-1.5">
@@ -499,7 +500,7 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
                 {/* Receipt Image / File Preview */}
                 {selectedReceipt.file_path && (
                   <div className="space-y-2">
-                    <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-wider px-1">Berkas Struk</h4>
+                    <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider px-1">Berkas Struk</h3>
                     <div className="bg-card p-3 rounded-2xl border border-slate-100 shadow-sm flex flex-col items-center justify-center min-h-24">
                       {loadingUrl ? (
                         <div className="h-24 flex flex-col items-center justify-center text-muted-foreground text-xs gap-2">
@@ -658,7 +659,7 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
 
                     {/* Shopping Items */}
                     <div className="space-y-2.5">
-                      <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-wider px-1">Rincian Barang</h4>
+                      <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider px-1">Rincian Barang</h3>
                       <div className="bg-card rounded-2xl border border-slate-100 shadow-sm overflow-hidden divide-y divide-slate-100">
                         {selectedReceipt.receipts_items.map((item, idx) => (
                           <div key={item.id || idx} className="p-3 flex justify-between items-center text-xs">

@@ -266,10 +266,10 @@ function BalanceChart({ data }: { data: StatementAnalyticsData }) {
     <Card className="shadow-sm border-border rounded-xl bg-card">
       <CardContent className="p-5">
         <div className="flex items-center justify-between mb-4">
-          <h3 id="balance-history-heading" className="text-sm font-bold text-foreground flex items-center gap-2">
+          <h2 id="balance-history-heading" className="text-sm font-bold text-foreground flex items-center gap-2">
             <Landmark className="w-4 h-4 text-primary" aria-hidden="true" />
             Balance History
-          </h3>
+          </h2>
           <div className="flex items-center gap-1 bg-slate-100 dark:bg-muted p-1 rounded-lg border border-slate-200">
             {RANGE_OPTIONS.map(r => (
               <button
@@ -373,10 +373,10 @@ function TotalSaldoChart({ data }: { data: StatementAnalyticsData }) {
     <Card className="shadow-sm border-border rounded-xl bg-card">
       <CardContent className="p-5">
         <div className="flex items-center justify-between mb-4">
-          <h3 id="total-saldo-heading" className="text-sm font-bold text-foreground flex items-center gap-2">
+          <h2 id="total-saldo-heading" className="text-sm font-bold text-foreground flex items-center gap-2">
             <Wallet className="w-4 h-4 text-primary" aria-hidden="true" />
             Total Saldo
-          </h3>
+          </h2>
           <div className="flex items-center gap-1 bg-slate-100 dark:bg-muted p-1 rounded-lg border border-slate-200">
             {RANGE_OPTIONS.map(r => (
               <button

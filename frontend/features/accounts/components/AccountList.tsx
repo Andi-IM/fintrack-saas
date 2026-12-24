@@ -74,7 +74,7 @@ export function AccountList({ accounts }: { accounts: AccountWithBalance[] }) {
         <Card>
           <CardContent className="py-12 text-center">
             <Wallet className="w-12 h-12 mx-auto text-muted-foreground/50 mb-4" />
-            <h3 className="text-lg font-medium mb-2">Belum ada akun</h3>
+            <h2 className="text-lg font-medium mb-2">Belum ada akun</h2>
             <p className="text-muted-foreground mb-4">Buat akun bank, e-wallet, atau tunai untuk mulai melacak posisi uang Anda</p>
             <Button onClick={() => setIsCreateOpen(true)}>
               <Plus className="w-4 h-4 mr-2" />
@@ -184,7 +184,7 @@ function AccountCard({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <Icon className="w-5 h-5 text-indigo-600 shrink-0" />
-            <CardTitle className="text-base font-medium truncate">{account.display_name}</CardTitle>
+            <CardTitle as="h3" className="text-base font-medium truncate">{account.display_name}</CardTitle>
           </div>
           <div className="flex items-center gap-1 shrink-0">
             <Button variant="ghost" size="icon" onClick={onEdit} className="h-7 w-7" aria-label={`Edit ${account.display_name}`}>

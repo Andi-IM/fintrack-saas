@@ -24,7 +24,7 @@ export function DashboardCashCard({ accounts }: DashboardCashCardProps) {
               <Wallet className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Uang Tunai</span>
             </div>
-            <h3 className="text-lg font-bold tracking-tight text-white">Pantau Uang Cash Anda</h3>
+            <h2 className="text-lg font-bold tracking-tight text-white">Pantau Uang Cash Anda</h2>
             <p className="text-sm text-emerald-100/90 leading-relaxed">
               Catat uang tunai yang Anda pegang, di luar saldo bank. Buat akun tunai dan lacak setiap pengeluaran tunai.
             </p>

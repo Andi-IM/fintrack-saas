@@ -85,23 +85,25 @@ export function BankStatementListView({
         {Object.entries(groupedData).map(([bank, statements]) => (
           <section key={bank} aria-label={`Grup Bank ${bank}`} className="border border-border rounded-xl overflow-hidden bg-card text-card-foreground shadow-sm">
             {/* Bank Header */}
-            <button
-              type="button"
-              onClick={() => toggleBank(bank)}
-              aria-expanded={expandedBanks.includes(bank)}
-              className="w-full flex items-center justify-between gap-3 p-4 hover:bg-muted/50 transition-colors bg-muted/50"
-            >
-              <div className="flex min-w-0 items-center gap-3">
-                <div className="bg-indigo-500/100/15 p-2 rounded-lg text-indigo-600 dark:text-indigo-400 shrink-0">
-                  <Building2 className="w-5 h-5" aria-hidden="true" />
+            <h2>
+              <button
+                type="button"
+                onClick={() => toggleBank(bank)}
+                aria-expanded={expandedBanks.includes(bank)}
+                className="w-full flex items-center justify-between gap-3 p-4 hover:bg-muted/50 transition-colors bg-muted/50"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="bg-indigo-500/100/15 p-2 rounded-lg text-indigo-600 dark:text-indigo-400 shrink-0">
+                    <Building2 className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                  <span className="break-words text-left font-bold text-foreground">{bank}</span>
+                  <span className="shrink-0 text-xs font-medium bg-muted text-muted-foreground px-2 py-0.5 rounded-full">
+                    {statements.length} Statements
+                  </span>
                 </div>
-                <h3 className="break-words text-left font-bold text-foreground">{bank}</h3>
-                <span className="shrink-0 text-xs font-medium bg-muted text-muted-foreground px-2 py-0.5 rounded-full">
-                  {statements.length} Statements
-                </span>
-              </div>
-              {expandedBanks.includes(bank) ? <ChevronDown className="w-5 h-5 text-muted-foreground" /> : <ChevronRight className="w-5 h-5 text-muted-foreground" />}
-            </button>
+                {expandedBanks.includes(bank) ? <ChevronDown className="w-5 h-5 text-muted-foreground" /> : <ChevronRight className="w-5 h-5 text-muted-foreground" />}
+              </button>
+            </h2>
 
             {/* Periods List */}
             {expandedBanks.includes(bank) && groupStatementsByYear(statements).map(({ year, statements: yearStatements }) => {

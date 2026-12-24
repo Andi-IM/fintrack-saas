@@ -66,7 +66,7 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
       <CardHeader className="border-b border-slate-100 flex flex-col gap-4 pb-4 px-6 pt-5">
         <div className="flex flex-row items-center justify-between">
           <div className="flex items-center gap-3">
-            <CardTitle className="text-sm font-bold text-foreground flex items-center gap-1.5">
+            <CardTitle as="h2" className="text-sm font-bold text-foreground flex items-center gap-1.5">
               Riwayat Arus Kas
               <span className="text-xs font-medium text-muted-foreground bg-slate-100 dark:bg-muted px-2 py-0.5 rounded-full">{totalItems}</span>
             </CardTitle>

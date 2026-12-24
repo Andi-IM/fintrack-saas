@@ -357,7 +357,7 @@ export default function InvestmentsTransactionsPage() {
         <Card>
           <CardContent className="py-12 text-center">
             <Coins className="w-12 h-12 mx-auto text-muted-foreground/50 mb-4" />
-            <h3 className="text-lg font-medium mb-2">No transactions found</h3>
+            <h2 className="text-lg font-medium mb-2">No transactions found</h2>
             <p className="text-muted-foreground mb-4">
               {searchQuery || typeFilter !== 'all' ? 'Try adjusting your filters' : 'Add your first transaction to get started'}
             </p>
@@ -372,7 +372,7 @@ export default function InvestmentsTransactionsPage() {
       ) : (
         <Card>
           <CardHeader>
-            <CardTitle>Transactions ({sortedTransactions.length})</CardTitle>
+            <CardTitle><h2>Transactions ({sortedTransactions.length})</h2></CardTitle>
           </CardHeader>
           <CardContent className="pt-0">
             <div

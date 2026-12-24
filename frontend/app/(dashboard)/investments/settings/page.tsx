@@ -248,19 +248,20 @@ export default function InvestmentsSettingsPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Settings className="w-5 h-5" />
-            General
+            <h2>General</h2>
           </CardTitle>
           <CardDescription>Basic investment tracking preferences</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
-              <Label>Auto Refresh Prices</Label>
+              <Label htmlFor="auto-refresh-prices">Auto Refresh Prices</Label>
               <p className="text-sm text-muted-foreground">
                 Automatically fetch latest prices in the background
               </p>
             </div>
             <Switch
+              id="auto-refresh-prices"
               checked={autoRefresh}
               onCheckedChange={setAutoRefresh}
             />
@@ -270,13 +271,13 @@ export default function InvestmentsSettingsPage() {
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
-              <Label>Refresh Interval</Label>
+              <Label htmlFor="refresh-interval">Refresh Interval</Label>
               <p className="text-sm text-muted-foreground">
                 How often to fetch new prices (when auto refresh is enabled)
               </p>
             </div>
             <Select value={refreshInterval.toString()} onValueChange={e => setRefreshInterval(Number(e))}>
-              <SelectTrigger className="w-full sm:w-50">
+              <SelectTrigger id="refresh-interval" className="w-full sm:w-50">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -293,12 +294,13 @@ export default function InvestmentsSettingsPage() {
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
-              <Label>Show Gain/Loss Colors</Label>
+              <Label htmlFor="show-gain-loss-colors">Show Gain/Loss Colors</Label>
               <p className="text-sm text-muted-foreground">
                 Display green/red colors for positive/negative returns
               </p>
             </div>
             <Switch
+              id="show-gain-loss-colors"
               checked={showGainLossColors}
               onCheckedChange={setShowGainLossColors}
             />
@@ -308,12 +310,13 @@ export default function InvestmentsSettingsPage() {
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
-              <Label>Compact Mode</Label>
+              <Label htmlFor="compact-mode">Compact Mode</Label>
               <p className="text-sm text-muted-foreground">
                 Use smaller spacing and fonts for dense data display
               </p>
             </div>
             <Switch
+              id="compact-mode"
               checked={compactMode}
               onCheckedChange={setCompactMode}
             />
@@ -326,19 +329,20 @@ export default function InvestmentsSettingsPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Bell className="w-5 h-5" />
-            Notifications
+            <h2>Notifications</h2>
           </CardTitle>
           <CardDescription>Configure price and portfolio alerts</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
-              <Label>Enable Notifications</Label>
+              <Label htmlFor="enable-notifications">Enable Notifications</Label>
               <p className="text-sm text-muted-foreground">
                 Receive browser notifications for important events
               </p>
             </div>
             <Switch
+              id="enable-notifications"
               checked={notificationsEnabled}
               onCheckedChange={setNotificationsEnabled}
             />
@@ -348,12 +352,13 @@ export default function InvestmentsSettingsPage() {
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
-              <Label>Price Alerts</Label>
+              <Label htmlFor="price-alerts">Price Alerts</Label>
               <p className="text-sm text-muted-foreground">
                 Notify when holdings move significantly (5%+ daily change)
               </p>
             </div>
             <Switch
+              id="price-alerts"
               checked={priceAlerts}
               onCheckedChange={setPriceAlerts}
               disabled={!notificationsEnabled}
@@ -364,12 +369,13 @@ export default function InvestmentsSettingsPage() {
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
-              <Label>Dividend Alerts</Label>
+              <Label htmlFor="dividend-alerts">Dividend Alerts</Label>
               <p className="text-sm text-muted-foreground">
                 Notify when dividends or distributions are received
               </p>
             </div>
             <Switch
+              id="dividend-alerts"
               checked={dividendAlerts}
               onCheckedChange={setDividendAlerts}
               disabled={!notificationsEnabled}
@@ -383,16 +389,16 @@ export default function InvestmentsSettingsPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Palette className="w-5 h-5" />
-            Display
+            <h2>Display</h2>
           </CardTitle>
           <CardDescription>Customize how investment data is presented</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2">
-              <Label>Default Currency</Label>
+              <Label htmlFor="default-currency">Default Currency</Label>
               <Select defaultValue="IDR">
-                <SelectTrigger>
+                <SelectTrigger id="default-currency">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -403,9 +409,9 @@ export default function InvestmentsSettingsPage() {
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>Number Format</Label>
+              <Label htmlFor="number-format">Number Format</Label>
               <Select defaultValue="id-ID">
-                <SelectTrigger>
+                <SelectTrigger id="number-format">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -424,7 +430,7 @@ export default function InvestmentsSettingsPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Database className="w-5 h-5" />
-            Data Management
+            <h2>Data Management</h2>
           </CardTitle>
           <CardDescription>Export, restore, or delete your investment data</CardDescription>
         </CardHeader>
@@ -506,7 +512,7 @@ export default function InvestmentsSettingsPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-destructive">
             <AlertCircle className="w-5 h-5" />
-            Danger Zone
+            <h2>Danger Zone</h2>
           </CardTitle>
           <CardDescription>Irreversible actions that delete your data</CardDescription>
         </CardHeader>
@@ -544,7 +550,7 @@ export default function InvestmentsSettingsPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Shield className="w-5 h-5" />
-            About
+            <h2>About</h2>
           </CardTitle>
           <CardDescription>Investment tracking feature information</CardDescription>
         </CardHeader>
