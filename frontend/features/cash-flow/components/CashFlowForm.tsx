@@ -10,22 +10,24 @@ import { useRouter } from 'next/navigation'
 import { Tables } from '@/lib/database.types'
 import { Account } from '@/lib/repositories/types'
 import { Loader2, Plus, Minus, Receipt, Link as LinkIcon } from 'lucide-react'
-import { useForm, Controller } from 'react-hook-form'
+import { useForm, useWatch, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
+import { z } from '@/lib/zod'
 import { StatementItemSelect } from '@/components/receipts/StatementItemSelect'
 import { ReceiptSelect } from '@/components/receipts/ReceiptSelect'
+import { MoneyInput, canonicalToNumber } from '@/components/ui/money-input'
+import { logError } from '@/lib/logging/log-error'
+
+/** Canonical decimal string: no grouping, '.' decimal, max 2 fraction digits. Blank is allowed and means "not set". */
+const moneyString = z
+  .string()
+  .regex(/^(\d+(\.\d{1,2})?)?$/, 'Nominal tidak valid')
+  .optional()
 
 const cashFlowFormSchema = z.object({
   date: z.string().min(1, 'Tanggal & Waktu diperlukan'),
-  income: z.preprocess(
-    (val) => (val === '' ? undefined : val),
-    z.coerce.number().nonnegative('Nominal harus 0 atau lebih besar').optional()
-  ),
-  expense: z.preprocess(
-    (val) => (val === '' ? undefined : val),
-    z.coerce.number().nonnegative('Nominal harus 0 atau lebih besar').optional()
-  ),
+  income: moneyString,
+  expense: moneyString,
   main_category: z.string().min(1, 'Kategori Besar diperlukan'),
   sub_category: z.string().optional(),
   description: z.string().optional(),
@@ -33,7 +35,10 @@ const cashFlowFormSchema = z.object({
   account_id: z.string().uuid().nullable().optional(),
   receipt_id: z.string().uuid().nullable().optional(),
   source_item_id: z.string().uuid().nullable().optional(),
-})
+}).refine(
+  (data) => (Number(data.income ?? '') > 0) !== (Number(data.expense ?? '') > 0),
+  { message: 'Isi salah satu: pemasukan atau pengeluaran.', path: ['income'] },
+)
 
 type CashFlowFormValues = z.infer<typeof cashFlowFormSchema>
 
@@ -47,6 +52,7 @@ export function CashFlowForm({
   const router = useRouter()
   const [loading, setLoading] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
+  const [amountInvalid, setAmountInvalid] = useState({ income: false, expense: false })
 
   const [defaultDate] = useState(() => {
     const now = new Date()
@@ -67,8 +73,8 @@ export function CashFlowForm({
     resolver: zodResolver(cashFlowFormSchema as any),
     defaultValues: {
       date: defaultDate,
-      income: undefined as any,
-      expense: undefined as any,
+      income: '',
+      expense: '',
       main_category: 'Kebutuhan (Needs)',
       sub_category: '',
       description: '',
@@ -83,8 +89,8 @@ export function CashFlowForm({
     if (initialData) {
       reset({
         date: initialData.date ? initialData.date.slice(0, 16) : new Date().toISOString().slice(0, 16),
-        income: initialData.income ? Number(initialData.income) : undefined,
-        expense: initialData.expense ? Number(initialData.expense) : undefined,
+        income: initialData.income ? String(initialData.income) : '',
+        expense: initialData.expense ? String(initialData.expense) : '',
         main_category: initialData.main_category,
         sub_category: initialData.sub_category || '',
         description: initialData.description || '',
@@ -96,14 +102,27 @@ export function CashFlowForm({
     }
   }, [initialData, reset])
 
+  const selectedAccountId = useWatch({ control, name: 'account_id' })
+  const selectedAccount = accounts.find((account) => account.id === selectedAccountId)
+  const selectedCurrency = selectedAccount?.currency ?? 'IDR'
+
   const onSubmit = async (data: CashFlowFormValues) => {
     setLoading(true)
     setServerError(null)
     try {
+      // Convert exact decimal strings only when the number round-trips.
+      const income = canonicalToNumber(data.income ?? '')
+      const expense = canonicalToNumber(data.expense ?? '')
+      if (income === null || expense === null) {
+        setServerError('Nominal terlalu presisi untuk disimpan.')
+        setLoading(false)
+        return
+      }
+
       const payload = {
         date: new Date(data.date).toISOString(),
-        income: data.income || 0,
-        expense: data.expense || 0,
+        income,
+        expense,
         main_category: data.main_category,
         sub_category: data.sub_category || '',
         description: data.description || '',
@@ -130,7 +149,7 @@ export function CashFlowForm({
       router.refresh()
       router.push('/')
     } catch (err) {
-      console.error(err)
+      logError('cash_flow_submit', err)
       setServerError('Terjadi kesalahan yang tidak terduga.')
     } finally {
       setLoading(false)
@@ -138,10 +157,10 @@ export function CashFlowForm({
   }
 
   return (
-    <Card className="shadow-sm border-slate-200 rounded-xl bg-white flex-1 overflow-hidden relative">
+    <Card className="shadow-sm border-slate-200 rounded-xl bg-card flex-1 overflow-hidden relative">
       <div className="absolute top-0 left-0 w-full h-1 bg-indigo-600"></div>
       <CardHeader className="border-b border-slate-100 pb-4">
-        <CardTitle className="text-lg font-bold text-slate-800">
+        <CardTitle className="text-lg font-bold text-foreground">
           {initialData ? 'Edit Arus Kas' : 'Entri Arus Kas Manual'}
         </CardTitle>
         <CardDescription>
@@ -163,7 +182,7 @@ export function CashFlowForm({
 
           <div className="space-y-5">
             <div className="space-y-2">
-              <Label htmlFor="date" className="text-xs font-bold text-slate-500 uppercase tracking-wider">Tanggal & Waktu</Label>
+              <Label htmlFor="date" className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Tanggal & Waktu</Label>
               <Input 
                 id="date"
                 type="datetime-local" 
@@ -177,11 +196,11 @@ export function CashFlowForm({
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="main_category" className="text-xs font-bold text-slate-500 uppercase tracking-wider">Kategori Besar</Label>
+                <Label htmlFor="main_category" className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Kategori Besar</Label>
                 <select 
                   id="main_category"
                   {...register('main_category')}
-                  className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600"
+                  className="h-11 w-full rounded-lg border border-slate-200 bg-card px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600"
                   aria-invalid={!!errors.main_category}
                   aria-describedby={errors.main_category ? 'main_category-error' : undefined}
                 >
@@ -194,7 +213,7 @@ export function CashFlowForm({
                 {errors.main_category && <p id="main_category-error" className="text-xs text-rose-500 font-semibold" role="alert">{errors.main_category.message}</p>}
               </div>
               <div className="space-y-2">
-                <Label htmlFor="sub_category" className="text-xs font-bold text-slate-500 uppercase tracking-wider">Sub Kategori</Label>
+                <Label htmlFor="sub_category" className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Sub Kategori</Label>
                 <Input 
                   id="sub_category"
                   type="text" 
@@ -206,7 +225,7 @@ export function CashFlowForm({
             </div>
             
             <div className="space-y-2">
-              <Label htmlFor="description" className="text-xs font-bold text-slate-500 uppercase tracking-wider">Deskripsi / Catatan</Label>
+              <Label htmlFor="description" className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Deskripsi / Catatan</Label>
               <Input 
                 id="description"
                 type="text" 
@@ -216,41 +235,51 @@ export function CashFlowForm({
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-4 p-4 bg-slate-50 rounded-xl border border-slate-200">
+            <div className="grid grid-cols-2 gap-4 p-4 bg-slate-50 dark:bg-muted rounded-xl border border-slate-200">
               <div className="space-y-2">
-                <Label htmlFor="income" className="text-xs font-bold text-emerald-600 uppercase tracking-wider flex items-center gap-1">
+                <Label htmlFor="income" className="text-xs font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider flex items-center gap-1">
                   <Plus className="w-3 h-3" aria-hidden="true" /> Arus Masuk (Income)
                 </Label>
-                <Input 
-                  id="income"
-                  type="number" 
-                  {...register('income')}
-                  className="h-11 rounded-lg border-emerald-200 font-mono focus-visible:ring-emerald-500" 
-                  placeholder="0"
-                  aria-invalid={!!errors.income}
-                  aria-describedby={errors.income ? 'income-error' : undefined}
+                <Controller
+                  name="income"
+                  control={control}
+                  render={({ field }) => (
+                    <MoneyInput
+                      id="income"
+                      value={field.value ?? ''}
+                      onValueChange={field.onChange}
+                      onBlur={field.onBlur}
+                      onErrorChange={(hasError) => setAmountInvalid((prev) => ({ ...prev, income: hasError }))}
+                      currency={selectedCurrency}
+                      error={errors.income?.message}
+                    />
+                  )}
                 />
-                {errors.income && <p id="income-error" className="text-[11px] text-rose-500 font-semibold" role="alert">{errors.income.message}</p>}
               </div>
               <div className="space-y-2">
-                <Label htmlFor="expense" className="text-xs font-bold text-rose-600 uppercase tracking-wider flex items-center gap-1">
+                <Label htmlFor="expense" className="text-xs font-bold text-rose-700 dark:text-rose-400 uppercase tracking-wider flex items-center gap-1">
                   <Minus className="w-3 h-3" aria-hidden="true" /> Arus Keluar (Expense)
                 </Label>
-                <Input 
-                  id="expense"
-                  type="number" 
-                  {...register('expense')}
-                  className="h-11 rounded-lg border-rose-200 font-mono focus-visible:ring-rose-500" 
-                  placeholder="0"
-                  aria-invalid={!!errors.expense}
-                  aria-describedby={errors.expense ? 'expense-error' : undefined}
+                <Controller
+                  name="expense"
+                  control={control}
+                  render={({ field }) => (
+                    <MoneyInput
+                      id="expense"
+                      value={field.value ?? ''}
+                      onValueChange={field.onChange}
+                      onBlur={field.onBlur}
+                      onErrorChange={(hasError) => setAmountInvalid((prev) => ({ ...prev, expense: hasError }))}
+                      currency={selectedCurrency}
+                      error={errors.expense?.message}
+                    />
+                  )}
                 />
-                {errors.expense && <p id="expense-error" className="text-[11px] text-rose-500 font-semibold" role="alert">{errors.expense.message}</p>}
               </div>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="account_id" className="text-xs font-bold text-slate-500 uppercase tracking-wider">Akun</Label>
+              <Label htmlFor="account_id" className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Akun</Label>
               <Controller
                 name="account_id"
                 control={control}
@@ -264,7 +293,7 @@ export function CashFlowForm({
                       const account = accounts.find((item) => item.id === accountId)
                       if (account) setValue('payment_method', account.display_name)
                     }}
-                    className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600"
+                    className="h-11 w-full rounded-lg border border-slate-200 bg-card px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600"
                   >
                     <option value="">Tanpa akun (legacy)</option>
                     {initialData?.account_id && !accounts.some((account) => account.id === initialData.account_id) && (
@@ -287,11 +316,11 @@ export function CashFlowForm({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="payment_method" className="text-xs font-bold text-slate-500 uppercase tracking-wider">Metode Pembayaran / Sumber Dana</Label>
+              <Label htmlFor="payment_method" className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Metode Pembayaran / Sumber Dana</Label>
               <select 
                 id="payment_method"
                 {...register('payment_method')}
-                className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600"
+                className="h-11 w-full rounded-lg border border-slate-200 bg-card px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600"
               >
                 {initialData?.payment_method && !accounts.some((account) => account.display_name === initialData.payment_method) && (
                   <option value={initialData.payment_method}>{initialData.payment_method} (legacy)</option>
@@ -307,12 +336,12 @@ export function CashFlowForm({
 
             {/* Relasi dengan dokumen pendukung */}
             <div className="pt-4 border-t border-slate-100 space-y-4">
-              <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Dokumen Pendukung (Opsional)</h3>
+              <h2 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Dokumen Pendukung (Opsional)</h2>
               
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <Label className="text-xs font-semibold text-slate-700 flex items-center gap-1">
-                    <Receipt className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+                  <Label className="text-xs font-semibold text-foreground flex items-center gap-1">
+                    <Receipt className="w-3.5 h-3.5 text-muted-foreground" aria-hidden="true" />
                     Kaitkan dengan Resit
                   </Label>
                   <Controller
@@ -332,11 +361,11 @@ export function CashFlowForm({
                                 setValue('date', localDate.toISOString().slice(0, 16))
                               }
                             } catch (e) {
-                              console.error('Invalid date format', e)
+                              logError('cash_flow_statement_date', e)
                             }
                           }
                           if (!getValues('description')) setValue('description', item.store_name)
-                          if (!getValues('expense') && !getValues('income')) setValue('expense', item.total_price)
+                          if (!getValues('expense') && !getValues('income')) setValue('expense', String(item.total_price))
                         }}
                       />
                     )}
@@ -344,8 +373,8 @@ export function CashFlowForm({
                 </div>
 
                 <div className="space-y-2">
-                  <Label className="text-xs font-semibold text-slate-700 flex items-center gap-1">
-                    <LinkIcon className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+                  <Label className="text-xs font-semibold text-foreground flex items-center gap-1">
+                    <LinkIcon className="w-3.5 h-3.5 text-muted-foreground" aria-hidden="true" />
                     Kaitkan dengan Mutasi Bank
                   </Label>
                   <Controller
@@ -365,13 +394,13 @@ export function CashFlowForm({
                                 setValue('date', localDate.toISOString().slice(0, 16))
                               }
                             } catch (e) {
-                              console.error('Invalid date format', e)
+                              logError('cash_flow_statement_date', e)
                             }
                           }
                           if (!getValues('description')) setValue('description', item.description)
                           if (!getValues('expense') && !getValues('income')) {
-                            if (item.type === 'income') setValue('income', item.amount)
-                            else setValue('expense', item.amount)
+                            if (item.type === 'income') setValue('income', String(item.amount))
+                            else setValue('expense', String(item.amount))
                           }
                         }}
                       />
@@ -386,7 +415,7 @@ export function CashFlowForm({
             <Button type="button" variant="outline" onClick={() => router.push('/')} className="flex-1 h-11 rounded-lg font-bold" aria-label="Batal dan kembali ke dashboard">
               Batal
             </Button>
-            <Button type="submit" data-testid="submit-cashflow-btn" disabled={loading} className="flex-1 h-11 rounded-lg font-bold bg-indigo-600 hover:bg-indigo-700 text-white">
+            <Button type="submit" data-testid="submit-cashflow-btn" disabled={loading || amountInvalid.income || amountInvalid.expense} className="flex-1 h-11 rounded-lg font-bold bg-indigo-600 hover:bg-indigo-700 text-white">
               {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {initialData ? 'Simpan Perubahan' : 'Simpan Arus Kas'}
             </Button>

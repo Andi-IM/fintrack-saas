@@ -22,14 +22,14 @@ export function DashboardInvestmentCard({ overview }: DashboardInvestmentCardPro
               <PieChart className="w-3.5 h-3.5 text-indigo-300" />
               <span>Fitur Baru FinTrack</span>
             </div>
-            <h3 className="text-lg font-bold tracking-tight text-white">Portofolio Investasi Mandiri</h3>
+            <h2 className="text-lg font-bold tracking-tight text-white">Portofolio Investasi Mandiri</h2>
             <p className="text-sm text-indigo-200/90 leading-relaxed">
               Catat dan pantau aset saham (IDX), reksa dana, kripto, dan emas dalam satu dashboard terintegrasi tanpa popup yang mengganggu.
             </p>
           </div>
           <Link
             href="/investments"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-indigo-900 font-bold text-sm shadow-lg shadow-black/10 hover:bg-indigo-50 transition-all active:scale-95 shrink-0"
+            className="inline-flex min-h-11 items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-indigo-900 font-bold text-sm shadow-lg shadow-black/10 hover:bg-indigo-50 transition-all active:scale-95 shrink-0"
           >
             <span>Buka Investasi</span>
             <ArrowRight className="w-4 h-4" />
@@ -53,7 +53,7 @@ export function DashboardInvestmentCard({ overview }: DashboardInvestmentCardPro
               <Wallet className="w-4 h-4" />
             </span>
             <span className="text-xs font-bold uppercase tracking-wider text-indigo-300">Portofolio Investasi</span>
-            <span className="text-xs text-slate-400">· {accounts.length} Akun Terhubung</span>
+            <span className="text-xs text-muted-foreground">· {accounts.length} Akun Terhubung</span>
           </div>
 
           <div className="flex items-baseline gap-3 flex-wrap">
@@ -88,7 +88,7 @@ export function DashboardInvestmentCard({ overview }: DashboardInvestmentCardPro
                   className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-xs backdrop-blur-sm"
                 >
                   <span className="font-bold text-slate-200">{h.symbol}</span>
-                  <span className="ml-1.5 text-slate-400">{formatCurrency(h.marketValue)}</span>
+                  <span className="ml-1.5 text-muted-foreground">{formatCurrency(h.marketValue)}</span>
                 </div>
               ))}
             </div>
@@ -96,7 +96,7 @@ export function DashboardInvestmentCard({ overview }: DashboardInvestmentCardPro
 
           <Link
             href="/investments"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm shadow-md shadow-indigo-600/30 transition-all hover:scale-[1.02] active:scale-[0.98] shrink-0"
+            className="inline-flex min-h-11 items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm shadow-md shadow-indigo-600/30 transition-all hover:scale-[1.02] active:scale-[0.98] shrink-0"
           >
             <span>Buka Fitur Investasi</span>
             <ArrowRight className="w-4 h-4" />

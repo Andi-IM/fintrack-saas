@@ -13,6 +13,7 @@ import { setStatementRepository } from '@/lib/repositories/statements'
 import { Account, AccountRepository, StatementRepository } from '@/lib/repositories/types'
 import { setAccountRepository } from '@/lib/repositories/accounts'
 import { Tables } from '@/lib/database.types'
+import { IDEMPOTENCY_CONFLICT_ERROR } from '@/lib/repositories/scan-idempotency'
 
 describe('statements server actions', () => {
   let mockRepo: StatementRepository
@@ -118,6 +119,18 @@ describe('statements server actions', () => {
       expect(result.success).toBe(false)
       expect((result as any).error).toBe('Failed to fetch bank statements')
     })
+
+    it('falls back to bank_name label when fetching accounts fails', async () => {
+      mockRepo.findAllWithItems = vi.fn().mockResolvedValue([
+        { id: '1', account_id: bsiAccount.id, bank_name: 'BSI' } as any,
+      ])
+      mockAccountRepo.findAll = vi.fn().mockRejectedValue(new Error('db down'))
+
+      const result = await getGroupedBankStatements()
+      expect(result.success).toBe(true)
+      expect(Object.keys((result as any).data)).toEqual(['BSI'])
+      expect((result as any).data['BSI']).toHaveLength(1)
+    })
   })
 
   describe('getFileUrl', () => {
@@ -151,7 +164,9 @@ describe('statements server actions', () => {
   })
 
   describe('saveBankStatement', () => {
+    const REQUEST_ID = '11111111-1111-4111-8111-111111111111'
     const validSave = {
+      requestId: REQUEST_ID,
       accountId: '11111111-1111-4111-8111-111111111111',
       bankName: 'BCA',
       statementPeriod: 'Jun 2026',
@@ -165,6 +180,7 @@ describe('statements server actions', () => {
 
     it('returns validation failure when schema parsed fails', async () => {
       const result = await saveBankStatement({
+        requestId: REQUEST_ID,
         accountId: '11111111-1111-4111-8111-111111111111',
         bankName: '',
         statementPeriod: '',
@@ -180,7 +196,7 @@ describe('statements server actions', () => {
 
     it('saves statement successfully when no existing statements exist', async () => {
       mockRepo.checkExistingForAccount = vi.fn().mockResolvedValue([])
-      mockRepo.save = vi.fn().mockResolvedValue({ id: 'stmt-new' })
+      mockRepo.save = vi.fn().mockResolvedValue({ id: 'stmt-new', replacedFilePaths: [] })
 
       const result = await saveBankStatement(validSave)
       expect(result.success).toBe(true)
@@ -206,7 +222,7 @@ describe('statements server actions', () => {
       ])
       mockRepo.delete = vi.fn().mockResolvedValue(undefined)
       mockRepo.removeFile = vi.fn().mockResolvedValue(undefined)
-      mockRepo.save = vi.fn().mockResolvedValue({ id: 'stmt-new' })
+      mockRepo.save = vi.fn().mockResolvedValue({ id: 'stmt-new', replacedFilePaths: ['old_file.pdf'] })
 
       const supersetSave = {
         ...validSave,
@@ -215,14 +231,89 @@ describe('statements server actions', () => {
 
       const result = await saveBankStatement(supersetSave)
       expect(result.success).toBe(true)
-      expect(mockRepo.delete).toHaveBeenCalledWith('existing', 'old_file.pdf')
+      // The covered rows are deleted atomically inside the save RPC; the RPC reports
+      // the files left unreferenced, and those are removed only after the commit.
+      expect(mockRepo.delete).not.toHaveBeenCalled()
+      expect(mockRepo.save).toHaveBeenCalledWith(expect.objectContaining({
+        requestId: REQUEST_ID,
+        coverage: { start: '2026-05-01', end: '2026-07-01' },
+      }))
       expect(mockRepo.removeFile).toHaveBeenCalledWith('old_file.pdf')
     })
 
-    it('blocks overlap periods', async () => {
+    it('still succeeds when removing the replaced statement file fails', async () => {
+      mockRepo.checkExistingForAccount = vi.fn().mockResolvedValue([
+        { id: 'existing', statement_period: 'Jun 2026', file_path: 'old_file.pdf' } as any,
+      ])
+      mockRepo.removeFile = vi.fn().mockRejectedValue(new Error('storage down'))
+      mockRepo.save = vi.fn().mockResolvedValue({ id: 'stmt-new', replacedFilePaths: ['old_file.pdf'] })
+
+      const result = await saveBankStatement({
+        ...validSave,
+        statementPeriod: 'May 2026 - Jul 2026',
+      })
+      expect(result.success).toBe(true)
+      expect((result as any).data?.statementId).toBe('stmt-new')
+      expect(mockRepo.removeFile).toHaveBeenCalledWith('old_file.pdf')
+    })
+
+    it('keeps the replaced statement file when the atomic save fails', async () => {
+      mockRepo.checkExistingForAccount = vi.fn().mockResolvedValue([
+        { id: 'existing', statement_period: 'Jun 2026', file_path: 'old_file.pdf' } as any,
+      ])
+      mockRepo.removeFile = vi.fn().mockResolvedValue(undefined)
+      mockRepo.save = vi.fn().mockRejectedValue(new Error('RPC failed'))
+
+      const result = await saveBankStatement({
+        ...validSave,
+        statementPeriod: 'May 2026 - Jul 2026',
+      })
+      expect(result.success).toBe(false)
+      expect(mockRepo.removeFile).not.toHaveBeenCalled()
+    })
+
+    it('sends a same-requestId retry to the repository so the RPC fingerprint decides replay', async () => {
+      mockRepo.checkExistingForAccount = vi.fn().mockResolvedValue([
+        {
+          id: 'stmt-prior',
+          statement_period: '2026-06-01',
+          file_path: 'prior.pdf',
+          request_id: REQUEST_ID,
+        } as any,
+      ])
+      mockRepo.save = vi.fn().mockResolvedValue({ id: 'stmt-prior', replacedFilePaths: [] })
+
+      const result = await saveBankStatement(validSave)
+      expect(result.success).toBe(true)
+      expect((result as any).data?.statementId).toBe('stmt-prior')
+      expect(mockRepo.save).toHaveBeenCalledTimes(1)
+    })
+
+    it('reports a conflict when a same-requestId retry carries a different payload', async () => {
+      mockRepo.checkExistingForAccount = vi.fn().mockResolvedValue([
+        {
+          id: 'stmt-prior',
+          statement_period: '2026-06-01',
+          file_path: 'prior.pdf',
+          request_id: REQUEST_ID,
+        } as any,
+      ])
+      mockRepo.save = vi.fn().mockRejectedValue(new Error(IDEMPOTENCY_CONFLICT_ERROR))
+
+      const result = await saveBankStatement({
+        ...validSave,
+        items: [{ ...validSave.items[0], amount: 1 }],
+      })
+      expect(result.success).toBe(false)
+      expect((result as any).error).toBe(IDEMPOTENCY_CONFLICT_ERROR)
+      expect(mockRepo.save).toHaveBeenCalledTimes(1)
+    })
+
+    it('passes the coverage range of an overlapping period to the RPC', async () => {
       mockRepo.checkExistingForAccount = vi.fn().mockResolvedValue([
         { id: 'existing', statement_period: 'May 2026 - Jun 2026', file_path: 'file.pdf' } as any,
       ])
+      mockRepo.save = vi.fn().mockResolvedValue({ id: 'stmt-new', replacedFilePaths: [] })
 
       const overlapSave = {
         ...validSave,
@@ -230,8 +321,10 @@ describe('statements server actions', () => {
       }
 
       const result = await saveBankStatement(overlapSave)
-      expect(result.success).toBe(false)
-      expect((result as any).error).toContain('tumpang tindih dengan laporan periode')
+      expect(result.success).toBe(true)
+      expect(mockRepo.save).toHaveBeenCalledWith(expect.objectContaining({
+        coverage: { start: '2026-06-01', end: '2026-07-01' },
+      }))
     })
 
     it('rejects unparseable statement periods before saving', async () => {
@@ -639,10 +732,11 @@ describe('statements server actions', () => {
     })
 
     it('saves a statement against a selected bank account', async () => {
-      mockRepo.save = vi.fn().mockResolvedValue({ id: 'stmt-new' })
+      mockRepo.save = vi.fn().mockResolvedValue({ id: 'stmt-new', replacedFilePaths: [] })
       const file = new File(['statement'], 'statement.pdf', { type: 'application/pdf' })
 
       const result = await saveBankStatement({
+        requestId: '11111111-1111-4111-8111-111111111111',
         accountId: bsiAccount.id,
         bankName: 'BSI',
         statementPeriod: '2026-12-01',

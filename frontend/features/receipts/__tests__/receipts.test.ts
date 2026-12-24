@@ -13,7 +13,7 @@ import {
   updateReceipt,
   SaveReceiptInput,
 } from '@/features/receipts/actions/receipts'
-import { buildReceiptStoragePath, setReceiptRepository, ReceiptRepository } from '@/lib/repositories/receipts'
+import { setReceiptRepository, ReceiptRepository } from '@/lib/repositories/receipts'
 import { Tables } from '@/lib/database.types'
 
 describe('receipts server actions', () => {
@@ -38,7 +38,9 @@ describe('receipts server actions', () => {
   })
 
   describe('saveReceipt', () => {
+    const REQUEST_ID = '11111111-1111-4111-8111-111111111111'
     const validInput: SaveReceiptInput = {
+      requestId: REQUEST_ID,
       storeName: 'Warung Makan',
       date: '2026-06-19',
       totalPrice: 50000,
@@ -61,6 +63,17 @@ describe('receipts server actions', () => {
       expect((result as any).error).toBe('Validation failed')
     })
 
+    it('rejects a missing or malformed requestId before touching the repository', async () => {
+      const missing = await saveReceipt({ ...validInput, requestId: undefined })
+      expect(missing.success).toBe(false)
+      expect((missing as any).error).toBe('Validation failed')
+      expect((missing as any).fieldErrors.requestId).toBeDefined()
+
+      const malformed = await saveReceipt({ ...validInput, requestId: 'not-a-uuid' })
+      expect(malformed.success).toBe(false)
+      expect(mockRepo.save).not.toHaveBeenCalled()
+    })
+
     it('saves receipt successfully with items', async () => {
       const receipt = { id: 'rec-1', ...validInput, type: 'shopping' } as unknown as Tables<'receipts'>
       mockRepo.save = vi.fn().mockResolvedValue(receipt)
@@ -75,6 +88,7 @@ describe('receipts server actions', () => {
       expect(mockRepo.save).toHaveBeenCalledTimes(1)
       expect(mockRepo.save).toHaveBeenCalledWith(expect.objectContaining({
         userId: 'user-1',
+        requestId: REQUEST_ID,
       }))
     })
 
@@ -269,40 +283,3 @@ describe('receipts server actions', () => {
   })
 })
 
-describe('buildReceiptStoragePath', () => {
-  it('prefixes receipt files with the authenticated user id for storage RLS', () => {
-    const path = buildReceiptStoragePath({
-      userId: 'user-1',
-      storeName: 'Warung Makan',
-      originalName: 'receipt.JPG',
-      timestamp: 123,
-      randomSuffix: 'abc1234',
-    })
-
-    expect(path).toBe('user-1/warung-makan/123-abc1234.jpg')
-  })
-
-  it('uses a fallback folder when store name has no path-safe characters', () => {
-    const path = buildReceiptStoragePath({
-      userId: 'user-1',
-      storeName: '!!!',
-      originalName: 'receipt',
-      timestamp: 123,
-      randomSuffix: 'abc1234',
-    })
-
-    expect(path).toBe('user-1/receipt/123-abc1234.jpg')
-  })
-
-  it('falls back to jpg when the original file name ends with a dot', () => {
-    const path = buildReceiptStoragePath({
-      userId: 'user-1',
-      storeName: 'Warung Makan',
-      originalName: 'receipt.',
-      timestamp: 123,
-      randomSuffix: 'abc1234',
-    })
-
-    expect(path).toBe('user-1/warung-makan/123-abc1234.jpg')
-  })
-})

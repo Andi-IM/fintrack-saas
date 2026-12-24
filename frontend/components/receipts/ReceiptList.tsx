@@ -18,6 +18,7 @@ import {
   ChevronRight
 } from 'lucide-react'
 const ReceiptEditDialog = lazy(() => import('./ReceiptEditDialog').then(m => ({ default: m.ReceiptEditDialog })))
+import { toast } from 'sonner'
 import { Card, CardContent } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Button } from "@/components/ui/button"
@@ -144,7 +145,7 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
         }
         router.refresh()
       } else {
-        alert(`Gagal menghapus struk: ${res.error}`)
+        toast.error('Gagal menghapus struk. Coba lagi.')
       }
     })
   }
@@ -152,9 +153,9 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
   return (
     <div className="space-y-6">
       {/* Filters & Actions */}
-      <div className="flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
+      <div className="flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center bg-card p-4 rounded-2xl border border-slate-100 shadow-sm">
         <div className="relative w-full sm:max-w-xs">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
 <Input
            placeholder="Cari toko, bank, atau alamat..."
            value={searchQuery}
@@ -197,7 +198,7 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
       {/* Receipts List */}
       {filteredReceipts.length === 0 ? (
         <Card className="border-dashed border-2">
-          <CardContent className="h-48 flex flex-col justify-center items-center text-slate-500 space-y-2">
+          <CardContent className="h-48 flex flex-col justify-center items-center text-muted-foreground space-y-2">
             <FileText className="w-12 h-12 stroke-[1.5]" />
             <p className="text-sm" data-testid="empty-receipt-state">Tidak ada struk yang ditemukan.</p>
           </CardContent>
@@ -215,8 +216,8 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
                 <CardContent className="p-4 space-y-3">
                   <div className="flex justify-between items-start">
                     <div>
-                      <h4 className="font-bold text-slate-800 text-sm line-clamp-1">{receipt.store_name}</h4>
-                      <p className="text-[11px] text-slate-400 mt-0.5">
+                      <h2 className="font-bold text-foreground text-sm line-clamp-1">{receipt.store_name}</h2>
+                      <p className="text-[11px] text-muted-foreground mt-0.5">
                         {format(new Date(receipt.date), 'dd MMM yyyy, HH:mm')}
                       </p>
                     </div>
@@ -230,7 +231,7 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
                   </div>
 
                   {receipt.store_address && (
-                    <p className="text-xs text-slate-500 flex items-center gap-1 line-clamp-1">
+                    <p className="text-xs text-muted-foreground flex items-center gap-1 line-clamp-1">
                       <MapPin className="w-3.5 h-3.5 flex-shrink-0" />
                       {receipt.store_address}
                     </p>
@@ -238,7 +239,7 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
 
                   <div className="flex justify-between items-center pt-2 border-t border-slate-100">
                     <div>
-                      <p className="text-[10px] text-slate-400">Total Nominal</p>
+                      <p className="text-[10px] text-muted-foreground">Total Nominal</p>
                       <p className="font-bold text-indigo-700 text-sm font-mono">
                         {formatCurrency(Number(receipt.total_price))}
                       </p>
@@ -273,7 +274,7 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
                             size="icon-sm"
                             disabled={isPending}
                             onClick={(e) => handleDelete(receipt.id, e)}
-                            className="text-rose-700 hover:text-rose-800 hover:bg-rose-50"
+                            className="text-rose-700 hover:text-rose-800 hover:bg-rose-50 dark:text-rose-400 dark:hover:text-rose-300 dark:hover:bg-rose-950/40"
                             aria-label={`Hapus ${receipt.store_name}`}
                           >
                             <Trash2 className="w-4 h-4" />
@@ -286,7 +287,7 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
           </div>
 
           {/* Desktop View (Table) */}
-          <div className="hidden md:block bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+          <div className="hidden md:block bg-card rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
@@ -302,13 +303,13 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
                 {paginatedReceipts.map((receipt) => (
                   <TableRow
                     key={receipt.id}
-                    className="cursor-pointer hover:bg-slate-100 transition-colors"
+                    className="cursor-pointer hover:bg-slate-100 dark:hover:bg-muted transition-colors"
                     onClick={() => handleSelectReceipt(receipt)}
                   >
-                    <TableCell className="font-medium text-slate-600 text-xs">
+                    <TableCell className="font-medium text-muted-foreground text-xs">
                       {format(new Date(receipt.date), 'dd MMM yyyy, HH:mm')}
                     </TableCell>
-                    <TableCell className="font-bold text-slate-800 text-sm">
+                    <TableCell className="font-bold text-foreground text-sm">
                       {receipt.store_name}
                     </TableCell>
                     <TableCell>
@@ -320,10 +321,10 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
                         {receipt.type === 'atm' ? 'ATM' : 'Shopping'}
                       </span>
                     </TableCell>
-                    <TableCell className="text-xs text-slate-500 max-w-[200px] truncate">
+                    <TableCell className="text-xs text-muted-foreground max-w-[200px] truncate">
                       {receipt.store_address || '-'}
                     </TableCell>
-                    <TableCell className="text-right font-bold text-slate-900 font-mono text-sm">
+                    <TableCell className="text-right font-bold text-foreground font-mono text-sm">
                       {formatCurrency(Number(receipt.total_price))}
                     </TableCell>
                     <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
@@ -371,18 +372,18 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
 
       {/* Pagination Controls */}
       {totalItems > 0 && (
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 px-6 py-4 bg-white border border-slate-100 rounded-2xl shadow-sm">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 px-6 py-4 bg-card border border-slate-100 rounded-2xl shadow-sm">
           {/* Items Summary Info */}
-          <div className="text-xs text-slate-500 font-medium order-2 sm:order-1">
-            Menampilkan <span className="font-bold text-slate-800">{startIndex + 1}</span>–
-            <span className="font-bold text-slate-800">{Math.min(startIndex + limit, totalItems)}</span> dari{' '}
-            <span className="font-bold text-slate-800">{totalItems}</span> struk
+          <div className="text-xs text-muted-foreground font-medium order-2 sm:order-1">
+            Menampilkan <span className="font-bold text-foreground">{startIndex + 1}</span>–
+            <span className="font-bold text-foreground">{Math.min(startIndex + limit, totalItems)}</span> dari{' '}
+            <span className="font-bold text-foreground">{totalItems}</span> struk
           </div>
 
           {/* Controls Button Row */}
           <div className="flex items-center gap-4 order-1 sm:order-2">
             {/* Page Size Selector */}
-            <div className="flex items-center gap-1.5 text-xs text-slate-500">
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <span>Tampilkan:</span>
               <select
                 value={String(limit)}
@@ -391,7 +392,7 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
                   setCurrentPage(1)
                 }}
                 aria-label="Jumlah struk per halaman"
-                className="h-8 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-xs font-bold text-slate-700 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
+                className="h-11 lg:h-8 rounded-md border border-slate-200 bg-card px-2 py-0.5 text-xs font-bold text-foreground focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
               >
                 <option value="10">10</option>
                 <option value="15">15</option>
@@ -410,7 +411,7 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
                 onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
                 disabled={validPage === 1}
                 aria-label="Halaman sebelumnya"
-                className="h-8 w-8 text-slate-500 border-slate-200 disabled:opacity-40 disabled:hover:bg-transparent"
+                className="h-11 w-11 lg:h-8 lg:w-8 text-muted-foreground border-slate-200 disabled:opacity-40 disabled:hover:bg-transparent"
               >
                 <ChevronLeft className="w-4 h-4" aria-hidden="true" />
               </Button>
@@ -419,7 +420,7 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
               {pageNumbers.map((p, idx) => {
                 if (p === '...') {
                   return (
-                    <span key={`ellipse-${idx}`} className="px-2 text-slate-400 text-xs font-bold">
+                    <span key={`ellipse-${idx}`} className="px-2 text-muted-foreground text-xs font-bold">
                       ...
                     </span>
                   )
@@ -433,10 +434,10 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
                     aria-label={`Halaman ${pageNum}`}
                     aria-current={validPage === pageNum ? 'page' : undefined}
                     className={cn(
-                      "h-8 w-8 text-xs font-bold transition-all",
+                      "h-11 w-11 lg:h-8 lg:w-8 text-xs font-bold transition-all",
                       validPage === pageNum
                         ? "bg-indigo-600 hover:bg-indigo-700 text-white border-transparent shadow-sm"
-                        : "text-slate-600 border-slate-200 hover:bg-slate-50"
+                        : "text-muted-foreground border-slate-200 hover:bg-slate-50 dark:hover:bg-muted"
                     )}
                   >
                     {pageNum}
@@ -451,7 +452,7 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
                 onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
                 disabled={validPage === totalPages}
                 aria-label="Halaman berikutnya"
-                className="h-8 w-8 text-slate-500 border-slate-200 disabled:opacity-40 disabled:hover:bg-transparent"
+                className="h-11 w-11 lg:h-8 lg:w-8 text-muted-foreground border-slate-200 disabled:opacity-40 disabled:hover:bg-transparent"
               >
                 <ChevronRight className="w-4 h-4" aria-hidden="true" />
               </Button>
@@ -463,7 +464,7 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
       {/* Details Modal */}
       <Dialog open={selectedReceipt !== null} onOpenChange={(open) => !open && handleCloseModal()}>
         <DialogContent 
-          className="max-w-md md:max-w-lg p-0 overflow-hidden bg-slate-50 rounded-3xl border border-slate-200 shadow-2xl"
+          className="max-w-md md:max-w-lg p-0 overflow-hidden bg-slate-50 dark:bg-muted rounded-3xl border border-slate-200 shadow-2xl"
           aria-describedby={undefined}
         >
           {selectedReceipt && (
@@ -478,7 +479,7 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
                 </div>
                 
                 <DialogTitle asChild>
-                  <h3 className="text-xl font-bold leading-tight line-clamp-2">{selectedReceipt.store_name}</h3>
+                  <h2 className="text-xl font-bold leading-tight line-clamp-2">{selectedReceipt.store_name}</h2>
                 </DialogTitle>
                 
                 <p className="text-xs text-indigo-200 mt-2 flex items-center gap-1.5">
@@ -499,10 +500,10 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
                 {/* Receipt Image / File Preview */}
                 {selectedReceipt.file_path && (
                   <div className="space-y-2">
-                    <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider px-1">Berkas Struk</h4>
-                    <div className="bg-white p-3 rounded-2xl border border-slate-100 shadow-sm flex flex-col items-center justify-center min-h-24">
+                    <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider px-1">Berkas Struk</h3>
+                    <div className="bg-card p-3 rounded-2xl border border-slate-100 shadow-sm flex flex-col items-center justify-center min-h-24">
                       {loadingUrl ? (
-                        <div className="h-24 flex flex-col items-center justify-center text-slate-400 text-xs gap-2">
+                        <div className="h-24 flex flex-col items-center justify-center text-muted-foreground text-xs gap-2">
                           <span className="animate-spin rounded-full h-5 w-5 border-2 border-indigo-600 border-t-transparent"></span>
                           <span>Memuat berkas...</span>
                         </div>
@@ -518,45 +519,47 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
                             Buka Berkas PDF Struk
                           </a>
                         ) : (
-                          <div 
+                          <button
+                            type="button"
                             onClick={() => setIsZoomed(true)}
-                            className="relative group w-full h-64 overflow-hidden rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-center cursor-pointer"
+                            aria-label={`Perbesar gambar struk ${selectedReceipt.store_name}`}
+                            className="relative group w-full h-64 overflow-hidden rounded-xl bg-muted border border-border flex items-center justify-center cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                           >
-                            <Image 
-                              src={receiptFileUrl} 
-                              alt="Struk Fisik" 
+                            <Image
+                              src={receiptFileUrl}
+                              alt={`Struk ${selectedReceipt.store_name}`}
                               fill
                               sizes="(max-width: 768px) 100vw, 500px"
                               className="object-contain rounded-xl transition-all duration-300 group-hover:scale-[1.02]"
                               loading="lazy"
                               unoptimized
                             />
-                            <div className="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex flex-col items-center justify-center gap-1.5 text-white">
-                              <div className="bg-white/20 p-2 rounded-full backdrop-blur-md border border-white/20 shadow-lg">
-                                <Maximize2 className="w-5 h-5 text-white" />
-                              </div>
-                              <span className="text-[11px] font-semibold tracking-wide">Klik untuk memperbesar</span>
-                            </div>
-                          </div>
+                            <span className="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-200 flex flex-col items-center justify-center gap-1.5 text-white">
+                              <span className="bg-white/20 p-2 rounded-full backdrop-blur-md border border-white/20 shadow-lg">
+                                <Maximize2 className="w-5 h-5 text-white" aria-hidden="true" />
+                              </span>
+                              <span className="text-[11px] font-semibold tracking-wide">Perbesar gambar</span>
+                            </span>
+                          </button>
                         )
                       ) : (
-                        <p className="text-xs text-slate-400 py-4">Gagal memuat berkas struk.</p>
+                        <p className="text-xs text-muted-foreground py-4">Gagal memuat berkas struk.</p>
                       )}
                     </div>
                   </div>
                 )}
 
                 {/* Reconciliation & Reference Info */}
-                <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm space-y-3">
+                <div className="bg-card p-4 rounded-2xl border border-slate-100 shadow-sm space-y-3">
                   <div className="flex justify-between items-center text-xs">
                     <div>
-                      <p className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Nomor Referensi</p>
-                      <p className="font-bold text-slate-800 mt-0.5 font-mono">
+                      <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold">Nomor Referensi</p>
+                      <p className="font-bold text-foreground mt-0.5 font-mono">
                         {selectedReceipt.bank_statement_item_id || '-'}
                       </p>
                     </div>
                     <div>
-                      <p className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold text-right">Status Rekonsiliasi</p>
+                      <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold text-right">Status Rekonsiliasi</p>
                       <div className="mt-1 text-right">
                         {selectedReceipt.bank_statement_items ? (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-100">
@@ -564,7 +567,7 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
                             Terkonsiliasi
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-50 text-slate-500 border border-slate-100">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-50 dark:bg-muted text-muted-foreground border border-slate-100">
                             Belum Terkait
                           </span>
                         )}
@@ -574,38 +577,38 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
 
                   {/* Linked Bank Statement Item Details */}
                   {selectedReceipt.bank_statement_items && (
-                    <div className="bg-slate-50 p-3 rounded-xl border border-slate-100 text-xs space-y-2 mt-2">
-                      <p className="font-bold text-slate-700 flex items-center gap-1">
+                    <div className="bg-slate-50 dark:bg-muted p-3 rounded-xl border border-slate-100 text-xs space-y-2 mt-2">
+                      <p className="font-bold text-foreground flex items-center gap-1">
                         <CreditCard className="w-3.5 h-3.5 text-indigo-500" />
                         Transaksi Bank Terkait
                       </p>
                       <div className="grid grid-cols-2 gap-y-1.5 text-[11px]">
                         <div>
-                          <span className="text-slate-400">Bank:</span>
-                          <p className="font-semibold text-slate-700">
+                          <span className="text-muted-foreground">Bank:</span>
+                          <p className="font-semibold text-foreground">
                             {selectedReceipt.bank_statement_items.bank_statements?.bank_name || 'Unknown Bank'}
                           </p>
                         </div>
                         <div>
-                          <span className="text-slate-400">Tanggal Mutasi:</span>
-                          <p className="font-semibold text-slate-700 font-mono">
+                          <span className="text-muted-foreground">Tanggal Mutasi:</span>
+                          <p className="font-semibold text-foreground font-mono">
                             {format(new Date(selectedReceipt.bank_statement_items.date), 'dd MMM yyyy')}
                           </p>
                         </div>
                         <div className="col-span-2">
-                          <span className="text-slate-400">Deskripsi:</span>
-                          <p className="font-semibold text-slate-700 line-clamp-2 leading-tight">
+                          <span className="text-muted-foreground">Deskripsi:</span>
+                          <p className="font-semibold text-foreground line-clamp-2 leading-tight">
                             {selectedReceipt.bank_statement_items.description}
                           </p>
                         </div>
                         <div>
-                          <span className="text-slate-400">Nominal Mutasi:</span>
-                          <p className="font-bold text-slate-800 font-mono">
+                          <span className="text-muted-foreground">Nominal Mutasi:</span>
+                          <p className="font-bold text-foreground font-mono">
                             {formatCurrency(Number(selectedReceipt.bank_statement_items.amount))}
                           </p>
                         </div>
                         <div>
-                          <span className="text-slate-400">Jenis Mutasi:</span>
+                          <span className="text-muted-foreground">Jenis Mutasi:</span>
                           <span className={cn("inline-block px-1.5 py-0.2 rounded text-[9px] font-bold uppercase",
                             selectedReceipt.bank_statement_items.type === 'income'
                               ? 'bg-emerald-50 text-emerald-700 border border-emerald-100'
@@ -622,32 +625,32 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
                 {selectedReceipt.type === 'shopping' ? (
                   <>
                     {/* Shopping Metadata */}
-                    <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm grid grid-cols-2 gap-4 text-xs">
+                    <div className="bg-card p-4 rounded-2xl border border-slate-100 shadow-sm grid grid-cols-2 gap-4 text-xs">
                       <div>
-                        <p className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Metode Pembayaran</p>
-                        <p className="font-bold text-slate-700 mt-0.5 capitalize flex items-center gap-1">
-                          <CreditCard className="w-3.5 h-3.5 text-slate-400" />
+                        <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold">Metode Pembayaran</p>
+                        <p className="font-bold text-foreground mt-0.5 capitalize flex items-center gap-1">
+                          <CreditCard className="w-3.5 h-3.5 text-muted-foreground" />
                           {selectedReceipt.payment_method || 'Cash'}
                         </p>
                       </div>
                       <div>
-                        <p className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Total Belanja</p>
-                        <p className="font-bold text-slate-800 mt-0.5 font-mono">
+                        <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold">Total Belanja</p>
+                        <p className="font-bold text-foreground mt-0.5 font-mono">
                           {formatCurrency(Number(selectedReceipt.total_price))}
                         </p>
                       </div>
                       {selectedReceipt.amount_paid !== null && (
                         <div>
-                          <p className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Uang Dibayar</p>
-                          <p className="font-bold text-slate-700 mt-0.5 font-mono">
+                          <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold">Uang Dibayar</p>
+                          <p className="font-bold text-foreground mt-0.5 font-mono">
                             {formatCurrency(Number(selectedReceipt.amount_paid))}
                           </p>
                         </div>
                       )}
                       {selectedReceipt.change !== null && (
                         <div>
-                          <p className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Kembalian</p>
-                          <p className="font-bold text-slate-700 mt-0.5 font-mono">
+                          <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold">Kembalian</p>
+                          <p className="font-bold text-foreground mt-0.5 font-mono">
                             {formatCurrency(Number(selectedReceipt.change))}
                           </p>
                         </div>
@@ -656,17 +659,17 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
 
                     {/* Shopping Items */}
                     <div className="space-y-2.5">
-                      <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider px-1">Rincian Barang</h4>
-                      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden divide-y divide-slate-100">
+                      <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider px-1">Rincian Barang</h3>
+                      <div className="bg-card rounded-2xl border border-slate-100 shadow-sm overflow-hidden divide-y divide-slate-100">
                         {selectedReceipt.receipts_items.map((item, idx) => (
                           <div key={item.id || idx} className="p-3 flex justify-between items-center text-xs">
                             <div className="space-y-0.5 pr-2">
-                              <p className="font-semibold text-slate-800 line-clamp-1">{item.product_name}</p>
-                              <p className="text-slate-400 text-[10px]">
+                              <p className="font-semibold text-foreground line-clamp-1">{item.product_name}</p>
+                              <p className="text-muted-foreground text-[10px]">
                                 {item.quantity} x {formatCurrency(Number(item.price))}
                               </p>
                             </div>
-                            <p className="font-bold text-slate-800 font-mono flex-shrink-0">
+                            <p className="font-bold text-foreground font-mono flex-shrink-0">
                               {formatCurrency(Number(item.quantity) * Number(item.price))}
                             </p>
                           </div>
@@ -677,10 +680,10 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
                 ) : (
                   <>
                     {/* ATM Metadata */}
-                    <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm space-y-4">
+                    <div className="bg-card p-5 rounded-2xl border border-slate-100 shadow-sm space-y-4">
                       <div className="grid grid-cols-2 gap-4 text-xs border-b border-slate-100 pb-4">
                         <div>
-                          <p className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Tipe Transaksi ATM</p>
+                          <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold">Tipe Transaksi ATM</p>
                           <span className={cn("inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider mt-1",
                             selectedReceipt.transaction_type === 'withdrawal'
                               ? 'bg-amber-50 text-amber-700 border border-amber-100'
@@ -693,21 +696,21 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
                           </span>
                         </div>
                         <div>
-                          <p className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Terminal ATM ID</p>
-                          <p className="font-mono font-bold text-slate-700 mt-1">{selectedReceipt.atm_id || '-'}</p>
+                          <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold">Terminal ATM ID</p>
+                          <p className="font-mono font-bold text-foreground mt-1">{selectedReceipt.atm_id || '-'}</p>
                         </div>
                       </div>
 
                       <div className="space-y-2 text-xs">
                         <div className="flex justify-between items-center">
-                          <p className="text-slate-500">Nominal Transaksi</p>
-                          <p className="font-mono font-bold text-slate-800">
+                          <p className="text-muted-foreground">Nominal Transaksi</p>
+                          <p className="font-mono font-bold text-foreground">
                             {formatCurrency(Number(selectedReceipt.total_price))}
                           </p>
                         </div>
                         <div className="flex justify-between items-center">
-                          <p className="text-slate-500">Biaya Admin</p>
-                          <p className="font-mono text-slate-600">
+                          <p className="text-muted-foreground">Biaya Admin</p>
+                          <p className="font-mono text-muted-foreground">
                             {formatCurrency(Number(selectedReceipt.fee))}
                           </p>
                         </div>
@@ -724,7 +727,7 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
               </div>
 
               {/* Dialog Footer */}
-              <div className="bg-white p-4 border-t border-slate-100 flex justify-end gap-2">
+              <div className="bg-card p-4 border-t border-slate-100 flex justify-end gap-2">
                 <Button
                   variant="outline"
                   onClick={handleCloseModal}
@@ -747,7 +750,7 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
                   variant="ghost"
                   disabled={isPending}
                   onClick={(e) => handleDelete(selectedReceipt.id, e)}
-                  className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-xl text-xs flex items-center gap-1.5"
+                  className="text-rose-700 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl text-xs flex items-center gap-1.5"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   Hapus Struk

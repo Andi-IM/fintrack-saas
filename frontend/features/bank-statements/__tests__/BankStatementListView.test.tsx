@@ -57,7 +57,9 @@ function makeProps(overrides: any = {}) {
     loading: false,
     expandedBanks: ['Bank Test'],
     expandedPeriods: [],
+    expandedYears: ['Bank Test::2026'],
     editingItem: null,
+    toggleYear: vi.fn(),
     addingToStatement: null,
     activeMobileItem: null,
     deleteMutation: makeMutation(),
@@ -406,5 +408,20 @@ describe('BankStatementListView', () => {
     render(<BankStatementListView {...props} />)
     // The Kategori section shows "-"
     expect(screen.getAllByText('-').length).toBeGreaterThan(0)
+  })
+
+  it('renders query error alert and retries via refetch when isError', () => {
+    const refetch = vi.fn()
+    const props = makeProps({
+      isError: true,
+      error: new Error('DB error'),
+      refetch,
+    })
+    render(<BankStatementListView {...props} />)
+
+    expect(screen.getByText('Could not load bank statements')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Try again/i }))
+    expect(refetch).toHaveBeenCalledTimes(1)
   })
 })

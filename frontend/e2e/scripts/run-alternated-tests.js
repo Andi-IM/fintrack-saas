@@ -1,7 +1,19 @@
-import { spawn, spawnSync, exec, execSync } from 'child_process';
+import { spawn, spawnSync, execSync } from 'child_process';
+import crypto from 'crypto';
 import net from 'net';
 import fs from 'fs';
 import path from 'path';
+
+/**
+ * Fake E2E runner.
+ *
+ * Contract (ADR-097): fakes only ever run on `next dev`. The production build
+ * carries no fake flags, so this runner never calls `pnpm build`. The reset
+ * secret is generated per run and stays in Node; it is never exposed to the
+ * browser. Performance gates live in the separate production runner.
+ */
+
+const RESET_SECRET = crypto.randomBytes(32).toString('hex');
 
 let serverProcess = null;
 let originalEnvLocal = false;
@@ -27,7 +39,7 @@ function restoreEnv() {
 
 function cleanupAndExit(code = 0) {
     if (serverProcess) {
-        console.log('Stopping Next.js production server...');
+        console.log('Stopping Next.js development server...');
         if (process.platform === 'win32') {
             try { execSync(`taskkill /pid ${serverProcess.pid} /T /F`); } catch (err) {}
         } else {
@@ -72,14 +84,13 @@ function killPort3000() {
 }
 
 function setupEnv() {
-    const envFileName = process.env.ENV_FILE || '.env.ci';
+    const envFileName = process.env.ENV_FILE || '.env.test.local';
     const envSourcePath = path.resolve('..', envFileName);
     const envLocalPath = path.resolve('..', '.env.local');
     const envBackupPath = path.resolve('..', '.env.local.backup');
 
     if (!fs.existsSync(envSourcePath)) {
-        console.warn(`Warning: ${envSourcePath} not found. Skipping env swap.`);
-        return;
+        throw new Error(`Env file not found: ${envSourcePath}`);
     }
 
     if (fs.existsSync(envLocalPath)) {
@@ -124,14 +135,12 @@ function runCommand(cmd, args, extraEnv = {}) {
     console.log(`\n======================================================`);
     console.log(`Executing: ${cmd} ${args.join(' ')}`);
     console.log(`======================================================\n`);
-    
+
     const result = spawnSync(cmd, args, {
         shell: true,
         stdio: 'inherit',
         env: {
             ...process.env,
-            BYPASS_AUTH: 'true',
-            NEXT_PUBLIC_IS_TESTING: 'true',
             ...extraEnv
         }
     });
@@ -141,124 +150,55 @@ function runCommand(cmd, args, extraEnv = {}) {
     }
 }
 
+const SPECS = [
+    { name: 'E2E Auth Test', spec: './test/specs/auth.e2e.js' },
+    { name: 'E2E Receipts Test', spec: './test/specs/receipts.e2e.js' },
+    { name: 'E2E Cash Flow Test', spec: './test/specs/cash-flow.e2e.js' },
+];
+
 async function main() {
     killPort3000();
-    
+
     try {
+        for (const entry of SPECS) {
+            if (!fs.existsSync(entry.spec)) {
+                throw new Error(`Missing E2E spec: ${entry.spec}`);
+            }
+        }
+
         setupEnv();
 
-        console.log('\nBuilding Next.js application for testing...');
-        runCommand('pnpm', ['--dir', '..', 'build'], {NEXT_PUBLIC_IS_TESTING: 'true'});
-
-        console.log('\nStarting Next.js production server in the background...');
-        serverProcess = spawn('pnpm', ['--dir', '..', 'start'], {
+        console.log('\nStarting Next.js development server with E2E fakes...');
+        serverProcess = spawn('pnpm', ['--dir', '..', 'dev', '--hostname', '127.0.0.1', '--port', '3000'], {
             shell: true,
             detached: process.platform !== 'win32',
             stdio: 'inherit',
-            env: { 
-                ...process.env, 
-                PORT: '3000', 
+            env: {
+                ...process.env,
+                PORT: '3000',
                 HOSTNAME: '127.0.0.1',
-                BYPASS_AUTH: 'true',
-                NEXT_PUBLIC_IS_TESTING: 'true'
+                // Fake mode is only valid for the dev server (ADR-097).
+                FINTRACK_E2E: 'true',
+                FINTRACK_E2E_RESET_SECRET: RESET_SECRET
             }
         });
 
-        // Wait for port 3000 to become available
-        await waitPort(3000, '127.0.0.1', 45000);
-        console.log('Next.js production server is active! Starting test sequence...');
+        await waitPort(3000, '127.0.0.1', 60000);
+        console.log('Next.js development server is active! Starting test sequence...');
 
-        // Define tests queue
-        const tests = [
-            // --- 1. AUTH FEATURE (Login + Logout) ---
-            {
-                name: 'E2E Auth Test',
-                type: 'e2e',
-                spec: './test/specs/auth.e2e.js',
-                action: () => runCommand('npx', ['wdio', 'run', 'wdio.conf.js', '--spec', './test/specs/auth.e2e.js'], { NO_START_SERVER: 'true' })
-            },
-            {
-                name: 'Performance Login Test',
-                type: 'perf',
-                action: () => runCommand('npx', ['lhci', 'autorun', '--config=../.lighthouserc.json', '--collect.url=http://127.0.0.1:3000/login'])
-            },
-
-            // --- 2. RECEIPTS FEATURE ---
-            {
-                name: 'E2E Receipts Test',
-                type: 'e2e',
-                spec: './test/specs/receipts.e2e.js',
-                action: () => runCommand('npx', ['wdio', 'run', 'wdio.conf.js', '--spec', './test/specs/receipts.e2e.js'], { NO_START_SERVER: 'true' })
-            },
-            {
-                name: 'Performance Receipts Test (Desktop)',
-                type: 'perf',
-                spec: './test/specs/receipts.e2e.js',
-                action: () => runCommand('npx', ['lhci', 'autorun', '--config=../.lighthouserc.json', '--collect.url=http://127.0.0.1:3000/receipts'])
-            },
-            {
-                name: 'Performance Receipts Test (Mobile)',
-                type: 'perf',
-                spec: './test/specs/receipts.e2e.js',
-                action: () => runCommand('npx', ['lhci', 'autorun', '--config=../.lighthouserc.mobile.json', '--collect.url=http://127.0.0.1:3000/receipts'])
-            },
-
-            // --- 3. CASH FLOW (TRANSACTIONS) FEATURE ---
-            {
-                name: 'E2E Cash Flow Test',
-                type: 'e2e',
-                spec: './test/specs/cash-flow.e2e.js',
-                action: () => runCommand('npx', ['wdio', 'run', 'wdio.conf.js', '--spec', './test/specs/cash-flow.e2e.js'], { NO_START_SERVER: 'true' })
-            },
-            {
-                name: 'Performance Transactions Test (Desktop)',
-                type: 'perf',
-                action: () => runCommand('npx', ['lhci', 'autorun', '--config=../.lighthouserc.json', '--collect.url=http://127.0.0.1:3000/transactions'])
-            }
-        ];
-
-        // Execute tests sequentially
-        const resultsSummary = [];
-        let hasFailures = false;
-
-        for (const test of tests) {
-            // If the test target is bound to a specific spec file that doesn't exist yet, skip it.
-            if (test.spec && !fs.existsSync(test.spec)) {
-                console.log(`\n[SKIP] ${test.name} - Spec file not found: ${test.spec}`);
-                resultsSummary.push({ Test: test.name, Type: test.type.toUpperCase(), Status: 'SKIPPED ⏭️' });
-                continue;
-            }
-
-            console.log(`\n[RUN] Starting: ${test.name}`);
-            try {
-                test.action();
-                console.log(`[PASS] Completed: ${test.name}`);
-                resultsSummary.push({ Test: test.name, Type: test.type.toUpperCase(), Status: 'PASSED ✅' });
-            } catch (err) {
-                console.error(`[FAIL] Failed: ${test.name}`);
-                resultsSummary.push({ Test: test.name, Type: test.type.toUpperCase(), Status: 'FAILED ❌' });
-                hasFailures = true;
-            }
+        for (const entry of SPECS) {
+            console.log(`\n[RUN] Starting: ${entry.name}`);
+            runCommand('npx', ['wdio', 'run', 'wdio.conf.js', '--spec', entry.spec], {
+                NO_START_SERVER: 'true',
+                FINTRACK_E2E_RESET_SECRET: RESET_SECRET
+            });
+            console.log(`[PASS] Completed: ${entry.name}`);
         }
 
-        console.log('\n======================================================');
-        console.log('                 TEST RESULTS SUMMARY                 ');
-        console.log('======================================================\n');
-        console.table(resultsSummary);
-
-        if (hasFailures) {
-            throw new Error('One or more tests failed during execution.');
-        }
-
-        console.log('\n======================================================');
-        console.log('All tests passed successfully!');
-        console.log('======================================================\n');
-
+        console.log('\nAll E2E specs passed.');
     } catch (error) {
-        console.error('\n======================================================');
-        console.error('Test execution failed!');
+        console.error('\nE2E execution failed!');
         console.error(error.message);
-        console.error('======================================================\n');
         process.exitCode = 1;
     } finally {
         cleanupAndExit(process.exitCode || 0);

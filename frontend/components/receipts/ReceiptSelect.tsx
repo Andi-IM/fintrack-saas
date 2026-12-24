@@ -1,5 +1,6 @@
 'use client'
 
+import { logError } from '@/lib/logging/log-error'
 import * as React from "react"
 import { Check, ChevronsUpDown, Calendar as CalendarIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -60,7 +61,7 @@ export function ReceiptSelect({ value, onChange, onSelect, disabled }: ReceiptSe
           setReceipts(availableReceipts)
         }
       } catch (error) {
-        console.error("Failed to fetch data for ReceiptSelect", error)
+        logError("Failed to fetch data for ReceiptSelect", error)
       } finally {
         setLoading(false)
       }
@@ -86,10 +87,10 @@ export function ReceiptSelect({ value, onChange, onSelect, disabled }: ReceiptSe
           {selectedItem ? (
             <div className="flex items-center gap-2 truncate">
               <span className="font-semibold text-indigo-600 truncate max-w-[120px]">{selectedItem.store_name}</span>
-              <span className="text-slate-400 font-mono text-xs">({formatCurrency(selectedItem.total_price)})</span>
+              <span className="text-muted-foreground font-mono text-xs">({formatCurrency(selectedItem.total_price)})</span>
             </div>
           ) : (
-            <span className="text-slate-500">Pilih resit terkait (Opsional)...</span>
+            <span className="text-muted-foreground">Pilih resit terkait (Opsional)...</span>
           )}
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
@@ -128,7 +129,7 @@ export function ReceiptSelect({ value, onChange, onSelect, disabled }: ReceiptSe
                         {formatCurrency(item.total_price)}
                       </span>
                     </div>
-                    <div className="text-[10px] text-slate-500 flex items-center gap-1 mt-0.5">
+                    <div className="text-[10px] text-muted-foreground flex items-center gap-1 mt-0.5">
                       <CalendarIcon className="w-2.5 h-2.5" />
                       {format(new Date(item.date), "dd MMMM yyyy, HH:mm", { locale: id })}
                     </div>

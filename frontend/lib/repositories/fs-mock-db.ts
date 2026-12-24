@@ -1,3 +1,4 @@
+import { logError } from '@/lib/logging/log-error'
 import fs from 'fs'
 import path from 'path'
 import { Tables } from '@/lib/database.types'
@@ -70,8 +71,33 @@ export const DEFAULT_MOCK_DATA: MockDatabase = {
       user_id: MOCK_USER_ID,
     },
   ],
-  statements: [],
-  statementItems: [],
+  statements: [
+    {
+      id: 'test-statement-1',
+      bank_name: 'Bank JAGO',
+      statement_period: 'Juni 2026',
+      opening_balance: 1000000,
+      closing_balance: 500000,
+      file_path: 'test-path/statement.pdf',
+      total_items: 1,
+      created_at: '2026-06-01T00:00:00Z',
+      user_id: MOCK_USER_ID,
+      account_id: null,
+    } as unknown as Tables<'bank_statements'>,
+  ],
+  statementItems: [
+    {
+      id: 'test-item-1',
+      statement_id: 'test-statement-1',
+      date: '2026-06-05T10:00:00Z',
+      description: 'Pembayaran Tagihan',
+      amount: 500000,
+      type: 'expense',
+      category: 'Tagihan',
+      balance: 500000,
+      cash_flow_id: null,
+    } as unknown as Tables<'bank_statement_items'>,
+  ],
   receipts: [
     {
       id: 'test-receipt-1',
@@ -125,7 +151,7 @@ export function readDB(): MockDatabase {
     const parsed = JSON.parse(rawData) as Partial<MockDatabase>
     return { ...DEFAULT_MOCK_DATA, ...parsed, accounts: parsed.accounts ?? [] }
   } catch (error) {
-    console.error('Failed to read mock DB, returning default:', error)
+    logError('Failed to read mock DB, returning default:', error)
     return DEFAULT_MOCK_DATA
   }
 }
@@ -134,7 +160,7 @@ export function writeDB(data: MockDatabase): void {
   try {
     fs.writeFileSync(DB_PATH, JSON.stringify(data, null, 2), 'utf-8')
   } catch (error) {
-    console.error('Failed to write mock DB:', error)
+    logError('Failed to write mock DB:', error)
   }
 }
 

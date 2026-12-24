@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useQueryState } from 'nuqs'
 import { Tables } from '@/lib/database.types'
 import { deleteCashFlow } from '@/features/cash-flow/actions/cash_flow'
+import { toast } from 'sonner'
 
 export interface UseCashFlowControllerProps {
   initialTransactions: Tables<'cash_flow'>[]
@@ -74,7 +75,7 @@ export function useCashFlowController({ initialTransactions, serverTotalItems, t
 
     const result = await deleteCashFlow(id)
     if (!result.success) {
-      alert(`Failed to delete cash flow: ${result.error}`)
+      toast.error('Could not delete the transaction. Try again.')
       setLocalTransactions(previousTransactions)
     }
   }

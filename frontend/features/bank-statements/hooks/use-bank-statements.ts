@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { getStatementYearKey, groupStatementsByYear } from '@/lib/utils/statement-period'
 import {
   getGroupedBankStatements,
   getFileUrl,
@@ -10,14 +11,20 @@ import {
 } from '@/features/bank-statements/actions/statements'
 import type { Tables } from '@/lib/database.types'
 import type { ItemFormData } from '@/components/statements/ItemEditDialog'
+import { logError } from '@/lib/logging/log-error'
+import { toast } from 'sonner'
 
 export type { ItemFormData }
 
 export interface UseBankStatementsReturn {
   groupedData: Record<string, import('@/features/bank-statements/actions/statements').BankStatementWithItems[]> | undefined
   loading: boolean
+  isError: boolean
+  error: unknown
+  refetch: () => void
   expandedBanks: string[]
   expandedPeriods: string[]
+  expandedYears: string[]
   editingItem: { statementId: string; item: Tables<'bank_statement_items'> } | null
   addingToStatement: string | null
   activeMobileItem: { statementId: string; item: Tables<'bank_statement_items'> } | null
@@ -27,6 +34,7 @@ export interface UseBankStatementsReturn {
   addItemMutation: ReturnType<typeof useMutation<void, Error, { statementId: string; data: ItemFormData }>>
   toggleBank: (bank: string) => void
   togglePeriod: (id: string) => void
+  toggleYear: (key: string) => void
   setEditingItem: (value: { statementId: string; item: Tables<'bank_statement_items'> } | null) => void
   setAddingToStatement: (value: string | null) => void
   setActiveMobileItem: (value: { statementId: string; item: Tables<'bank_statement_items'> } | null) => void
@@ -40,11 +48,19 @@ export function useBankStatements(): UseBankStatementsReturn {
   // null = user has not toggled yet, so the first bank group is expanded by default
   const [userExpandedBanks, setUserExpandedBanks] = useState<string[] | null>(null)
   const [expandedPeriods, setExpandedPeriods] = useState<string[]>([])
+  // null = user has not toggled yet, so the latest year of each bank is expanded by default
+  const [userExpandedYears, setUserExpandedYears] = useState<string[] | null>(null)
   const [editingItem, setEditingItem] = useState<{ statementId: string; item: Tables<'bank_statement_items'> } | null>(null)
   const [addingToStatement, setAddingToStatement] = useState<string | null>(null)
   const [activeMobileItem, setActiveMobileItem] = useState<{ statementId: string; item: Tables<'bank_statement_items'> } | null>(null)
 
-  const { data: groupedData, isLoading: loading } = useQuery({
+  const {
+    data: groupedData,
+    isLoading: loading,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
     queryKey: ['bank-statements'] as const,
     queryFn: async () => {
       const result = await getGroupedBankStatements()
@@ -55,6 +71,16 @@ export function useBankStatements(): UseBankStatementsReturn {
 
   const firstBank = groupedData ? Object.keys(groupedData)[0] : undefined
   const expandedBanks = userExpandedBanks ?? (firstBank ? [firstBank] : [])
+
+  const defaultExpandedYears = useMemo(
+    () =>
+      Object.entries(groupedData ?? {}).flatMap(([bank, statements]) => {
+        const [latest] = groupStatementsByYear(statements)
+        return latest ? [getStatementYearKey(bank, latest.year)] : []
+      }),
+    [groupedData],
+  )
+  const expandedYears = userExpandedYears ?? defaultExpandedYears
 
   const invalidateAll = () => {
     queryClient.invalidateQueries({ queryKey: ['bank-statements'] })
@@ -68,8 +94,8 @@ export function useBankStatements(): UseBankStatementsReturn {
     },
     onSuccess: invalidateAll,
     onError: (err) => {
-      console.error(err)
-      alert(err instanceof Error ? err.message : 'Failed to delete statement')
+      logError('bank_statement_delete', err)
+      toast.error('Could not delete the statement. Try again.')
     },
   })
 
@@ -79,8 +105,8 @@ export function useBankStatements(): UseBankStatementsReturn {
       if (!result.success) throw new Error(result.error)
     },
     onSuccess: invalidateAll,
-    onError: (err) => {
-      alert(err instanceof Error ? err.message : 'Failed to update item')
+    onError: () => {
+      toast.error('Could not update the item. Try again.')
     },
   })
 
@@ -90,8 +116,8 @@ export function useBankStatements(): UseBankStatementsReturn {
       if (!result.success) throw new Error(result.error)
     },
     onSuccess: invalidateAll,
-    onError: (err) => {
-      alert(err instanceof Error ? err.message : 'Failed to delete item')
+    onError: () => {
+      toast.error('Could not delete the item. Try again.')
     },
   })
 
@@ -101,8 +127,8 @@ export function useBankStatements(): UseBankStatementsReturn {
       if (!result.success) throw new Error(result.error)
     },
     onSuccess: invalidateAll,
-    onError: (err) => {
-      alert(err instanceof Error ? err.message : 'Failed to add item')
+    onError: () => {
+      toast.error('Could not add the item. Try again.')
     },
   })
 
@@ -110,6 +136,13 @@ export function useBankStatements(): UseBankStatementsReturn {
     setUserExpandedBanks(prev => {
       const current = prev ?? expandedBanks
       return current.includes(bank) ? current.filter(b => b !== bank) : [...current, bank]
+    })
+  }
+
+  const toggleYear = (key: string) => {
+    setUserExpandedYears(prev => {
+      const current = prev ?? defaultExpandedYears
+      return current.includes(key) ? current.filter(y => y !== key) : [...current, key]
     })
   }
 
@@ -166,20 +199,24 @@ export function useBankStatements(): UseBankStatementsReturn {
     if (result.success) {
       const safeUrl = getSafeExternalUrl(result.data)
       if (!safeUrl) {
-        alert('Invalid file URL')
+        toast.error('Could not open the file. Try again.')
         return
       }
       window.open(safeUrl, '_blank', 'noopener,noreferrer')
     } else {
-      alert(result.error)
+      toast.error('Could not open the file. Try again.')
     }
   }
 
   return {
     groupedData,
     loading,
+    isError,
+    error,
+    refetch: () => { void refetch() },
     expandedBanks,
     expandedPeriods,
+    expandedYears,
     editingItem,
     addingToStatement,
     activeMobileItem,
@@ -189,6 +226,7 @@ export function useBankStatements(): UseBankStatementsReturn {
     addItemMutation,
     toggleBank,
     togglePeriod,
+    toggleYear,
     setEditingItem,
     setAddingToStatement,
     setActiveMobileItem,

@@ -1,6 +1,7 @@
 'use server'
 
-import { z } from 'zod'
+import { logError } from '@/lib/logging/log-error'
+import { z } from '@/lib/zod'
 import { invalidateCache } from '@/lib/cache'
 import { Tables } from '@/lib/database.types'
 import { ActionResponse } from '@/lib/actions/types'
@@ -8,16 +9,22 @@ import { getCashFlowRepository } from '@/lib/repositories/cash_flow'
 import { getAccountRepository } from '@/lib/repositories/accounts'
 import { createClient } from '@/lib/supabase/server'
 
+/** Matches the client MoneyInput limit: 15 integer digits. */
+const MAX_MONEY = 999_999_999_999_999
+
 const cashFlowSchema = z.object({
   date: z.string().min(1, 'Date is required'),
-  income: z.number().nonnegative().optional().default(0),
-  expense: z.number().nonnegative().optional().default(0),
+  income: z.number().nonnegative().max(MAX_MONEY).optional().default(0),
+  expense: z.number().nonnegative().max(MAX_MONEY).optional().default(0),
   main_category: z.string().min(1, 'Main Category is required'),
   sub_category: z.string().optional().default(''),
   description: z.string().optional().default(''),
   payment_method: z.string().optional().default('Cash'),
   account_id: z.string().uuid().optional().nullable(),
   receipt_id: z.string().uuid().optional().nullable(),
+}).refine((data) => (data.income > 0) !== (data.expense > 0), {
+  message: 'Isi salah satu: pemasukan atau pengeluaran.',
+  path: ['income'],
 })
 
 async function resolveAccountSnapshot(accountId: string | null | undefined) {
@@ -35,7 +42,7 @@ export async function getCashFlow(options?: CashFlowFilterOptions): Promise<Pagi
     const repo = getCashFlowRepository()
     return await repo.findAll(options)
   } catch (error: any) {
-    console.error("Error fetching cash flow:", error)
+    logError("Error fetching cash flow:", error)
     return { data: [], count: 0 }
   }
 }
@@ -46,7 +53,7 @@ export async function getDashboardCashFlow(options?: { range?: string; previous?
     const validatedRange = parseDashboardRange(options?.range)
     return await repo.findDashboardEntries({ range: validatedRange, previous: options?.previous })
   } catch (error: any) {
-    console.error("Error fetching dashboard cash flow:", error)
+    logError("Error fetching dashboard cash flow:", error)
     return []
   }
 }
@@ -56,7 +63,7 @@ export async function getCashFlowById(id: string): Promise<Tables<'cash_flow'> |
     const repo = getCashFlowRepository()
     return await repo.findById(id)
   } catch (error: any) {
-    console.error("Error fetching cash flow by id:", error)
+    logError("Error fetching cash flow by id:", error)
     return null
   }
 }
@@ -87,7 +94,7 @@ export async function insertCashFlow(
     invalidateCache(['/', '/transactions', '/accounts'])
     return { success: true, data: insertedData }
   } catch (error: any) {
-    console.error("Error inserting cash flow:", error)
+    logError("Error inserting cash flow:", error)
     return { success: false, error: error.message || 'Database error occurred' }
   }
 }
@@ -130,7 +137,7 @@ export async function updateCashFlow(
     invalidateCache(['/', '/transactions', '/accounts'])
     return { success: true }
   } catch (error: any) {
-    console.error("Error updating cash flow:", error)
+    logError("Error updating cash flow:", error)
     return { success: false, error: error.message || 'Database error occurred' }
   }
 }
@@ -155,7 +162,7 @@ export async function deleteCashFlow(id: string): Promise<ActionResponse<void>> 
     invalidateCache(['/', '/transactions'])
     return { success: true }
   } catch (error: any) {
-    console.error("Error deleting cash flow:", error)
+    logError("Error deleting cash flow:", error)
     return { success: false, error: error.message || 'Database error occurred' }
   }
 }

@@ -1,3 +1,240 @@
+# [1.38.0-rc.26](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.25...v1.38.0-rc.26) (2026-12-24)
+
+
+### Bug Fixes
+
+* **receipts:** stage scan files under a deterministic request key ([3d9d593](https://github.com/Andi-IM/fintrack-saas/commit/3d9d5931a08b17d73067028e99535da68d3f7edc)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+# [1.38.0-rc.25](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.24...v1.38.0-rc.25) (2026-12-24)
+
+
+### Features
+
+* **nav:** group receipt and statement imports under Impor ([9b74059](https://github.com/Andi-IM/fintrack-saas/commit/9b740590d254851870089a809bc2270c857003ae)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+# [1.38.0-rc.24](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.23...v1.38.0-rc.24) (2026-12-24)
+
+
+### Bug Fixes
+
+* **nav:** keep bottom nav labels inside 320px slots ([24b7092](https://github.com/Andi-IM/fintrack-saas/commit/24b7092d92715d8d7e2591e82ee1125bbf43d467)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+# [1.38.0-rc.23](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.22...v1.38.0-rc.23) (2026-12-24)
+
+
+### Bug Fixes
+
+* **db:** keep request ledger tombstones when committed rows are removed ([30b4a8c](https://github.com/Andi-IM/fintrack-saas/commit/30b4a8c1e826188942cc5fb9fead1ad418c2d850)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+# [1.38.0-rc.22](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.21...v1.38.0-rc.22) (2026-12-24)
+
+
+### Bug Fixes
+
+* **statements:** make coverage replacement atomic ([522a7e9](https://github.com/Andi-IM/fintrack-saas/commit/522a7e977749a18a0cd77cc9849636bbb9fede2c)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+# [1.38.0-rc.21](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.20...v1.38.0-rc.21) (2026-12-24)
+
+
+### Bug Fixes
+
+* **a11y:** dark-mode contrast and dialog focus return ([39a4a7a](https://github.com/Andi-IM/fintrack-saas/commit/39a4a7a43b0940d75aef3f9bcd8e3ec14bd6f168)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+# [1.38.0-rc.20](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.19...v1.38.0-rc.20) (2026-12-24)
+
+
+### Bug Fixes
+
+* **a11y:** opaque focus rings and 44px statement row targets ([f34caf2](https://github.com/Andi-IM/fintrack-saas/commit/f34caf2683c1beba013d96afb05672634f05278a)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+# [1.38.0-rc.19](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.18...v1.38.0-rc.19) (2026-12-24)
+
+
+### Bug Fixes
+
+* **a11y:** 44px touch targets and visible focus on transaction cards ([8cbe638](https://github.com/Andi-IM/fintrack-saas/commit/8cbe638461e2eeec22c0e2272fd73901a16355f4)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+# [1.38.0-rc.18](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.17...v1.38.0-rc.18) (2026-12-24)
+
+
+### Bug Fixes
+
+* **receipts:** keep uploaded receipt on unknown save outcome ([46a2b1d](https://github.com/Andi-IM/fintrack-saas/commit/46a2b1d6c4ed37e34274d850b990209335ce9b8f)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+
+### Features
+
+* **db:** add scan request ledger for idempotent saves ([f3f78d1](https://github.com/Andi-IM/fintrack-saas/commit/f3f78d1176216ca442c7cddab166f734a3647e82)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+# [1.38.0-rc.17](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.16...v1.38.0-rc.17) (2026-12-24)
+
+
+### Bug Fixes
+
+* **investments:** reject cross-site and bearer calls to import and delete ([0fc60c5](https://github.com/Andi-IM/fintrack-saas/commit/0fc60c557fec55902fa0514d2b1770f78afaa19f)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+
+### Features
+
+* **investments:** add session-authenticated manual price refresh ([57005b3](https://github.com/Andi-IM/fintrack-saas/commit/57005b3956bc0c65ff3ef209fae9d083a5e99d1b)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+# [1.38.0-rc.16](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.15...v1.38.0-rc.16) (2026-12-24)
+
+
+### Bug Fixes
+
+* **money:** exact receipt subtotals, canonical statement amounts, cash-flow income/expense rule ([5cc6074](https://github.com/Andi-IM/fintrack-saas/commit/5cc60747d09370427ef931c5fd74dcbccd0ba2e6)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+# [1.38.0-rc.15](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.14...v1.38.0-rc.15) (2026-12-24)
+
+
+### Bug Fixes
+
+* **a11y:** correct heading hierarchy on dashboard, cash flow, accounts and statements ([7b3dd40](https://github.com/Andi-IM/fintrack-saas/commit/7b3dd4036c25ca1dfc099c325082ba890b9e612f)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+* **a11y:** correct heading levels and control labels in investments and statements ([9ee37cc](https://github.com/Andi-IM/fintrack-saas/commit/9ee37ccc667f93e413b4c0dc668116673c15e859)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+* **a11y:** correct receipt list heading levels ([36777d5](https://github.com/Andi-IM/fintrack-saas/commit/36777d5d302cfd961c48651ef9315825ed4af2e8)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+* darken light muted-foreground token for AA on muted surfaces ([c6f9443](https://github.com/Andi-IM/fintrack-saas/commit/c6f944303996db3b320176cb18e0eb6c3f06266c)), closes [#737373](https://github.com/Andi-IM/fintrack-saas/issues/737373) [#6e6e6e](https://github.com/Andi-IM/fintrack-saas/issues/6e6e6e) [#737373](https://github.com/Andi-IM/fintrack-saas/issues/737373) [#f7f7f7](https://github.com/Andi-IM/fintrack-saas/issues/f7f7f7) [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+* **receipts:** report delete and update errors with toast ([840cb4a](https://github.com/Andi-IM/fintrack-saas/commit/840cb4a05be478ea7c2e17f68819c0f6270a8969)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+# [1.38.0-rc.14](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.13...v1.38.0-rc.14) (2026-12-24)
+
+
+### Bug Fixes
+
+* **a11y:** add dark backgrounds for income/expense pills and delete hover ([d52c430](https://github.com/Andi-IM/fintrack-saas/commit/d52c430e244064e4f2c390cab35088ab9e4470e7)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+# [1.38.0-rc.13](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.12...v1.38.0-rc.13) (2026-12-24)
+
+
+### Bug Fixes
+
+* **a11y:** add dark-mode text pairs for emerald and rose on themed surfaces ([4edb1b5](https://github.com/Andi-IM/fintrack-saas/commit/4edb1b5b9afed86c474076434e069ebe04fb6d04)), closes [#262626](https://github.com/Andi-IM/fintrack-saas/issues/262626) [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+# [1.38.0-rc.12](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.11...v1.38.0-rc.12) (2026-12-24)
+
+
+### Bug Fixes
+
+* **statements:** show safe toast errors instead of native alert ([74b8c79](https://github.com/Andi-IM/fintrack-saas/commit/74b8c79cab2ec9755e12dcb5b94321f6092c9869)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+# [1.38.0-rc.11](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.10...v1.38.0-rc.11) (2026-12-24)
+
+
+### Bug Fixes
+
+* disable zod jit so CSP needs no unsafe-eval ([575d550](https://github.com/Andi-IM/fintrack-saas/commit/575d5509858cb42e8b83463885f7be98f952c4c3)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+# [1.38.0-rc.10](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.9...v1.38.0-rc.10) (2026-12-24)
+
+
+### Bug Fixes
+
+* grant authenticated table privileges for finance tables ([89ec9ed](https://github.com/Andi-IM/fintrack-saas/commit/89ec9eddc98906a9aef2b6ca81f803944174aa32)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+# [1.38.0-rc.9](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.8...v1.38.0-rc.9) (2026-12-24)
+
+
+### Bug Fixes
+
+* **a11y:** stop wrapping mobile cash-flow card in a button ([3d545d5](https://github.com/Andi-IM/fintrack-saas/commit/3d545d5965c673b73c7c8b87be43ba1ff8441978)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+# [1.38.0-rc.8](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.7...v1.38.0-rc.8) (2026-12-24)
+
+
+### Bug Fixes
+
+* **security:** redact financial console logs ([f5096f3](https://github.com/Andi-IM/fintrack-saas/commit/f5096f30c13f74e3b8c221d0acb049e7bfde7379)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+# [1.38.0-rc.7](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.6...v1.38.0-rc.7) (2026-12-24)
+
+
+### Bug Fixes
+
+* **security:** revoke anon table grants on finance tables ([9d08be2](https://github.com/Andi-IM/fintrack-saas/commit/9d08be2857da17dec4ab721ca58b5f7fd590345d)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+# [1.38.0-rc.6](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.5...v1.38.0-rc.6) (2026-12-24)
+
+
+### Bug Fixes
+
+* clear MoneyInput error flag when the field unmounts ([edc978d](https://github.com/Andi-IM/fintrack-saas/commit/edc978df650d9aec3eb11ef9df29c2b45448b0a8)), closes [#100](https://github.com/Andi-IM/fintrack-saas/issues/100) [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+# [1.38.0-rc.5](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.4...v1.38.0-rc.5) (2026-12-24)
+
+
+### Bug Fixes
+
+* **ui:** keep cash-flow desktop table scrollable without fixed min-width ([6c7d197](https://github.com/Andi-IM/fintrack-saas/commit/6c7d1977ee4ee44651af048df24f630ae35555cb)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+# [1.38.0-rc.4](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.3...v1.38.0-rc.4) (2026-12-24)
+
+
+### Bug Fixes
+
+* **ui:** keep dark-mode surfaces readable under semantic text tokens ([115a0df](https://github.com/Andi-IM/fintrack-saas/commit/115a0dfcd93411cdab4853ea66b7d57228eb2f80)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+* **ui:** use decimal-safe MoneyInput for account, transfer and receipt amounts ([fa1301e](https://github.com/Andi-IM/fintrack-saas/commit/fa1301e749ee954ad80da5cf93645c0b51514e76)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+* **ui:** use decimal-safe MoneyInput for statement items and investment amounts ([9822d9b](https://github.com/Andi-IM/fintrack-saas/commit/9822d9b890db4e944fb8fc40a7b1384108b379a0)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+* **ui:** use semantic tokens for dark-mode text and surfaces ([e15191a](https://github.com/Andi-IM/fintrack-saas/commit/e15191a350702437f8fc0b09d0977ac94661ee60)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+# [1.38.0-rc.3](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.2...v1.38.0-rc.3) (2026-12-24)
+
+
+### Bug Fixes
+
+* address PR [#96](https://github.com/Andi-IM/fintrack-saas/issues/96) Codex and Codecov findings ([957a969](https://github.com/Andi-IM/fintrack-saas/commit/957a9697d23dc5e62ac41ba7a3b81ececedc5930))
+* address PR [#96](https://github.com/Andi-IM/fintrack-saas/issues/96) Codex and Codecov findings ([ab23a95](https://github.com/Andi-IM/fintrack-saas/commit/ab23a9593965f949d61e2785ac18b56643b90057))
+* address PR [#96](https://github.com/Andi-IM/fintrack-saas/issues/96) Codex and Codecov findings ([bda0953](https://github.com/Andi-IM/fintrack-saas/commit/bda095335c73f8540d373191a037694b89f44278))
+* address PR [#96](https://github.com/Andi-IM/fintrack-saas/issues/96) Codex and Codecov findings ([f362b31](https://github.com/Andi-IM/fintrack-saas/commit/f362b319c2788a9042bd662ece6cf7ce68f49fd6))
+* address PR [#96](https://github.com/Andi-IM/fintrack-saas/issues/96) Codex and Codecov findings ([268d055](https://github.com/Andi-IM/fintrack-saas/commit/268d055d904c272bb54ac164435a9ed6787ba761))
+* address PR [#96](https://github.com/Andi-IM/fintrack-saas/issues/96) Codex and Codecov findings ([a10292b](https://github.com/Andi-IM/fintrack-saas/commit/a10292bf2ad67f410ae5bb40328c7a08ac5aaefd))
+* address PR [#96](https://github.com/Andi-IM/fintrack-saas/issues/96) Codex and Codecov findings ([ba2c01d](https://github.com/Andi-IM/fintrack-saas/commit/ba2c01d3bebfde0e7f419fbc4d534edfcba1ab3b))
+* address PR [#96](https://github.com/Andi-IM/fintrack-saas/issues/96) Codex and Codecov findings ([45d98b8](https://github.com/Andi-IM/fintrack-saas/commit/45d98b8139b5bec66bdf3c27f02ca12e470e0d3f))
+* address PR [#96](https://github.com/Andi-IM/fintrack-saas/issues/96) Codex and Codecov findings ([7b93715](https://github.com/Andi-IM/fintrack-saas/commit/7b93715f368be8ef223b6a0f4399aa5290894020))
+* address PR [#96](https://github.com/Andi-IM/fintrack-saas/issues/96) Codex and Codecov findings ([fe75ea8](https://github.com/Andi-IM/fintrack-saas/commit/fe75ea8f4e66ea4bff31af445e69d375f5bf6b80))
+* **receipts:** dark-mode variants for indigo text on card surfaces ([44080a1](https://github.com/Andi-IM/fintrack-saas/commit/44080a1ce25b16f44d04ad66c05fb68e6a9eda93))
+* **receipts:** dark-mode variants for indigo text on card surfaces ([229286f](https://github.com/Andi-IM/fintrack-saas/commit/229286fce342b3167a56e394db3ed9317e6b994f))
+* **receipts:** dark-mode variants for indigo text on card surfaces ([7478974](https://github.com/Andi-IM/fintrack-saas/commit/7478974bdcc7c325ad3c4018e30a56ff6b75ebc8))
+
+# [1.38.0-rc.2](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.1...v1.38.0-rc.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* **cash-flow:** block save while an amount field is invalid ([99a909b](https://github.com/Andi-IM/fintrack-saas/commit/99a909b59222eae6c20d04025f6d168d863dd8b8)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+* count price refresh as failed when ingestion reports no success ([302775f](https://github.com/Andi-IM/fintrack-saas/commit/302775f974253153131bdde22bede132f755d818)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+* export investment decimals as exact strings ([60bae33](https://github.com/Andi-IM/fintrack-saas/commit/60bae3342bc3e90574232dc7f699701f3c342520)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+* money fields keep exact decimals and block save on blank or invalid ([bce6d26](https://github.com/Andi-IM/fintrack-saas/commit/bce6d26701d46880ad989b948a58310b8c7849af)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+* **money:** keep exact decimal money input, never coerce blank to zero ([75afdf2](https://github.com/Andi-IM/fintrack-saas/commit/75afdf2deac1d1cb6c47a1d40aa31ea9064bdd7b)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92) [#7](https://github.com/Andi-IM/fintrack-saas/issues/7)
+* paginate investment export and cap backups at the import limit ([f7c7d89](https://github.com/Andi-IM/fintrack-saas/commit/f7c7d89d9560866f2e993180e6a58ba8088be8c6)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+* read investment backup numerics as exact text ([5e23d6e](https://github.com/Andi-IM/fintrack-saas/commit/5e23d6e7c9ccfa0ae81565063bf8c9dd1a27fb4c)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+* receipt item price rejects blank and invalid input instead of saving 0 ([59a2360](https://github.com/Andi-IM/fintrack-saas/commit/59a23604b79918176668579ccc53443af89c8200)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+* **receipts:** make scan saves idempotent and atomic ([4993ab6](https://github.com/Andi-IM/fintrack-saas/commit/4993ab6e670ef2ed261206a2c8b0c3349cc9eeba)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+* route same-key bank statement retries to RPC fingerprint ([b126660](https://github.com/Andi-IM/fintrack-saas/commit/b126660994a017aaccf73b46cde461ea3cb80990)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+* **security:** drop fake-auth flags from CI test env ([c65696f](https://github.com/Andi-IM/fintrack-saas/commit/c65696f29ababa6581cee7cf21a97a98fd7718c3)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+* **security:** keep fakes out of production and add nonce CSP ([fd0ada0](https://github.com/Andi-IM/fintrack-saas/commit/fd0ada05040b47d94d192fbefd411781e127312b)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+* **ui:** raise white-text emerald buttons to emerald-700 for AA contrast ([7366b59](https://github.com/Andi-IM/fintrack-saas/commit/7366b59e5116af690125f32ef837d58a35b8376b)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+* **ui:** replace slate-400 informational text with muted-foreground token for AA ([0441847](https://github.com/Andi-IM/fintrack-saas/commit/04418477f7d5876ea86077073cd30508108d5ca7)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+
+### Features
+
+* **investments:** add import, data reset and job-only price refresh routes ([e642fdc](https://github.com/Andi-IM/fintrack-saas/commit/e642fdc3293a3180c05f0ae33f79d135aae59498)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+* **ui:** apply modern web guidelines audit fixes ([40d04e0](https://github.com/Andi-IM/fintrack-saas/commit/40d04e05986d7b7a2724a71986336a3dc2286f5e)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+
+### Performance Improvements
+
+* **images:** remove unused picsum.photos remote pattern ([49205d0](https://github.com/Andi-IM/fintrack-saas/commit/49205d07f615173cd92a909d706a3b2683d9d8f0)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+* **ui:** drop use client from server-rendered Topbar ([9742763](https://github.com/Andi-IM/fintrack-saas/commit/974276304fca1dc65ece5a33e0ac2e91fe533ea0)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+* **ui:** reflow route shells, scope providers to dashboard, authenticated LHCI budgets ([488f898](https://github.com/Andi-IM/fintrack-saas/commit/488f8980f2a2c514c7aec5b8f8fa9947eb2f36fe)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+# [1.38.0-rc.1](https://github.com/Andi-IM/fintrack-saas/compare/v1.37.0...v1.38.0-rc.1) (2026-12-24)
+
+
+### Features
+
+* group bank statements by year within each bank ([4f27261](https://github.com/Andi-IM/fintrack-saas/commit/4f272616263f7e3dd823b53dfea63ab34c4d4987))
+
 # [1.37.0](https://github.com/Andi-IM/fintrack-saas/compare/v1.36.1...v1.37.0) (2026-12-24)
 
 

@@ -184,7 +184,7 @@ describe('CashFlowForm Component', () => {
 
     expect(screen.getByText('Edit Arus Kas')).toBeInTheDocument()
     expect(screen.getByDisplayValue('Bayar PLN')).toBeInTheDocument()
-    expect(screen.getByDisplayValue('50000')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('50.000')).toBeInTheDocument()
     expect(screen.getByDisplayValue('Kebutuhan (Needs)')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Simpan Perubahan/i })).toBeInTheDocument()
   })
@@ -214,6 +214,22 @@ describe('CashFlowForm Component', () => {
       }))
       expect(mockPush).toHaveBeenCalledWith('/')
     })
+  })
+
+  it('blocks save when an amount becomes invalid after a valid value', async () => {
+    vi.mocked(insertCashFlow).mockResolvedValue({ success: true, data: undefined })
+
+    render(<CashFlowForm initialData={null} />)
+
+    const incomeInput = screen.getByLabelText(/Arus Masuk/i)
+    fireEvent.change(incomeInput, { target: { value: '150000' } })
+    fireEvent.change(incomeInput, { target: { value: '150000,123' } })
+
+    const submitBtn = screen.getByRole('button', { name: /Simpan Arus Kas/i })
+    expect(submitBtn).toBeDisabled()
+    fireEvent.click(submitBtn)
+
+    expect(insertCashFlow).not.toHaveBeenCalled()
   })
 
   it('successfully submits existing transaction update', async () => {
@@ -317,7 +333,7 @@ describe('CashFlowForm Component', () => {
     fireEvent.click(selectReceiptBtn)
 
     expect(screen.getByDisplayValue('Giant Supermarket')).toBeInTheDocument()
-    expect(screen.getByDisplayValue('125000')).toBeInTheDocument() // Expense field filled
+    expect(screen.getByDisplayValue('125.000')).toBeInTheDocument() // Expense field filled
   })
 
   it('auto-fills fields when an Income Bank Statement item is selected', async () => {
@@ -328,7 +344,7 @@ describe('CashFlowForm Component', () => {
     fireEvent.click(selectIncomeBtn)
 
     expect(screen.getByDisplayValue('Bunga Tabungan')).toBeInTheDocument()
-    expect(screen.getByDisplayValue('5000')).toBeInTheDocument() // Income field filled
+    expect(screen.getByDisplayValue('5.000')).toBeInTheDocument() // Income field filled
   })
 
   it('auto-fills fields when an Expense Bank Statement item is selected', async () => {
@@ -339,7 +355,7 @@ describe('CashFlowForm Component', () => {
     fireEvent.click(selectExpenseBtn)
 
     expect(screen.getByDisplayValue('Biaya Admin')).toBeInTheDocument()
-    expect(screen.getByDisplayValue('6500')).toBeInTheDocument() // Expense field filled
+    expect(screen.getByDisplayValue('6.500')).toBeInTheDocument() // Expense field filled
   })
 
   it('handles invalid dates gracefully when mapping selected document', async () => {
@@ -365,7 +381,7 @@ describe('CashFlowForm Component', () => {
     fireEvent.click(selectErrorBtn)
 
     expect(screen.getByDisplayValue('Error Receipt Tx')).toBeInTheDocument()
-    expect(consoleErrorSpy).toHaveBeenCalledWith('Invalid date format', expect.any(Error))
+    expect(consoleErrorSpy).toHaveBeenCalledWith('[fintrack]', { operation: 'cash_flow_statement_date', code: 'Error' })
     
     consoleErrorSpy.mockRestore()
   })
@@ -379,7 +395,7 @@ describe('CashFlowForm Component', () => {
     fireEvent.click(selectErrorBtn)
 
     expect(screen.getByDisplayValue('Error Statement Tx')).toBeInTheDocument()
-    expect(consoleErrorSpy).toHaveBeenCalledWith('Invalid date format', expect.any(Error))
+    expect(consoleErrorSpy).toHaveBeenCalledWith('[fintrack]', { operation: 'cash_flow_statement_date', code: 'Error' })
     
     consoleErrorSpy.mockRestore()
   })
@@ -403,7 +419,7 @@ describe('CashFlowForm Component', () => {
     fireEvent.click(selectReceiptBtn)
     
     // The expense field should remain as '50000', not changed to 125000
-    expect(expenseInput.value).toBe('50000')
+    expect(expenseInput.value).toBe('50.000')
   })
 
   it('does not auto-fill income if already set when selecting statement item', async () => {
@@ -418,7 +434,7 @@ describe('CashFlowForm Component', () => {
     fireEvent.click(selectStatementBtn)
     
     // The income field should remain as '999999'
-    expect(incomeInput.value).toBe('999999')
+    expect(incomeInput.value).toBe('999.999')
   })
 
   it('does not overwrite description if already set when selecting receipt', async () => {
@@ -485,5 +501,33 @@ describe('CashFlowForm Component', () => {
     await act(async () => {
       resolvePromise({ success: true, data: undefined })
     })
+  })
+
+  it('blocks update when the amount is too precise to store exactly', async () => {
+    const initialData = {
+      id: 'tx-precise',
+      date: '2026-06-19T10:00:00.000Z',
+      // 18 significant digits: canonicalToNumber returns null for this.
+      income: '1234567890123456.78',
+      expense: 0,
+      main_category: 'Kebutuhan (Needs)',
+      sub_category: '',
+      description: 'Nominal sangat besar',
+      payment_method: 'Tunai',
+      receipt_id: null,
+      source_item_id: null,
+      created_at: '',
+    } as any
+
+    render(<CashFlowForm initialData={initialData} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Perubahan/i }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Nominal terlalu presisi untuk disimpan.'
+      )
+    })
+    expect(updateCashFlow).not.toHaveBeenCalled()
   })
 })

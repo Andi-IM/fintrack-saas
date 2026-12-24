@@ -35,8 +35,9 @@ describe('scan-mapper utilities', () => {
         ]
       }
 
-      const payload = mapReceiptResultToPayload(scanResult, fakeFile)
+      const payload = mapReceiptResultToPayload(scanResult, fakeFile, '11111111-1111-4111-8111-111111111111')
 
+      expect(payload.requestId).toBe('11111111-1111-4111-8111-111111111111')
       expect(payload.storeName).toBe('Test Store')
       expect(payload.totalPrice).toBe(15000)
       expect(payload.items).toHaveLength(1)
@@ -67,8 +68,9 @@ describe('scan-mapper utilities', () => {
         ]
       }
 
-      const payload = mapBankStatementResultToPayload(scanResult, fakeFile)
+      const payload = mapBankStatementResultToPayload(scanResult, fakeFile, '22222222-2222-4222-8222-222222222222')
 
+      expect(payload.requestId).toBe('22222222-2222-4222-8222-222222222222')
       expect(payload.bankName).toBe('BCA')
       expect(payload.statementPeriod).toBe('01/06/2026')
       expect(payload.openingBalance).toBe(100000)
@@ -84,6 +86,14 @@ describe('scan-mapper utilities', () => {
       expect(payload.bankName).toBe('Unknown Bank')
       expect(payload.statementPeriod).toBe('Unknown Period')
       expect(payload.items).toEqual([])
+    })
+
+    it('sends a cleared balance as undefined, never null, so the server schema accepts it', () => {
+      const scanResult = { openingBalance: null, closingBalance: 200000 } as unknown as OCRResult
+      const payload = mapBankStatementResultToPayload(scanResult, fakeFile)
+
+      expect(payload.openingBalance).toBeUndefined()
+      expect(payload.closingBalance).toBe(200000)
     })
 
     it('normalizes Indonesian AI period labels to first-day date input format', () => {

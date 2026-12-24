@@ -25,9 +25,9 @@ function TrendBadge({
       "inline-flex items-center gap-0.5 text-xs font-semibold shrink-0",
       light 
         ? (isPositive ? "text-emerald-300" : "text-rose-300")
-        : (isPositive ? "text-emerald-600" : "text-rose-600")
+        : (isPositive ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400")
     )}>
-      {isUp ? '↑' : '↓'} {trend.formatted} <span className={cn("text-[10px] font-normal", light ? "text-indigo-200" : "text-slate-400")}>vs lalu</span>
+      {isUp ? '↑' : '↓'} {trend.formatted} <span className={cn("text-[10px] font-normal", light ? "text-indigo-200" : "text-muted-foreground")}>vs lalu</span>
     </span>
   )
 }
@@ -129,17 +129,17 @@ export function OverviewCards({
       </Card>
       
       {/* Total Income Card */}
-      <Card className="shadow-sm border border-slate-200 rounded-xl bg-white hover:border-emerald-200 transition-colors">
+      <Card className="shadow-sm border border-slate-200 rounded-xl bg-card hover:border-emerald-200 transition-colors">
         <CardHeader className="pb-2 wrap-break-word">
-          <div className="flex items-center justify-between text-slate-500 text-xs tracking-wider uppercase mb-1">
+          <div className="flex items-center justify-between text-muted-foreground text-xs tracking-wider uppercase mb-1">
             <span className="font-semibold flex items-center">
               <TrendingUp className="w-4 h-4 mr-2 text-emerald-500"/> Pemasukan Riil
             </span>
             <TrendBadge trend={incomeTrend} />
           </div>
-          <CardTitle className="text-2xl xl:text-3xl font-bold tracking-tight text-emerald-700">{formatCurrency(realIncome)}</CardTitle>
+          <CardTitle className="text-2xl xl:text-3xl font-bold tracking-tight text-emerald-700 dark:text-emerald-400">{formatCurrency(realIncome)}</CardTitle>
           {hasTransfers && (
-            <p className="flex items-center gap-1 text-[11px] text-slate-500 mt-1">
+            <p className="flex items-center gap-1 text-[11px] text-muted-foreground mt-1">
               <ArrowLeftRight className="w-3 h-3" /> Pemindahan masuk: {formatCurrency(transferIn)}
             </p>
           )}
@@ -147,17 +147,17 @@ export function OverviewCards({
       </Card>
       
       {/* Total Expense Card */}
-      <Card className="shadow-sm border border-slate-200 rounded-xl bg-white hover:border-rose-200 transition-colors">
+      <Card className="shadow-sm border border-slate-200 rounded-xl bg-card hover:border-rose-200 transition-colors">
         <CardHeader className="pb-2 wrap-break-word">
-          <div className="flex items-center justify-between text-slate-500 text-xs tracking-wider uppercase mb-1">
+          <div className="flex items-center justify-between text-muted-foreground text-xs tracking-wider uppercase mb-1">
             <span className="font-semibold flex items-center">
               <TrendingDown className="w-4 h-4 mr-2 text-rose-500"/> Pengeluaran Riil
             </span>
             <TrendBadge trend={expenseTrend} invert />
           </div>
-          <CardTitle className="text-2xl xl:text-3xl font-bold tracking-tight text-rose-600">{formatCurrency(realExpense)}</CardTitle>
+          <CardTitle className="text-2xl xl:text-3xl font-bold tracking-tight text-rose-700 dark:text-rose-400">{formatCurrency(realExpense)}</CardTitle>
           {hasTransfers && (
-            <p className="flex items-center gap-1 text-[11px] text-slate-500 mt-1">
+            <p className="flex items-center gap-1 text-[11px] text-muted-foreground mt-1">
               <ArrowLeftRight className="w-3 h-3" /> Pemindahan dana: {formatCurrency(transferOut)}
             </p>
           )}
@@ -165,13 +165,13 @@ export function OverviewCards({
       </Card>
 
       {/* Savings Rate Card */}
-      <Card className={cn("shadow-sm border border-slate-200 rounded-xl bg-white transition-colors", healthStatus.borderColor)}>
+      <Card className={cn("shadow-sm border border-slate-200 rounded-xl bg-card transition-colors", healthStatus.borderColor)}>
         <CardHeader className="pb-2 wrap-break-word">
-          <CardDescription className="font-semibold flex items-center text-slate-500 text-xs tracking-wider uppercase mb-1">
+          <CardDescription className="font-semibold flex items-center text-muted-foreground text-xs tracking-wider uppercase mb-1">
             <PiggyBank className="w-4 h-4 mr-2 text-indigo-500"/> Rasio Tabungan
           </CardDescription>
           <div className="flex items-baseline gap-2 flex-wrap sm:flex-nowrap">
-            <CardTitle className="text-2xl xl:text-3xl font-bold tracking-tight text-slate-800">
+            <CardTitle className="text-2xl xl:text-3xl font-bold tracking-tight text-foreground">
               {savingsRate.toFixed(1)}%
             </CardTitle>
             <span className={cn("inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold border shrink-0", healthStatus.color)}>
@@ -183,7 +183,7 @@ export function OverviewCards({
             <div className="w-full bg-slate-200 rounded-full h-1.5">
               <div className={cn("h-1.5 rounded-full", healthStatus.bar)} style={{ width: `${barPercent}%` }} />
             </div>
-            <p className="text-[10px] text-slate-500 mt-1">Target minimal {SAVINGS_TARGET_PERCENT}% (aturan 50/30/20)</p>
+            <p className="text-[10px] text-muted-foreground mt-1">Target minimal {SAVINGS_TARGET_PERCENT}% (aturan 50/30/20)</p>
           </div>
         </CardHeader>
       </Card>

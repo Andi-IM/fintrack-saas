@@ -24,14 +24,14 @@ export function DashboardCashCard({ accounts }: DashboardCashCardProps) {
               <Wallet className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Uang Tunai</span>
             </div>
-            <h3 className="text-lg font-bold tracking-tight text-white">Pantau Uang Cash Anda</h3>
+            <h2 className="text-lg font-bold tracking-tight text-white">Pantau Uang Cash Anda</h2>
             <p className="text-sm text-emerald-100/90 leading-relaxed">
               Catat uang tunai yang Anda pegang, di luar saldo bank. Buat akun tunai dan lacak setiap pengeluaran tunai.
             </p>
           </div>
           <Link
             href="/accounts"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-emerald-900 font-bold text-sm shadow-lg hover:bg-emerald-50 transition-all active:scale-95 shrink-0"
+            className="inline-flex min-h-11 items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-emerald-900 font-bold text-sm shadow-lg hover:bg-emerald-50 transition-all active:scale-95 shrink-0"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
             <span>Catat Uang Cash</span>
@@ -82,7 +82,7 @@ export function DashboardCashCard({ accounts }: DashboardCashCardProps) {
           </div>
           <Link
             href="/accounts"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm shadow-md shadow-emerald-600/30 transition-all hover:scale-[1.02] active:scale-[0.98] shrink-0"
+            className="inline-flex min-h-11 items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-sm shadow-md shadow-emerald-600/30 transition-all hover:scale-[1.02] active:scale-[0.98] shrink-0"
           >
             <span>Kelola Akun Tunai</span>
             <ArrowRight className="w-4 h-4" aria-hidden="true" />

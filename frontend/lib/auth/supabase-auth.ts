@@ -4,6 +4,7 @@ import { AuthService } from './types'
 import { createClient } from '@/lib/supabase/server'
 import { updateSession as supabaseUpdateSession } from '@/lib/supabase/middleware'
 import { redirect } from 'next/navigation'
+import { logError } from '@/lib/logging/log-error'
 
 export class SupabaseAuthService implements AuthService {
   async login(origin: string): Promise<void> {
@@ -17,7 +18,7 @@ export class SupabaseAuthService implements AuthService {
     })
 
     if (error) {
-      console.error('Github auth error:', error.message)
+      logError('github_auth', error)
       redirect('/login?message=Autentikasi%20gagal.%20Silakan%20coba%20lagi.')
     }
 

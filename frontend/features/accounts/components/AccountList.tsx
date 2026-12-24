@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { MoneyInput } from '@/components/ui/money-input'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Account, AccountType } from '@/lib/repositories/types'
 import type { AccountWithBalance } from '@/features/accounts/types'
@@ -50,7 +51,7 @@ export function AccountList({ accounts }: { accounts: AccountWithBalance[] }) {
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-poppins font-bold tracking-tight text-slate-900">Akun</h1>
+          <h1 className="text-2xl font-poppins font-bold tracking-tight text-foreground">Akun</h1>
           <p className="text-muted-foreground">Rekening bank, e-wallet, dan uang tunai dalam satu daftar</p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -60,7 +61,7 @@ export function AccountList({ accounts }: { accounts: AccountWithBalance[] }) {
               Transfer Antar Akun
             </Link>
           </Button>
-          <Button onClick={() => setIsCreateOpen(true)} className="bg-indigo-600 hover:bg-indigo-700">
+          <Button onClick={() => setIsCreateOpen(true)} className="bg-indigo-600 text-white hover:bg-indigo-700">
             <Plus className="w-4 h-4 mr-2" />
             Tambah Akun
           </Button>
@@ -73,7 +74,7 @@ export function AccountList({ accounts }: { accounts: AccountWithBalance[] }) {
         <Card>
           <CardContent className="py-12 text-center">
             <Wallet className="w-12 h-12 mx-auto text-muted-foreground/50 mb-4" />
-            <h3 className="text-lg font-medium mb-2">Belum ada akun</h3>
+            <h2 className="text-lg font-medium mb-2">Belum ada akun</h2>
             <p className="text-muted-foreground mb-4">Buat akun bank, e-wallet, atau tunai untuk mulai melacak posisi uang Anda</p>
             <Button onClick={() => setIsCreateOpen(true)}>
               <Plus className="w-4 h-4 mr-2" />
@@ -87,7 +88,7 @@ export function AccountList({ accounts }: { accounts: AccountWithBalance[] }) {
           if (grouped.length === 0) return null
           return (
             <section key={type} className="space-y-3" aria-label={`Akun ${TYPE_LABELS[type]}`}>
-              <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500">{TYPE_LABELS[type]}</h2>
+              <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">{TYPE_LABELS[type]}</h2>
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {grouped.map((account) => (
                   <AccountCard
@@ -154,11 +155,11 @@ function AccountTotals({ accounts }: { accounts: AccountWithBalance[] }) {
   return (
     <section aria-label="Total saldo akun" className="flex flex-wrap gap-3">
       {totals.map(([currency, total]) => (
-        <div key={currency} className="rounded-xl border border-slate-200 bg-white px-4 py-3">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+        <div key={currency} className="rounded-xl border border-slate-200 bg-card px-4 py-3">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
             Total {currency} · masuk net worth
           </div>
-          <div className="text-lg font-bold text-slate-900">{formatMoney(total, currency)}</div>
+          <div className="text-lg font-bold text-foreground">{formatMoney(total, currency)}</div>
         </div>
       ))}
     </section>
@@ -183,7 +184,7 @@ function AccountCard({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <Icon className="w-5 h-5 text-indigo-600 shrink-0" />
-            <CardTitle className="text-base font-medium truncate">{account.display_name}</CardTitle>
+            <CardTitle as="h3" className="text-base font-medium truncate">{account.display_name}</CardTitle>
           </div>
           <div className="flex items-center gap-1 shrink-0">
             <Button variant="ghost" size="icon" onClick={onEdit} className="h-7 w-7" aria-label={`Edit ${account.display_name}`}>
@@ -211,20 +212,20 @@ function AccountCard({
             .join(' · ')}
         </div>
         <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold">
-          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">{TYPE_LABELS[account.type]}</span>
+          <span className="rounded-full bg-slate-100 dark:bg-muted px-2 py-0.5 text-muted-foreground">{TYPE_LABELS[account.type]}</span>
           {account.ownership === 'custodial' && (
             <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-700">
               Titipan{account.owner_label ? `: ${account.owner_label}` : ''}
             </span>
           )}
           {!account.include_in_net_worth && (
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">Di luar net worth</span>
+            <span className="rounded-full bg-slate-100 dark:bg-muted px-2 py-0.5 text-muted-foreground">Di luar net worth</span>
           )}
           {account.is_default && <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-indigo-700">Default</span>}
-          {account.status === 'closed' && <span className="rounded-full bg-slate-200 px-2 py-0.5 text-slate-600">Arsip</span>}
+          {account.status === 'closed' && <span className="rounded-full bg-slate-200 px-2 py-0.5 text-muted-foreground">Arsip</span>}
         </div>
         <div className="pt-2 border-t space-y-0.5">
-          <div className="text-base font-bold text-slate-900">
+          <div className="text-base font-bold text-foreground">
             {formatMoney(Number(account.current_balance), account.currency)}
           </div>
           <div className="text-xs text-muted-foreground">
@@ -249,6 +250,9 @@ function AccountForm({ initialData, onDone }: { initialData?: Account; onDone: (
   const [includeInNetWorth, setIncludeInNetWorth] = useState(
     initialData?.include_in_net_worth ?? true
   )
+  const [currency, setCurrency] = useState(initialData?.currency ?? 'IDR')
+  const [openingBalance, setOpeningBalance] = useState(String(initialData?.opening_balance ?? 0))
+  const [openingBalanceInvalid, setOpeningBalanceInvalid] = useState(false)
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -264,7 +268,7 @@ function AccountForm({ initialData, onDone }: { initialData?: Account; onDone: (
       ownership,
       owner_label: String(form.get('owner_label') || '').trim() || null,
       include_in_net_worth: includeInNetWorth,
-      opening_balance: Number(form.get('opening_balance') || 0),
+      opening_balance: Number(openingBalance || 0),
       opening_balance_at: openingDate ? new Date(openingDate).toISOString() : undefined,
       status: initialData?.status ?? 'active',
       is_default: form.get('is_default') === 'on',
@@ -285,8 +289,8 @@ function AccountForm({ initialData, onDone }: { initialData?: Account; onDone: (
   }
 
   const selectClass =
-    'h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600'
-  const labelClass = 'text-xs font-bold text-slate-500 uppercase tracking-wider'
+    'h-11 w-full rounded-lg border border-slate-200 bg-card px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600'
+  const labelClass = 'text-xs font-bold text-muted-foreground uppercase tracking-wider'
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
@@ -312,7 +316,7 @@ function AccountForm({ initialData, onDone }: { initialData?: Account; onDone: (
         </div>
         <div className="space-y-2">
           <Label htmlFor="account-currency" className={labelClass}>Mata Uang</Label>
-          <Input id="account-currency" name="currency" defaultValue={initialData?.currency ?? 'IDR'} maxLength={3} className="h-11 rounded-lg uppercase" />
+          <Input id="account-currency" name="currency" value={currency} onChange={(event) => setCurrency(event.target.value)} maxLength={3} className="h-11 rounded-lg uppercase" />
         </div>
       </div>
 
@@ -383,13 +387,14 @@ function AccountForm({ initialData, onDone }: { initialData?: Account; onDone: (
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-2">
           <Label htmlFor="account-opening-balance" className={labelClass}>Saldo Awal</Label>
-          <Input
+          <MoneyInput
             id="account-opening-balance"
-            name="opening_balance"
-            type="number"
-            step="any"
-            defaultValue={initialData ? Number(initialData.opening_balance) : 0}
-            className="h-11 rounded-lg font-mono"
+            value={openingBalance}
+            onValueChange={setOpeningBalance}
+            onErrorChange={setOpeningBalanceInvalid}
+            allowNegative
+            currency={currency.toUpperCase()}
+            disabled={isPending}
           />
         </div>
         <div className="space-y-2">
@@ -422,7 +427,7 @@ function AccountForm({ initialData, onDone }: { initialData?: Account; onDone: (
       <input type="hidden" name="sort_order" value={initialData?.sort_order ?? 0} />
 
       <DialogFooter>
-        <Button type="submit" disabled={isPending} className="bg-indigo-600 hover:bg-indigo-700">
+        <Button type="submit" disabled={isPending || openingBalanceInvalid} className="bg-indigo-600 text-white hover:bg-indigo-700">
           {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           {initialData ? 'Simpan' : 'Buat Akun'}
         </Button>

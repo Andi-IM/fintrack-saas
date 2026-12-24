@@ -7,4 +7,10 @@
  */
 export type ActionResponse<T = void> =
   | { success: true; data?: T }
-  | { success: false; error: string; fieldErrors?: Record<string, string[]> }
+  | {
+      success: false
+      error: string
+      fieldErrors?: Record<string, string[]>
+      // The failed operation may have committed; retry the same request instead of starting a new one.
+      unknownOutcome?: true
+    }

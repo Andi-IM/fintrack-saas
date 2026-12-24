@@ -27,15 +27,20 @@ import { Button } from '@/components/ui/button'
 import ItemEditDialog from '@/components/statements/ItemEditDialog'
 import type { ItemFormData } from '@/components/statements/ItemEditDialog'
 import { BankStatementListSkeleton } from '@/components/ui/statements-skeleton'
+import { QueryErrorAlert } from '@/components/feedback/QueryErrorAlert'
 import { formatDateForInput } from '@/lib/utils/date'
-import { formatStatementPeriodLabel } from '@/lib/utils/statement-period'
+import { formatStatementPeriodLabel, getStatementYearKey, groupStatementsByYear } from '@/lib/utils/statement-period'
 import { cn } from '@/lib/utils'
 
 export function BankStatementListView({
   groupedData,
   loading,
+  isError,
+  error,
+  refetch,
   expandedBanks,
   expandedPeriods,
+  expandedYears,
   editingItem,
   addingToStatement,
   activeMobileItem,
@@ -45,6 +50,7 @@ export function BankStatementListView({
   addItemMutation,
   toggleBank,
   togglePeriod,
+  toggleYear,
   setEditingItem,
   setAddingToStatement,
   setActiveMobileItem,
@@ -56,11 +62,15 @@ export function BankStatementListView({
     return <BankStatementListSkeleton />
   }
 
+  if (isError) {
+    return <QueryErrorAlert error={error} onRetry={refetch} subject="bank statements" />
+  }
+
   if (!groupedData || Object.keys(groupedData).length === 0) {
     return (
-      <Card className="border-dashed border-2 bg-slate-50/50" data-testid="empty-statement-state">
-        <CardContent className="h-64 flex flex-col items-center justify-center text-slate-500 space-y-4">
-          <FileText className="w-16 h-16 stroke-[1.5] text-slate-300" />
+      <Card className="border-dashed border-2 bg-muted/50" data-testid="empty-statement-state">
+        <CardContent className="h-64 flex flex-col items-center justify-center text-muted-foreground space-y-4">
+          <FileText className="w-16 h-16 stroke-[1.5] text-muted-foreground/50" />
           <p className="text-sm font-medium">
           No bank statements found. Upload one to get started.
           </p>
@@ -73,49 +83,69 @@ export function BankStatementListView({
     <>
       <div className="space-y-4">
         {Object.entries(groupedData).map(([bank, statements]) => (
-          <section key={bank} aria-label={`Grup Bank ${bank}`} className="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-sm">
+          <section key={bank} aria-label={`Grup Bank ${bank}`} className="border border-border rounded-xl overflow-hidden bg-card text-card-foreground shadow-sm">
             {/* Bank Header */}
-            <button
-              type="button"
-              onClick={() => toggleBank(bank)}
-              aria-expanded={expandedBanks.includes(bank)}
-              className="w-full flex items-center justify-between p-4 hover:bg-slate-50 transition-colors bg-slate-50/50"
-            >
-              <div className="flex items-center gap-3">
-                <div className="bg-indigo-100 p-2 rounded-lg text-indigo-600">
-                  <Building2 className="w-5 h-5" />
+            <h2>
+              <button
+                type="button"
+                onClick={() => toggleBank(bank)}
+                aria-expanded={expandedBanks.includes(bank)}
+                className="w-full flex items-center justify-between gap-3 p-4 hover:bg-muted/50 transition-colors bg-muted/50"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="bg-indigo-500/100/15 p-2 rounded-lg text-indigo-600 dark:text-indigo-400 shrink-0">
+                    <Building2 className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                  <span className="break-words text-left font-bold text-foreground">{bank}</span>
+                  <span className="shrink-0 text-xs font-medium bg-muted text-muted-foreground px-2 py-0.5 rounded-full">
+                    {statements.length} Statements
+                  </span>
                 </div>
-                <h3 className="font-bold text-slate-900">{bank}</h3>
-                <span className="text-xs font-medium bg-slate-200 text-slate-600 px-2 py-0.5 rounded-full">
-                  {statements.length} Statements
-                </span>
-              </div>
-              {expandedBanks.includes(bank) ? <ChevronDown className="w-5 h-5 text-slate-400" /> : <ChevronRight className="w-5 h-5 text-slate-400" />}
-            </button>
+                {expandedBanks.includes(bank) ? <ChevronDown className="w-5 h-5 text-muted-foreground" /> : <ChevronRight className="w-5 h-5 text-muted-foreground" />}
+              </button>
+            </h2>
 
             {/* Periods List */}
-            {expandedBanks.includes(bank) && (
+            {expandedBanks.includes(bank) && groupStatementsByYear(statements).map(({ year, statements: yearStatements }) => {
+              const yearKey = getStatementYearKey(bank, year)
+              const yearExpanded = expandedYears.includes(yearKey)
+              return (
+              <div key={yearKey} className="border-t border-border first:border-t-0">
+                <button
+                  type="button"
+                  onClick={() => toggleYear(yearKey)}
+                  aria-expanded={yearExpanded}
+                  className="w-full flex items-center justify-between px-6 py-3 hover:bg-muted/50 transition-colors"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="text-sm font-bold text-foreground">{year ?? 'Unknown year'}</span>
+                    <span className="text-xs font-medium text-muted-foreground">{yearStatements.length} Statements</span>
+                  </div>
+                  {yearExpanded ? <ChevronDown className="w-4 h-4 text-muted-foreground" /> : <ChevronRight className="w-4 h-4 text-muted-foreground" />}
+                </button>
+
+                {yearExpanded && (
               <div className="divide-y divide-slate-100">
-                {statements.map((statement) => {
+                {yearStatements.map((statement) => {
                   const statementPeriodLabel = formatStatementPeriodLabel(statement.statement_period)
 
                   return (
-                    <article key={statement.id} className="bg-white">
-                    <div className="w-full flex items-center justify-between px-6 py-3 hover:bg-slate-50/50 transition-colors">
+                    <article key={statement.id} className="bg-card text-card-foreground">
+                    <div className="w-full flex flex-wrap items-center justify-between gap-2 px-6 py-3 hover:bg-muted/50 transition-colors">
                       <button
                         type="button"
                         onClick={() => togglePeriod(statement.id)}
                         aria-expanded={expandedPeriods.includes(statement.id)}
-                        className="flex-1 flex items-center gap-3 text-left focus-visible:outline-indigo-500 cursor-pointer outline-none"
+                        className="min-h-11 min-w-40 flex-1 flex items-center gap-3 text-left focus-visible:outline-indigo-500 cursor-pointer outline-none"
                       >
-                        <Calendar className="w-4 h-4 text-slate-400" aria-hidden="true" />
-                        <span className="text-sm font-semibold text-slate-700 hover:text-indigo-600 transition-colors">{statementPeriodLabel}</span>
+                        <Calendar className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
+                        <span className="text-sm font-semibold text-muted-foreground hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">{statementPeriodLabel}</span>
                       </button>
-                      <div className="flex items-center gap-2">
+                      <div className="flex shrink-0 items-center gap-2">
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-8 w-8 text-rose-500 hover:text-rose-700 hover:bg-rose-50"
+                          className="h-11 w-11 lg:h-8 lg:w-8 text-rose-500 hover:text-rose-700 dark:hover:text-rose-400 hover:bg-rose-500/100/10"
                           aria-label={`Hapus laporan mutasi ${statementPeriodLabel}`}
                           onClick={(e) => handleDeleteStatement(e, statement.id, statement.file_path)}
                           disabled={deleteMutation.isPending && deleteMutation.variables?.id === statement.id}
@@ -129,7 +159,7 @@ export function BankStatementListView({
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="h-8 text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 font-bold text-xs"
+                          className="h-11 lg:h-8 text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 hover:bg-indigo-500/100/10 font-bold text-xs"
                           onClick={(e) => {
                             e.stopPropagation()
                             handleViewFile(statement.file_path)
@@ -142,7 +172,7 @@ export function BankStatementListView({
                           type="button"
                           onClick={() => togglePeriod(statement.id)}
                           tabIndex={-1}
-                          className="outline-none cursor-pointer text-slate-300 hover:text-slate-500 ml-1"
+                          className="inline-flex min-h-11 min-w-11 items-center justify-center outline-none cursor-pointer text-muted-foreground/50 hover:text-muted-foreground"
                           aria-hidden="true"
                         >
                           {expandedPeriods.includes(statement.id) ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
@@ -152,19 +182,19 @@ export function BankStatementListView({
 
                     {/* Transaction Details */}
                     {expandedPeriods.includes(statement.id) && (
-                      <div className="px-6 pb-4 bg-slate-50/30">
+                      <div className="px-6 pb-4 bg-muted/30">
                         {/* Balance Summary */}
                         <div className="grid grid-cols-2 gap-3 mb-3">
-                          <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-sm">
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Saldo Awal</p>
-                            <p className="text-sm font-bold text-slate-700 tabular-nums flex items-baseline gap-1">
+                          <div className="bg-card text-card-foreground p-3 rounded-lg border border-border shadow-sm">
+                            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Saldo Awal</p>
+                            <p className="text-sm font-bold text-muted-foreground tabular-nums flex items-baseline gap-1">
                               <span className="text-xs opacity-70 font-medium">Rp</span>
                               <span>{(statement.opening_balance || 0).toLocaleString('id-ID')}</span>
                             </p>
                           </div>
-                          <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-sm">
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Saldo Akhir</p>
-                            <p className="text-sm font-bold text-indigo-600 tabular-nums flex items-baseline gap-1">
+                          <div className="bg-card text-card-foreground p-3 rounded-lg border border-border shadow-sm">
+                            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Saldo Akhir</p>
+                            <p className="text-sm font-bold text-indigo-600 dark:text-indigo-400 tabular-nums flex items-baseline gap-1">
                               <span className="text-xs opacity-70 font-medium">Rp</span>
                               <span>{(statement.closing_balance || 0).toLocaleString('id-ID')}</span>
                             </p>
@@ -172,9 +202,17 @@ export function BankStatementListView({
                         </div>
 
                         {/* Desktop Table View */}
-                        <div className="hidden md:block rounded-lg border border-slate-200 bg-white overflow-hidden shadow-sm">
+                        <div
+                          className="hidden md:block rounded-lg border border-border bg-card shadow-sm overflow-x-auto focus-visible:outline-2 focus-visible:outline-ring"
+                          role="region"
+                          aria-label={`Tabel transaksi statement ${statement.bank_name} ${statement.statement_period}`}
+                          tabIndex={0}
+                        >
                           <table className="w-full text-left text-xs">
-                            <thead className="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider border-b border-slate-200">
+                            <caption className="sr-only">
+                              Transaksi statement {statement.bank_name} periode {statement.statement_period}
+                            </caption>
+                            <thead className="bg-muted text-muted-foreground font-bold uppercase tracking-wider border-b border-border">
                               <tr>
                                 <th scope="col" className="px-4 py-2">Date</th>
                                 <th scope="col" className="px-4 py-2">Description</th>
@@ -185,19 +223,19 @@ export function BankStatementListView({
                             </thead>
                             <tbody data-state="loaded" className="divide-y divide-slate-100">
                               {statement.bank_statement_items.map((item) => (
-                                <tr key={item.id} className="hover:bg-slate-50 transition-colors">
-                                  <td className="px-4 py-2.5 text-slate-500 whitespace-nowrap">
+                                <tr key={item.id} className="hover:bg-muted/50 transition-colors">
+                                  <td className="px-4 py-2.5 text-muted-foreground whitespace-nowrap">
                                     {new Date(item.date).toLocaleString('id-ID', {
                                       day: '2-digit', month: '2-digit', year: 'numeric',
                                       hour: '2-digit', minute: '2-digit',
                                     })}
                                   </td>
                                   <td className="px-4 py-2.5">
-                                    <p className="font-bold text-slate-700 line-clamp-1">{item.description}</p>
-                                    <p className="text-[10px] text-slate-400">{item.category}</p>
+                                    <p className="font-bold text-muted-foreground line-clamp-1">{item.description}</p>
+                                    <p className="text-[10px] text-muted-foreground">{item.category}</p>
                                   </td>
                                   <td className="px-4 py-2.5 text-right whitespace-nowrap">
-                                    <div className={cn("flex items-center justify-between w-full tabular-nums font-bold", item.type === 'income' ? 'text-emerald-600' : 'text-rose-600')}>
+                                    <div className={cn("flex items-center justify-between w-full tabular-nums font-bold", item.type === 'income' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400')}>
                                       <div className="flex items-center gap-1 opacity-80">
                                         {item.type === 'income' ? <ArrowDownLeft className="w-3 h-3" /> : <ArrowUpRight className="w-3 h-3" />}
                                         <span className="text-xs">Rp</span>
@@ -205,7 +243,7 @@ export function BankStatementListView({
                                       <span>{item.amount.toLocaleString('id-ID')}</span>
                                     </div>
                                   </td>
-                                  <td className="px-4 py-2.5 text-right whitespace-nowrap tabular-nums font-medium text-slate-600">
+                                  <td className="px-4 py-2.5 text-right whitespace-nowrap tabular-nums font-medium text-muted-foreground">
                                     {item.balance !== null && item.balance !== undefined ? (
                                       <div className="flex items-center justify-between w-full">
                                         <span className="text-xs opacity-70">Rp</span>
@@ -220,7 +258,7 @@ export function BankStatementListView({
                                       <Button
                                         variant="ghost"
                                         size="icon"
-                                        className="h-7 w-7 text-indigo-700 hover:text-indigo-800 hover:bg-indigo-50"
+                                        className="h-7 w-7 text-indigo-700 dark:text-indigo-300 hover:text-indigo-800 dark:hover:text-indigo-200 hover:bg-indigo-500/100/10"
                                         aria-label={`Edit item ${item.description}`}
                                         onClick={(e) => {
                                           e.stopPropagation()
@@ -232,7 +270,7 @@ export function BankStatementListView({
                                       <Button
                                         variant="ghost"
                                         size="icon"
-                                        className="h-7 w-7 text-rose-700 hover:text-rose-800 hover:bg-rose-50"
+                                        className="h-7 w-7 text-rose-700 hover:text-rose-800 dark:text-rose-400 dark:hover:text-rose-300 hover:bg-rose-500/100/10"
                                         aria-label={`Hapus item ${item.description}`}
                                         onClick={(e) => handleDeleteItem(e, item.id)}
                                         disabled={deleteItemMutation.isPending && deleteItemMutation.variables === item.id}
@@ -249,11 +287,11 @@ export function BankStatementListView({
                               ))}
                             </tbody>
                           </table>
-                          <div className="px-4 py-2 border-t border-slate-100 bg-slate-50/50">
+                          <div className="px-4 py-2 border-t border-border bg-muted/50">
                             <Button
                               variant="ghost"
                               size="sm"
-                              className="h-7 text-xs text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 font-bold"
+                              className="h-7 text-xs text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 hover:bg-indigo-500/100/10 font-bold"
                               onClick={(e) => {
                                 e.stopPropagation()
                                 setAddingToStatement(statement.id)
@@ -271,28 +309,28 @@ export function BankStatementListView({
                             <button
                               type="button"
                               key={item.id}
-                              className="w-full text-left bg-white rounded-lg border border-slate-200 p-3.5 space-y-2 shadow-none hover:border-indigo-100 hover:bg-slate-50/30 transition-all cursor-pointer active:scale-[0.99] focus-visible:outline-indigo-500"
+                              className="w-full text-left bg-card text-card-foreground rounded-lg border border-border p-3.5 space-y-2 shadow-none hover:border-border hover:bg-muted/30 transition-all cursor-pointer active:scale-[0.99] focus-visible:outline-indigo-500"
                               onClick={() => setActiveMobileItem({ statementId: statement.id, item })}
                             >
                               <div className="flex justify-between items-start gap-2">
                                 <div>
-                                  <p className="text-[10px] font-bold text-slate-500">
+                                  <p className="text-[10px] font-bold text-muted-foreground">
                                     {new Date(item.date).toLocaleString('id-ID', {
                                       day: '2-digit', month: '2-digit', year: 'numeric',
                                       hour: '2-digit', minute: '2-digit',
                                     })}
                                   </p>
-                                  <p className="font-bold text-slate-800 text-xs mt-1 leading-normal break-words">
+                                  <p className="font-bold text-foreground text-xs mt-1 leading-normal break-words">
                                     {item.description}
                                   </p>
                                   {item.category && (
-                                    <span className="inline-block mt-1 text-[9px] font-bold uppercase tracking-wider text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
+                                    <span className="inline-block mt-1 text-[9px] font-bold uppercase tracking-wider text-muted-foreground bg-muted px-1.5 py-0.5 rounded border border-border">
                                       {item.category}
                                     </span>
                                   )}
                                 </div>
                                 <div className="text-right">
-                                    <div className={cn("flex items-center justify-between w-full tabular-nums font-bold text-xs", item.type === 'income' ? 'text-emerald-600' : 'text-rose-600')}>
+                                    <div className={cn("flex items-center justify-between w-full tabular-nums font-bold text-xs", item.type === 'income' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400')}>
                                       <div className="flex items-center gap-0.5 opacity-80">
                                         {item.type === 'income' ? <ArrowDownLeft className="w-2.5 h-2.5" /> : <ArrowUpRight className="w-2.5 h-2.5" />}
                                         <span className="text-[10px]">Rp</span>
@@ -300,7 +338,7 @@ export function BankStatementListView({
                                       <span>{item.amount.toLocaleString('id-ID')}</span>
                                     </div>
                                   {item.balance !== null && item.balance !== undefined && (
-                                      <div className="flex items-center justify-between w-full text-[9px] text-slate-400 tabular-nums mt-0.5">
+                                      <div className="flex items-center justify-between w-full text-[9px] text-muted-foreground tabular-nums mt-0.5">
                                         <span className="opacity-70">Saldo: Rp</span>
                                         <span>{Number(item.balance).toLocaleString('id-ID')}</span>
                                       </div>
@@ -313,7 +351,7 @@ export function BankStatementListView({
                           <Button
                             variant="outline"
                             size="sm"
-                            className="w-full h-8 text-xs text-indigo-600 border-indigo-200 hover:bg-indigo-50 font-bold flex items-center justify-center gap-1.5 rounded-lg"
+                            className="w-full h-8 text-xs text-indigo-600 dark:text-indigo-400 border-indigo-500/30 hover:bg-indigo-500/100/10 font-bold flex items-center justify-center gap-1.5 rounded-lg"
                             onClick={(e) => {
                               e.stopPropagation()
                               setAddingToStatement(statement.id)
@@ -328,7 +366,10 @@ export function BankStatementListView({
                   )
                 })}
               </div>
-            )}
+                )}
+              </div>
+              )
+            })}
           </section>
         ))}
       </div>
@@ -371,35 +412,35 @@ export function BankStatementListView({
       <Dialog open={!!activeMobileItem} onOpenChange={() => setActiveMobileItem(null)}>
         <DialogContent
           showCloseButton={false}
-          className="fixed bottom-0 top-auto left-0 right-0 translate-y-0 translate-x-0 w-full max-w-full rounded-t-2xl rounded-b-none border-t border-slate-200 p-6 gap-4 bg-white pb-8 focus:outline-none focus-visible:ring-0 data-open:animate-in data-open:fade-in-0 data-open:slide-in-from-bottom-full data-closed:animate-out data-closed:fade-out-0 data-closed:slide-out-to-bottom-full duration-200 ease-out"
+          className="fixed bottom-0 top-auto left-0 right-0 translate-y-0 translate-x-0 w-full max-w-full rounded-t-2xl rounded-b-none border-t border-border p-6 gap-4 bg-card text-card-foreground pb-8 focus:outline-none focus-visible:ring-0 data-open:animate-in data-open:fade-in-0 data-open:slide-in-from-bottom-full data-closed:animate-out data-closed:fade-out-0 data-closed:slide-out-to-bottom-full duration-200 ease-out"
         >
-          <div className="mx-auto w-12 h-1.5 bg-slate-200 rounded-full mb-2" />
+          <div className="mx-auto w-12 h-1.5 bg-muted rounded-full mb-2" />
           <DialogHeader className="text-left">
-            <DialogTitle className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+            <DialogTitle className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
               Kelola Item Mutasi
             </DialogTitle>
-            <DialogDescription className="text-slate-900 font-bold text-base mt-1.5 leading-relaxed">
+            <DialogDescription className="text-foreground font-bold text-base mt-1.5 leading-relaxed">
               {activeMobileItem?.item.description || 'Tanpa Deskripsi'}
             </DialogDescription>
           </DialogHeader>
 
           {activeMobileItem && (
             <div className="space-y-4 my-2">
-              <div className="flex justify-between items-center bg-slate-50 p-3 rounded-lg border border-slate-100">
-                <span className="text-xs text-slate-500 font-medium">Nominal Mutasi</span>
-                <div className={cn("flex items-baseline gap-1 font-bold tabular-nums text-base", activeMobileItem.item.type === 'income' ? 'text-emerald-600' : 'text-rose-600')}>
+              <div className="flex justify-between items-center bg-muted/50 p-3 rounded-lg border border-border">
+                <span className="text-xs text-muted-foreground font-medium">Nominal Mutasi</span>
+                <div className={cn("flex items-baseline gap-1 font-bold tabular-nums text-base", activeMobileItem.item.type === 'income' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400')}>
                   <span className="text-xs opacity-70 font-medium">{activeMobileItem.item.type === 'income' ? '+' : '-'} Rp</span>
                   <span>{activeMobileItem.item.amount.toLocaleString('id-ID')}</span>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-2 text-xs text-slate-500">
+              <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
                 <div>
-                  <span className="block text-[10px] text-slate-400 uppercase font-bold tracking-tight">Kategori</span>
-                  <span className="font-bold text-slate-800 mt-0.5 block">{activeMobileItem.item.category || '-'}</span>
+                  <span className="block text-[10px] text-muted-foreground uppercase font-bold tracking-tight">Kategori</span>
+                  <span className="font-bold text-foreground mt-0.5 block">{activeMobileItem.item.category || '-'}</span>
                 </div>
                 <div>
-                  <span className="block text-[10px] text-slate-400 uppercase font-bold tracking-tight">Tanggal</span>
-                  <span className="font-bold text-slate-800 mt-0.5 block">
+                  <span className="block text-[10px] text-muted-foreground uppercase font-bold tracking-tight">Tanggal</span>
+                  <span className="font-bold text-foreground mt-0.5 block">
                     {new Date(activeMobileItem.item.date).toLocaleString('id-ID', {
                       day: '2-digit', month: '2-digit', year: 'numeric',
                       hour: '2-digit', minute: '2-digit',
@@ -424,7 +465,7 @@ export function BankStatementListView({
             </Button>
             <Button
               variant="outline"
-              className="w-full border-rose-200 text-rose-700 hover:bg-rose-50 hover:text-rose-800 font-bold h-11 flex items-center justify-center gap-2 rounded-xl"
+              className="w-full border-rose-500/30 text-rose-700 dark:text-rose-400 hover:bg-rose-500/100/10 hover:text-rose-800 dark:hover:text-rose-300 font-bold h-11 flex items-center justify-center gap-2 rounded-xl"
               onClick={async () => {
                 if (activeMobileItem && confirm('Delete this transaction item?')) {
                   await deleteItemMutation.mutateAsync(activeMobileItem.item.id)
@@ -436,7 +477,7 @@ export function BankStatementListView({
             </Button>
             <Button
               variant="ghost"
-              className="w-full text-slate-500 hover:bg-slate-100 font-bold h-11 rounded-xl"
+              className="w-full text-muted-foreground hover:bg-muted font-bold h-11 rounded-xl"
               onClick={() => setActiveMobileItem(null)}
               data-testid="batal-btn"
             >

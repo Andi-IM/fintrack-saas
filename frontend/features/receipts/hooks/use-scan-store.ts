@@ -25,7 +25,7 @@ interface ScanState {
   setScanToken: (token: string | null) => void
   setErrorMessage: (message: string | null) => void
   resetScan: () => void
-  updateScanResultItem: (index: number, field: string, value: string | number) => void
+  updateScanResultItem: (index: number, field: string, value: string | number | null) => void
   deleteScanResultItem: (index: number) => void
   addScanResultItem: () => void
   updateScanResultField: (field: keyof OCRResult, value: string | number | null) => void

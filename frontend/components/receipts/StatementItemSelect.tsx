@@ -1,5 +1,6 @@
 'use client'
 
+import { logError } from '@/lib/logging/log-error'
 import * as React from "react"
 import { Check, ChevronsUpDown, Calendar as CalendarIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -72,7 +73,7 @@ export function StatementItemSelect({ value, onChange, onSelect, disabled, filte
           setStatements(availableStatements)
         }
       } catch (error) {
-        console.error("Failed to fetch data for StatementItemSelect", error)
+        logError("Failed to fetch data for StatementItemSelect", error)
       } finally {
         setLoading(false)
       }
@@ -125,17 +126,17 @@ export function StatementItemSelect({ value, onChange, onSelect, disabled, filte
           variant="outline"
           role="combobox"
           aria-expanded={open}
-          className="w-full justify-between h-10 text-sm font-normal rounded-lg border-slate-200"
+          className="w-full justify-between h-11 text-sm font-normal rounded-lg border-slate-200"
           disabled={disabled || loading}
         >
           {selectedItem ? (
             <div className="flex items-center gap-2 truncate">
               <span className="font-semibold text-indigo-600">[{selectedItem.bankName}]</span>
               <span className="truncate">{selectedItem.description}</span>
-              <span className="text-slate-400 font-mono">({formatCurrency(selectedItem.amount)})</span>
+              <span className="text-muted-foreground font-mono">({formatCurrency(selectedItem.amount)})</span>
             </div>
           ) : (
-            <span className="text-slate-500">Pilih mutasi bank (Opsional)...</span>
+            <span className="text-muted-foreground">Pilih mutasi bank (Opsional)...</span>
           )}
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
@@ -149,7 +150,7 @@ export function StatementItemSelect({ value, onChange, onSelect, disabled, filte
               <CommandGroup key={bankName} heading={bankName}>
                 {bankStatements.map((stmt) => (
                   <div key={stmt.id} className="px-2 py-1">
-                    <div className="text-[10px] font-bold text-slate-400 uppercase px-2 mb-1 flex items-center gap-1">
+                    <div className="text-[10px] font-bold text-muted-foreground uppercase px-2 mb-1 flex items-center gap-1">
                       <CalendarIcon className="w-3 h-3" />
                       {stmt.statement_period}
                     </div>
@@ -179,12 +180,12 @@ export function StatementItemSelect({ value, onChange, onSelect, disabled, filte
                             <span className="font-medium truncate">{item.description}</span>
                             <span className={cn(
                               "text-[10px] font-bold px-1.5 py-0.5 rounded",
-                              item.type === 'income' ? "bg-emerald-50 text-emerald-600" : "bg-rose-50 text-rose-600"
+                              item.type === 'income' ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400" : "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400"
                             )}>
                               {item.type === 'income' ? '+' : '-'} {formatCurrency(item.amount)}
                             </span>
                           </div>
-                          <div className="text-[10px] text-slate-500 flex items-center gap-1">
+                          <div className="text-[10px] text-muted-foreground flex items-center gap-1">
                             <CalendarIcon className="w-2.5 h-2.5" />
                             {format(new Date(item.date), "dd MMMM yyyy", { locale: id })}
                           </div>

@@ -3,12 +3,12 @@
 import { useRouter } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
+import { z } from '@/lib/zod'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Form, FormField, FormItem, FormLabel, FormControl, FormDescription, FormMessage } from '@/components/ui/form'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardDescription } from '@/components/ui/card'
 import { ArrowLeft, Loader2 } from 'lucide-react'
 import Link from 'next/link'
 import { toast } from 'sonner'
@@ -61,7 +61,7 @@ export default function NewAccountPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Create Investment Account</CardTitle>
+          <h1 data-slot="card-title" className="font-heading text-lg leading-snug font-semibold">Create Investment Account</h1>
           <CardDescription>Add a new brokerage account, wallet, or platform to track</CardDescription>
         </CardHeader>
         <CardContent>

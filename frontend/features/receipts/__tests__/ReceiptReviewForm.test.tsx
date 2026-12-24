@@ -30,6 +30,46 @@ describe('ReceiptReviewForm Component', () => {
     vi.mocked(useScanStore).mockReturnValue(mockStore as any)
   })
 
+  it('blocks save while the total is blank or a money field holds invalid input', () => {
+    vi.mocked(useScanStore).mockReturnValue({
+      ...mockStore,
+      scanResult: { type: 'shopping', merchant: 'Alfamart', date: '2026-06-19T10:00:00.000Z', items: [] },
+    } as any)
+    const { unmount } = render(<ReceiptReviewForm />)
+    expect(screen.getByRole('button', { name: 'Confirm & Save' })).toBeDisabled()
+    unmount()
+
+    vi.mocked(useScanStore).mockReturnValue({
+      ...mockStore,
+      scanResult: { type: 'shopping', merchant: 'Alfamart', date: '2026-06-19T10:00:00.000Z', total: 10000, items: [] },
+    } as any)
+    render(<ReceiptReviewForm />)
+    expect(screen.getByRole('button', { name: 'Confirm & Save' })).toBeEnabled()
+
+    fireEvent.change(screen.getByLabelText(/Total Amount/i), { target: { value: '1,2,3' } })
+    expect(screen.getByRole('button', { name: 'Confirm & Save' })).toBeDisabled()
+  })
+
+  it('blocks save for a receipt item with no price and no amount, and for an invalid item price', () => {
+    vi.mocked(useScanStore).mockReturnValue({
+      ...mockStore,
+      scanResult: { type: 'shopping', merchant: 'Alfamart', date: '2026-06-19T10:00:00.000Z', total: 10000, items: [{ name: 'Susu', amount: undefined, price: undefined }] },
+    } as any)
+    const { unmount } = render(<ReceiptReviewForm />)
+    expect(screen.getByRole('button', { name: 'Confirm & Save' })).toBeDisabled()
+    unmount()
+
+    vi.mocked(useScanStore).mockReturnValue({
+      ...mockStore,
+      scanResult: { type: 'shopping', merchant: 'Alfamart', date: '2026-06-19T10:00:00.000Z', total: 10000, items: [{ name: 'Susu', price: 100, amount: 100, quantity: 1 }] },
+    } as any)
+    render(<ReceiptReviewForm />)
+    expect(screen.getByRole('button', { name: 'Confirm & Save' })).toBeEnabled()
+
+    fireEvent.change(screen.getByLabelText(/Harga satuan item 1/i), { target: { value: '1,2,3' } })
+    expect(screen.getByRole('button', { name: 'Confirm & Save' })).toBeDisabled()
+  })
+
   it('returns null if scanResult is null', () => {
     const { container } = render(<ReceiptReviewForm />)
     expect(container.firstChild).toBeNull()
@@ -85,9 +125,9 @@ describe('ReceiptReviewForm Component', () => {
     fireEvent.change(totalInput, { target: { value: '15000' } })
     expect(mockStore.updateScanResultField).toHaveBeenCalledWith('total', 15000)
 
-    // Edit total with invalid/empty value (fallback to 0)
+    // Blank total is null, never a silent 0
     fireEvent.change(totalInput, { target: { value: '' } })
-    expect(mockStore.updateScanResultField).toHaveBeenCalledWith('total', 0)
+    expect(mockStore.updateScanResultField).toHaveBeenCalledWith('total', null)
 
     // Edit address
     const addressInput = screen.getByDisplayValue('Jl. Kemang')
@@ -103,18 +143,18 @@ describe('ReceiptReviewForm Component', () => {
     fireEvent.change(amountPaidInput, { target: { value: '20000' } })
     expect(mockStore.updateScanResultField).toHaveBeenCalledWith('amountPaid', 20000)
 
-    // Edit amount paid with invalid value
+    // Blank amount paid is null, never a silent 0
     fireEvent.change(amountPaidInput, { target: { value: '' } })
-    expect(mockStore.updateScanResultField).toHaveBeenCalledWith('amountPaid', 0)
+    expect(mockStore.updateScanResultField).toHaveBeenCalledWith('amountPaid', null)
 
     // Edit change
     const changeInput = screen.getByDisplayValue('0')
     fireEvent.change(changeInput, { target: { value: '5000' } })
     expect(mockStore.updateScanResultField).toHaveBeenCalledWith('change', 5000)
 
-    // Edit change with invalid value
+    // Blank change is null, never a silent 0
     fireEvent.change(changeInput, { target: { value: '' } })
-    expect(mockStore.updateScanResultField).toHaveBeenCalledWith('change', 0)
+    expect(mockStore.updateScanResultField).toHaveBeenCalledWith('change', null)
 
     // Edit reference number
     const refInput = screen.getByDisplayValue('REF123')
@@ -184,9 +224,9 @@ describe('ReceiptReviewForm Component', () => {
     fireEvent.change(feeInput, { target: { value: '0' } })
     expect(mockStore.updateScanResultField).toHaveBeenCalledWith('fee', 0)
 
-    // Edit Admin Fee with invalid value
+    // Blank admin fee is null, never a silent 0
     fireEvent.change(feeInput, { target: { value: '' } })
-    expect(mockStore.updateScanResultField).toHaveBeenCalledWith('fee', 0)
+    expect(mockStore.updateScanResultField).toHaveBeenCalledWith('fee', null)
 
     // Edit reference number in ATM mode
     const refInput = screen.getByDisplayValue('REF999')
@@ -334,25 +374,25 @@ describe('ReceiptReviewForm Component', () => {
     // Test item quantity and price calculation fallbacks
     const quantityInput = screen.getByLabelText(/Jumlah item 1/i)
     
-    // Change quantity to empty string (evaluates to 0 via parseFloat)
+    // A blank quantity is not a quantity: nothing is written, never a zero.
     fireEvent.change(quantityInput, { target: { value: '' } })
-    expect(mockStore.updateScanResultItem).toHaveBeenCalledWith(0, 'quantity', 0)
-    expect(mockStore.updateScanResultItem).toHaveBeenCalledWith(0, 'price', 50000) // Fallback price calculation
-    expect(mockStore.updateScanResultItem).toHaveBeenCalledWith(0, 'amount', 0) // 0 * 50000
+    expect(mockStore.updateScanResultItem).not.toHaveBeenCalledWith(0, 'quantity', 0)
+    fireEvent.change(quantityInput, { target: { value: '2' } })
+    expect(mockStore.updateScanResultItem).toHaveBeenCalledWith(0, 'quantity', 2)
 
     // Test item price fallback
     const priceInput = screen.getByLabelText(/Harga satuan item 1/i)
     fireEvent.change(priceInput, { target: { value: '' } })
-    expect(mockStore.updateScanResultItem).toHaveBeenCalledWith(0, 'price', 0)
-    // qty fallback to 1 since we didn't update the local DOM state, we are testing the onChange logic which reads from item.quantity ?? 1
-    expect(mockStore.updateScanResultItem).toHaveBeenCalledWith(0, 'amount', 0) 
+    // A blank price is null, never 0: amount follows it and save stays blocked.
+    expect(mockStore.updateScanResultItem).toHaveBeenCalledWith(0, 'price', null)
+    expect(mockStore.updateScanResultItem).toHaveBeenCalledWith(0, 'amount', null)
 
     // Test zero quantity item
     const quantityInput2 = screen.getByLabelText(/Jumlah item 2/i)
     fireEvent.change(quantityInput2, { target: { value: '2' } })
     expect(mockStore.updateScanResultItem).toHaveBeenCalledWith(1, 'quantity', 2)
-    // price evaluates to (item.amount ?? 0) since oldQty was 0
-    expect(mockStore.updateScanResultItem).toHaveBeenCalledWith(1, 'price', 0) 
+    // No amount and no price: quantity changes, price is not invented as 0.
+    expect(mockStore.updateScanResultItem).not.toHaveBeenCalledWith(1, 'price', 0)
     
     // Test price input for zero quantity item
     const priceInput2 = screen.getByLabelText(/Harga satuan item 2/i)
@@ -371,5 +411,58 @@ describe('ReceiptReviewForm Component', () => {
     } as any)
     render(<ReceiptReviewForm />)
     expect(screen.getByText(/Belum ada item terdeteksi/i)).toBeInTheDocument()
+  })
+
+  it('disables save while saving and keeps the review mounted on save failure', () => {
+    vi.mocked(useScanStore).mockReturnValue({
+      ...mockStore,
+      scanResult: { type: 'shopping', merchant: 'Alfamart', total: 10000, items: [] },
+    } as any)
+    vi.mocked(useSubmitScannedData).mockReturnValue({
+      handleSaveScannedItems: vi.fn(),
+      saving: true,
+      saveError: 'Gagal menyimpan struk.',
+    })
+
+    render(<ReceiptReviewForm />)
+
+    expect(screen.getByRole('button', { name: /Saving/i })).toBeDisabled()
+    expect(screen.queryByText('Confirm & Save')).not.toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Gagal menyimpan struk.')
+  })
+
+  it('keeps save blocked by an invalid price on the second item after deleting the first', () => {
+    vi.mocked(useSubmitScannedData).mockReturnValue({
+      handleSaveScannedItems: vi.fn(),
+      saving: false,
+      saveError: null,
+    })
+    vi.mocked(useScanStore).mockReturnValue({
+      ...mockStore,
+      scanResult: {
+        type: 'shopping',
+        merchant: 'Alfamart',
+        date: '2026-06-19T10:00:00.000Z',
+        total: 15000,
+        items: [
+          { name: 'Susu', price: 10000, amount: 10000, quantity: 1 },
+          { name: 'Roti', price: 5000, amount: 5000, quantity: 1 },
+        ],
+      },
+    } as any)
+    render(<ReceiptReviewForm />)
+
+    const saveBtn = screen.getByRole('button', { name: 'Confirm & Save' })
+    expect(saveBtn).toBeEnabled()
+
+    fireEvent.change(screen.getByLabelText(/Harga satuan item 2/i), {
+      target: { value: '1,2,3' },
+    })
+    expect(saveBtn).toBeDisabled()
+
+    // Deleting row 1 shifts the invalid row up; its error must follow it.
+    fireEvent.click(screen.getAllByRole('button', { name: /Hapus item ini/i })[0])
+    expect(mockStore.deleteScanResultItem).toHaveBeenCalledWith(0)
+    expect(saveBtn).toBeDisabled()
   })
 })

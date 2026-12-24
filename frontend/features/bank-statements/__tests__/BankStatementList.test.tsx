@@ -407,7 +407,7 @@ describe('BankStatementList Component', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByText(/2 Statements/i)).toBeInTheDocument()
+      expect(screen.getAllByText(/2 Statements/i)).toHaveLength(2)
     })
   })
 

@@ -1,17 +1,54 @@
 import { Tables } from '@/lib/database.types'
 import { ReceiptRepository } from './receipts'
+import { IDEMPOTENCY_CONFLICT_ERROR } from './scan-idempotency'
 import { MOCK_USER_ID, readDB, writeDB } from './fs-mock-db'
+
+type ReceiptRowWithRequest = Tables<'receipts'> & {
+  request_id?: string | null
+  request_fingerprint?: string | null
+}
 
 export class FakeReceiptRepository implements ReceiptRepository {
   private _items: Map<string, Tables<'receipts_items'>[]> = new Map()
 
   async save(data: Parameters<ReceiptRepository['save']>[0]): Promise<Tables<'receipts'>> {
     const db = readDB()
-    const id = `receipt-e2e-${Date.now()}`
-    
-    // Create mock receipt
     const ownerId = data.userId || MOCK_USER_ID
-    const newReceipt: Tables<'receipts'> = {
+    const rows = db.receipts as ReceiptRowWithRequest[]
+    const fingerprint = JSON.stringify({
+      receipt: {
+        type: data.type,
+        storeName: data.storeName,
+        storeAddress: data.storeAddress || null,
+        date: data.date,
+        totalPrice: data.totalPrice,
+        paymentMethod: data.paymentMethod || null,
+        accountId: data.accountId ?? null,
+        amountPaid: data.amountPaid ?? null,
+        change: data.change ?? null,
+        atmId: data.atmId || null,
+        transactionType: data.transactionType || null,
+        fee: data.fee ?? 0,
+        bankStatementItemId: data.bankStatementItemId || null,
+      },
+      items: data.items ?? [],
+      file: data.file ? `${data.file.name}:${data.file.size}` : null,
+    })
+
+    if (data.requestId) {
+      const existing = rows.find(
+        (row) => row.user_id === ownerId && row.request_id === data.requestId
+      )
+      if (existing) {
+        if (existing.request_fingerprint !== fingerprint) {
+          throw new Error(IDEMPOTENCY_CONFLICT_ERROR)
+        }
+        return existing
+      }
+    }
+
+    const id = `receipt-e2e-${crypto.randomUUID()}`
+    const newReceipt: ReceiptRowWithRequest = {
       id,
       created_at: new Date().toISOString(),
       type: data.type,
@@ -29,22 +66,24 @@ export class FakeReceiptRepository implements ReceiptRepository {
       file_path: data.file ? `${ownerId}/mock-path/${data.file.name}` : null,
       bank_statement_item_id: data.bankStatementItemId || null,
       user_id: ownerId,
+      request_id: data.requestId ?? null,
+      request_fingerprint: fingerprint,
     }
 
-    db.receipts.push(newReceipt)
-    writeDB(db)
+    const itemsToInsert = (data.items ?? []).map((item) => ({
+      id: `item-${crypto.randomUUID()}`,
+      receipt_id: id,
+      product_name: item.productName,
+      quantity: item.quantity,
+      price: item.price,
+    }))
 
-    if (data.items && data.items.length > 0) {
-      const itemsToInsert = data.items.map(item => ({
-        id: `item-${Date.now()}-${Math.random()}`,
-        receipt_id: id,
-        product_name: item.productName,
-        quantity: item.quantity,
-        price: item.price,
-        created_at: new Date().toISOString(),
-      }))
+    // Single mutation: header and items commit together.
+    db.receipts.push(newReceipt)
+    if (itemsToInsert.length > 0) {
       this._items.set(id, itemsToInsert)
     }
+    writeDB(db)
 
     return newReceipt
   }

@@ -1,7 +1,7 @@
 'use server'
 
 import { randomUUID } from 'node:crypto'
-import { z } from 'zod'
+import { z } from '@/lib/zod'
 import { ActionResponse } from '@/lib/actions/types'
 import { requireVaultSession } from '@/lib/auth/vault-guard'
 import { createClient } from '@/lib/supabase/server'

@@ -17,6 +17,7 @@ import { DashboardCashFlowEntry } from "@/lib/repositories/types"
 import { formatCurrency } from "@/lib/utils/transaction"
 import { summarizeEntries, emergencyFundRange } from "@/lib/utils/dashboard-summary"
 import { cn } from "@/lib/utils"
+import { logError } from "@/lib/logging/log-error"
 
 function formatMonthName(monthStr: string) {
   if (!monthStr) return ''
@@ -38,7 +39,7 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
       const saved = localStorage.getItem('fintrack_advisor_checklist')
       return saved ? JSON.parse(saved) : {}
     } catch (e) {
-      console.error(e)
+      logError('advisor_checklist_parse', e)
       return {}
     }
   })
@@ -140,17 +141,17 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
   }, [transactions])
 
   return (
-    <Card className="shadow-md border-slate-200 rounded-xl bg-white overflow-hidden mt-6">
+    <Card className="shadow-md border-slate-200 rounded-xl bg-card overflow-hidden mt-6">
       {/* Header */}
-      <CardHeader className="bg-linear-to-r from-indigo-50/80 via-indigo-50/30 to-white border-b border-slate-100 py-5 px-6">
+      <CardHeader className="bg-linear-to-r from-indigo-50/80 via-indigo-50/30 to-white dark:from-indigo-950/40 dark:via-indigo-950/20 dark:to-card border-b border-slate-100 py-5 px-6">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="p-2 bg-indigo-600 rounded-lg text-white shadow-sm shadow-indigo-200">
               <Sparkles className="w-5 h-5 animate-pulse" />
             </div>
             <div>
-              <CardTitle className="text-base font-bold text-slate-800">AI Financial Insights & Recommendations</CardTitle>
-              <CardDescription className="text-xs text-slate-500 font-medium mt-0.5">
+              <CardTitle as="h2" className="text-base font-bold text-foreground">AI Financial Insights & Recommendations</CardTitle>
+              <CardDescription className="text-xs text-muted-foreground font-medium mt-0.5">
                 Analisis keuangan mendalam dan panduan taktis dari konsultan finansial Anda
               </CardDescription>
             </div>
@@ -161,14 +162,14 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
         </div>
 
         {/* Tab Buttons */}
-        <div className="flex gap-1.5 mt-5 bg-slate-100/80 p-1 rounded-lg border border-slate-200/60 max-w-md">
+        <div className="flex flex-wrap gap-1.5 mt-5 bg-slate-100/80 dark:bg-muted/80 p-1 rounded-lg border border-slate-200/60 max-w-md">
           <button 
             onClick={() => setActiveTab('summary')}
             className={cn(
-              "flex-1 py-1.5 px-3 rounded-md text-[11px] font-bold transition-all flex items-center justify-center gap-1.5",
+              "flex-1 min-h-11 py-1.5 px-3 rounded-md text-[11px] font-bold transition-all flex items-center justify-center gap-1.5",
               activeTab === 'summary' 
-                ? 'bg-white text-indigo-700 shadow-sm' 
-                : 'text-slate-500 hover:text-slate-700'
+                ? 'bg-card text-indigo-700 dark:text-indigo-300 shadow-sm' 
+                : 'text-muted-foreground hover:text-foreground'
             )}
           >
             <TrendingUp className="w-3.5 h-3.5" />
@@ -177,10 +178,10 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
           <button 
             onClick={() => setActiveTab('leak')}
             className={cn(
-              "flex-1 py-1.5 px-3 rounded-md text-[11px] font-bold transition-all flex items-center justify-center gap-1.5",
+              "flex-1 min-h-11 py-1.5 px-3 rounded-md text-[11px] font-bold transition-all flex items-center justify-center gap-1.5",
               activeTab === 'leak' 
-                ? 'bg-white text-indigo-700 shadow-sm' 
-                : 'text-slate-500 hover:text-slate-700'
+                ? 'bg-card text-indigo-700 dark:text-indigo-300 shadow-sm' 
+                : 'text-muted-foreground hover:text-foreground'
             )}
           >
             <Wallet className="w-3.5 h-3.5" />
@@ -189,10 +190,10 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
           <button 
             onClick={() => setActiveTab('recommendations')}
             className={cn(
-              "flex-1 py-1.5 px-3 rounded-md text-[11px] font-bold transition-all flex items-center justify-center gap-1.5",
+              "flex-1 min-h-11 py-1.5 px-3 rounded-md text-[11px] font-bold transition-all flex items-center justify-center gap-1.5",
               activeTab === 'recommendations' 
-                ? 'bg-white text-indigo-700 shadow-sm' 
-                : 'text-slate-500 hover:text-slate-700'
+                ? 'bg-card text-indigo-700 dark:text-indigo-300 shadow-sm' 
+                : 'text-muted-foreground hover:text-foreground'
             )}
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
@@ -207,60 +208,60 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
           <div className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Volatility Indicator Card */}
-              <div className="p-4 rounded-xl border border-slate-100 bg-slate-50/50 flex flex-col justify-between">
+              <div className="p-4 rounded-xl border border-slate-100 bg-slate-50/50 dark:bg-muted/50 flex flex-col justify-between">
                 <div>
-                  <div className="flex items-center gap-2 text-indigo-600 font-bold text-xs uppercase tracking-wider mb-2">
+                  <div className="flex items-center gap-2 text-indigo-600 dark:text-indigo-300 font-bold text-xs uppercase tracking-wider mb-2">
                     <TrendingUp className="w-4 h-4" /> Volatilitas Bulanan
                   </div>
-                  <p className="text-slate-700 text-xs leading-relaxed font-semibold">
+                  <p className="text-foreground text-xs leading-relaxed font-semibold">
                     ⚠️ Pendapatan Anda naik-turun.
                   </p>
-                  <p className="text-slate-600 text-xs leading-relaxed mt-1" data-testid="actionable-insight">
+                  <p className="text-muted-foreground text-xs leading-relaxed mt-1" data-testid="actionable-insight">
                     👉 Saran: Simpan {formatCurrency(emergencyFund.min)} – {formatCurrency(emergencyFund.max)} sebagai dana darurat
                     (6–12 bulan × pengeluaran rata-rata {formatCurrency(Math.round(emergencyFund.avg))}).
                   </p>
                 </div>
                 <div className="mt-4 pt-3 border-t border-slate-200/60 flex items-center justify-between text-xs">
-                  <span className="text-slate-500">Puncak Surplus ({formatMonthName(peakMonth)})</span>
-                  <span className="font-bold text-emerald-700">+{formatCurrency(peakNet)}</span>
+                  <span className="text-muted-foreground">Puncak Surplus ({formatMonthName(peakMonth)})</span>
+                  <span className="font-bold text-emerald-700 dark:text-emerald-400">+{formatCurrency(peakNet)}</span>
                 </div>
               </div>
 
               {/* Deficit Alert Card */}
-              <div className="p-4 rounded-xl border border-rose-100 bg-rose-50/30 flex flex-col justify-between">
+              <div className="p-4 rounded-xl border border-rose-100 dark:border-rose-900/40 bg-rose-50/30 dark:bg-rose-950/20 flex flex-col justify-between">
                 <div>
-                  <div className="flex items-center gap-2 text-rose-600 font-bold text-xs uppercase tracking-wider mb-2">
+                  <div className="flex items-center gap-2 text-rose-700 dark:text-rose-400 font-bold text-xs uppercase tracking-wider mb-2">
                     <AlertTriangle className="w-4 h-4" /> Risiko Defisit
                   </div>
-                  <p className="text-slate-600 text-xs leading-relaxed">
+                  <p className="text-muted-foreground text-xs leading-relaxed">
                     Pengeluaran cenderung tidak elastis (sulit ditekan) saat pendapatan anjlok. Anda mengalami defisit di beberapa bulan paceklik.
                   </p>
                 </div>
                 <div className="mt-4 pt-3 border-t border-rose-100 flex items-center justify-between text-xs">
-                  <span className="text-slate-500">Defisit Terparah ({formatMonthName(worstMonth)})</span>
-                  <span className="font-bold text-rose-600">{formatCurrency(worstNet)}</span>
+                  <span className="text-muted-foreground">Defisit Terparah ({formatMonthName(worstMonth)})</span>
+                  <span className="font-bold text-rose-700 dark:text-rose-400">{formatCurrency(worstNet)}</span>
                 </div>
               </div>
             </div>
 
             {/* Deficit Months List */}
             {deficitMonths.length > 0 && (
-              <div className="border border-slate-100 rounded-xl p-4 bg-white">
-                <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+              <div className="border border-slate-100 rounded-xl p-4 bg-card">
+                <h3 className="text-xs font-bold text-foreground uppercase tracking-wider mb-3 flex items-center gap-1.5">
                   <ShieldAlert className="w-4 h-4 text-amber-500" /> Riwayat Bulan Defisit
-                </h4>
+                </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
                   {deficitMonths.slice(0, 3).map((item, idx) => (
-                    <div key={idx} className="p-3 rounded-lg border border-slate-100 bg-slate-50/30 flex items-center justify-between text-xs">
+                    <div key={idx} className="p-3 rounded-lg border border-slate-100 bg-slate-50/30 dark:bg-muted/30 flex items-center justify-between text-xs">
                       <div>
-                        <p className="font-bold text-slate-800">{formatMonthName(item.month)}</p>
-                        <p className="text-[10px] text-slate-500">Pendapatan: {formatCurrency(item.income)}</p>
+                        <p className="font-bold text-foreground">{formatMonthName(item.month)}</p>
+                        <p className="text-[10px] text-muted-foreground">Pendapatan: {formatCurrency(item.income)}</p>
                       </div>
-                      <span className="font-bold text-rose-500">{formatCurrency(item.net)}</span>
+                      <span className="font-bold text-rose-700 dark:text-rose-400">{formatCurrency(item.net)}</span>
                     </div>
                   ))}
                   {deficitMonths.length > 3 && (
-                    <div className="p-3 rounded-lg border border-dashed border-slate-200 bg-slate-50/10 flex items-center justify-center text-xs text-slate-500 font-semibold italic">
+                    <div className="p-3 rounded-lg border border-dashed border-slate-200 bg-slate-50/10 dark:bg-muted/10 flex items-center justify-center text-xs text-muted-foreground font-semibold italic">
                       + {deficitMonths.length - 3} bulan defisit lainnya
                     </div>
                   )}
@@ -280,23 +281,23 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
                   <PiggyBank className="w-6 h-6" />
                 </div>
                 <div>
-                  <p className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider">Kembalian Resit Diselamatkan</p>
-                  <p className="text-xl font-bold text-slate-800 mt-0.5">{formatCurrency(changeStats.total)}</p>
-                  <p className="text-xs text-slate-500 mt-1">
+                  <p className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">Kembalian Resit Diselamatkan</p>
+                  <p className="text-xl font-bold text-foreground mt-0.5">{formatCurrency(changeStats.total)}</p>
+                  <p className="text-xs text-muted-foreground mt-1">
                     Anda berhasil mencatat <span className="font-bold text-emerald-700">{changeStats.count} kali</span> kembalian belanja mikro. Ini mencegah kebocoran uang kecil!
                   </p>
                 </div>
               </div>
 
               {/* Needs Ratio Chart/Visual */}
-              <div className="p-4 rounded-xl border border-slate-100 bg-slate-50/50 flex flex-col justify-between">
+              <div className="p-4 rounded-xl border border-slate-100 bg-slate-50/50 dark:bg-muted/50 flex flex-col justify-between">
                 <div>
-                  <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Rasio Kategori Kebutuhan</p>
+                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Rasio Kategori Kebutuhan</p>
                   <div className="flex items-baseline gap-2 mt-1">
-                    <p className="text-xl font-bold text-slate-800">{needsStats.ratio.toFixed(1)}%</p>
+                    <p className="text-xl font-bold text-foreground">{needsStats.ratio.toFixed(1)}%</p>
                     <span className="text-[10px] text-amber-600 font-bold bg-amber-50 px-1.5 py-0.5 rounded border border-amber-100">⚠️ Terlalu Tinggi</span>
                   </div>
-                  <p className="text-xs text-slate-500 mt-2 leading-relaxed">
+                  <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
                     Pengeluaran terlabel &quot;Needs&quot; mendominasi. Kemungkinan besar banyak tarik tunai ATM yang sebenarnya digunakan untuk keinginan (*wants*).
                   </p>
                 </div>
@@ -311,29 +312,29 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
             </div>
 
             {/* Top 5 Expenses List */}
-            <div className="border border-slate-100 rounded-xl p-4 bg-white">
-              <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+            <div className="border border-slate-100 rounded-xl p-4 bg-card">
+              <h3 className="text-xs font-bold text-foreground uppercase tracking-wider mb-3 flex items-center gap-1.5">
                 <Info className="w-4 h-4 text-indigo-500" /> 5 Transaksi Pengeluaran Terbesar
-              </h4>
+              </h3>
               <div className="divide-y divide-slate-100">
                 {topExpenses.map((t, idx) => (
                   <div key={t.id || idx} className="py-2.5 flex items-center justify-between text-xs first:pt-0 last:pb-0">
                     <div className="flex items-center gap-2">
-                      <span className="w-5 h-5 rounded-full bg-slate-100 text-slate-600 font-bold flex items-center justify-center text-[10px]">
+                      <span className="w-5 h-5 rounded-full bg-slate-100 dark:bg-muted text-muted-foreground font-bold flex items-center justify-center text-[10px]">
                         {idx + 1}
                       </span>
                       <div>
-                        <p className="font-semibold text-slate-800 line-clamp-1">{t.description || 'Pengeluaran tanpa deskripsi'}</p>
-                        <p className="text-[10px] text-slate-500">
+                        <p className="font-semibold text-foreground line-clamp-1">{t.description || 'Pengeluaran tanpa deskripsi'}</p>
+                        <p className="text-[10px] text-muted-foreground">
                           {new Date(t.date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })} • {t.payment_method || 'Tunai'}
                         </p>
                       </div>
                     </div>
-                    <span className="font-bold text-rose-600">-{formatCurrency(Number(t.expense))}</span>
+                    <span className="font-bold text-rose-700 dark:text-rose-400">-{formatCurrency(Number(t.expense))}</span>
                   </div>
                 ))}
               </div>
-              <p className="text-[10px] text-slate-500 italic mt-3 bg-slate-50 p-2 rounded-lg leading-relaxed">
+              <p className="text-[10px] text-muted-foreground italic mt-3 bg-slate-50 dark:bg-muted p-2 rounded-lg leading-relaxed">
                 *Tarik Tunai besar tanpa rincian sering menjadi &quot;Cash Leak&quot;. Disarankan mencatat kembali subkategori penggunaan dana setelah ditarik.
               </p>
             </div>
@@ -343,7 +344,7 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
         {/* Tab 3: Rekomendasi Aksi */}
         {activeTab === 'recommendations' && (
           <div className="space-y-4">
-            <p className="text-xs text-slate-500 font-semibold mb-2">
+            <p className="text-xs text-muted-foreground font-semibold mb-2">
               Beri tanda centang pada rekomendasi yang telah atau sedang Anda lakukan:
             </p>
 
@@ -379,40 +380,52 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
               }
             ].map((rec) => {
               const isDone = !!completedRecommendations[rec.id]
+              const descriptionId = `recommendation-detail-${rec.id}`
               return (
-                <div 
+                <button
                   key={rec.id}
+                  type="button"
                   onClick={() => toggleRecommendation(rec.id)}
+                  aria-expanded={!isDone}
+                  aria-controls={descriptionId}
                   className={cn(
-                    "p-4 rounded-xl border transition-all cursor-pointer flex gap-3.5 select-none",
-                    isDone 
-                      ? 'border-indigo-100 bg-indigo-50/10 shadow-sm opacity-75' 
-                      : 'border-slate-100 bg-white hover:border-indigo-100 hover:shadow-sm'
+                    "w-full text-left p-4 rounded-xl border transition-all cursor-pointer flex gap-3.5 select-none min-h-11",
+                    "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                    isDone
+                      ? 'border-primary/20 bg-muted/30 shadow-sm opacity-75'
+                      : 'border-border bg-card hover:border-primary/40 hover:shadow-sm'
                   )}
                 >
-                  <input 
-                    type="checkbox" 
-                    checked={isDone}
-                    onChange={() => {}} // Handled by parent div click
-                    className="w-4.5 h-4.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 mt-0.5 cursor-pointer shrink-0"
-                  />
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "mt-0.5 size-4.5 shrink-0 rounded border flex items-center justify-center",
+                      isDone ? 'border-primary bg-primary text-primary-foreground' : 'border-input'
+                    )}
+                  >
+                    {isDone ? <CheckCircle2 className="size-3" aria-hidden="true" /> : null}
+                  </span>
+                  <span className="space-y-1">
+                    <span className="flex flex-wrap items-center gap-2">
                       <span className={cn(
                         "text-xs font-bold transition-all",
-                        isDone ? 'text-slate-500 line-through' : 'text-slate-800'
+                        isDone ? 'text-muted-foreground line-through' : 'text-foreground'
                       )}>
                         {rec.title}
                       </span>
                       <span className={cn("inline-flex px-2 py-0.5 rounded text-[9px] font-bold border shrink-0", rec.badgeColor)}>
                         {rec.badge}
                       </span>
-                    </div>
-                    <p className="text-[11px] text-slate-500 leading-relaxed">
+                    </span>
+                    <span
+                      id={descriptionId}
+                      hidden={isDone}
+                      className="block text-[11px] text-muted-foreground leading-relaxed"
+                    >
                       {rec.desc}
-                    </p>
-                  </div>
-                </div>
+                    </span>
+                  </span>
+                </button>
               )
             })}
           </div>

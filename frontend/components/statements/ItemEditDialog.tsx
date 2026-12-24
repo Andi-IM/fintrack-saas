@@ -7,6 +7,7 @@ import {
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
+import { MoneyInput, canonicalToNumber } from '@/components/ui/money-input'
 import { Loader2 } from 'lucide-react'
 import { formatISO8601Date } from '@/lib/ocr/utils'
 
@@ -44,31 +45,38 @@ export default function ItemEditDialog({
   const [datePart, setDatePart] = useState(wallClockParts(initIso)[0])
   const [timePart, setTimePart] = useState(wallClockParts(initIso)[1])
   const [description, setDescription] = useState(initialData?.description ?? '')
-  const [amount, setAmount] = useState(initialData?.amount ?? 0)
+  const [amountText, setAmountText] = useState(initialData?.amount === undefined ? '' : String(initialData.amount))
+  const [amountInvalid, setAmountInvalid] = useState(false)
   const [type, setType] = useState<'income' | 'expense'>(initialData?.type ?? 'expense')
   const [category, setCategory] = useState(initialData?.category ?? '')
-  const [balance, setBalance] = useState<number | undefined>(initialData?.balance)
+  const [balanceText, setBalanceText] = useState(initialData?.balance === undefined ? '' : String(initialData.balance))
+  const [balanceInvalid, setBalanceInvalid] = useState(false)
   const [saving, setSaving] = useState(false)
   const [errors, setErrors] = useState<Partial<Record<string, string>>>({})
 
+  const amountValue = canonicalToNumber(amountText)
+  const balanceValue = balanceText === '' ? undefined : canonicalToNumber(balanceText)
+
+  // Invalid input leaves amountText at its last valid value, so the invalid
+  // flags must block saving; MoneyInput already shows the specific message.
   const validate = (): boolean => {
     const e: typeof errors = {}
     if (!datePart) e.date = 'Date is required'
     if (!description.trim()) e.description = 'Description is required'
-    if (!amount || amount <= 0) e.amount = 'Amount must be greater than 0'
+    if (amountValue === null || amountValue <= 0) e.amount = 'Amount must be greater than 0'
     setErrors(e)
-    return Object.keys(e).length === 0
+    return Object.keys(e).length === 0 && !amountInvalid && !balanceInvalid
   }
 
   const handleSave = async () => {
-    if (!validate()) return
+    if (!validate() || amountValue === null || balanceValue === null) return
     setSaving(true)
     try {
       const [y, m, d] = datePart.split('-')
       const MONTH_ABBRS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
       const monthStr = MONTH_ABBRS[parseInt(m!, 10) - 1] || 'jan'
       const date = formatISO8601Date(d!, monthStr, y!, timePart || '00:00', '+07:00')
-      await onSave({ date, description, amount, type, category, balance })
+      await onSave({ date, description, amount: amountValue, type, category, balance: balanceValue })
       onOpenChange(false)
     } catch {
       // error handled by parent
@@ -88,8 +96,8 @@ export default function ItemEditDialog({
         </DialogHeader>
  
         <div className="space-y-4">
-          <div className="flex gap-3">
-            <div className="flex-1 space-y-1.5">
+          <div className="flex flex-wrap gap-3">
+            <div className="min-w-0 flex-1 space-y-1.5">
               <Label htmlFor="item-date">Tanggal</Label>
               <Input
                 id="item-date"
@@ -99,7 +107,7 @@ export default function ItemEditDialog({
               />
               {errors.date && <p className="text-xs text-rose-500">{errors.date}</p>}
             </div>
-            <div className="w-35 space-y-1.5">
+            <div className="w-full space-y-1.5 sm:w-35">
               <Label htmlFor="item-time">Waktu</Label>
               <Input
                 id="item-time"
@@ -123,12 +131,11 @@ export default function ItemEditDialog({
  
           <div className="space-y-1.5">
             <Label htmlFor="item-amount">Amount (IDR)</Label>
-            <Input
+            <MoneyInput
               id="item-amount"
-              type="number"
-              min={0}
-              value={amount}
-              onChange={e => setAmount(e.target.value === '' ? 0 : Number(e.target.value))}
+              value={amountText}
+              onValueChange={setAmountText}
+              onErrorChange={setAmountInvalid}
               placeholder="0"
             />
             {errors.amount && <p className="text-xs text-rose-500">{errors.amount}</p>}
@@ -136,11 +143,12 @@ export default function ItemEditDialog({
 
           <div className="space-y-1.5">
             <Label htmlFor="item-balance">Balance (IDR)</Label>
-            <Input
+            <MoneyInput
               id="item-balance"
-              type="number"
-              value={balance === undefined ? '' : balance}
-              onChange={e => setBalance(e.target.value === '' ? undefined : Number(e.target.value))}
+              value={balanceText}
+              onValueChange={setBalanceText}
+              onErrorChange={setBalanceInvalid}
+              allowNegative
               placeholder="Running balance after this transaction"
             />
           </div>

@@ -2,6 +2,7 @@ import { Tables } from '@/lib/database.types'
 import { createClient } from '@/lib/supabase/server'
 import { CashFlowRepository, CashFlowFilterOptions, DashboardCashFlowEntry, PaginatedResult, DashboardRange, parseDashboardRange } from './types'
 import { FakeCashFlowRepository } from './fake-cash-flow'
+import { isE2EMode } from '@/lib/e2e-mode'
 
 // Concrete implementation using Supabase client
 export class SupabaseCashFlowRepository implements CashFlowRepository {
@@ -212,7 +213,7 @@ const globalForRepos = globalThis as unknown as {
 export function getCashFlowRepository(): CashFlowRepository {
   if (globalForRepos.cashFlowRepositoryInstance) return globalForRepos.cashFlowRepositoryInstance
 
-  if (process.env.NEXT_PUBLIC_IS_TESTING === 'true') {
+  if (isE2EMode()) {
     globalForRepos.cashFlowRepositoryInstance = new FakeCashFlowRepository()
   } else {
     globalForRepos.cashFlowRepositoryInstance = new SupabaseCashFlowRepository()

@@ -1,0 +1,43 @@
+name: Lighthouse (production build)
+
+# Manual until the disposable Supabase fixture secrets exist (issue #92, Fase 6).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lighthouse:
+    runs-on: ubuntu-latest
+    env:
+      LHCI_EMAIL: ${{ secrets.LHCI_EMAIL }}
+      LHCI_PASSWORD: ${{ secrets.LHCI_PASSWORD }}
+      # The auth gate fails closed without it.
+      AUTHORIZED_EMAIL: ${{ secrets.LHCI_EMAIL }}
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.LHCI_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.LHCI_SUPABASE_ANON_KEY }}
+      NEXT_TELEMETRY_DISABLED: 1
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Install pnpm
+      uses: pnpm/action-setup@v6
+      with:
+        version: 11.7.0
+
+    - name: Set up Node.js
+      uses: actions/setup-node@v7
+      with:
+        node-version: 22
+        cache: 'pnpm'
+        cache-dependency-path: frontend/pnpm-lock.yaml
+
+    - name: Install dependencies
+      run: pnpm install --frozen-lockfile
+      working-directory: frontend
+
+    - name: Run Lighthouse budgets
+      run: pnpm test:perf
+      working-directory: frontend

@@ -121,6 +121,22 @@ export function getPeriodRange(period: string | null | undefined): StatementPeri
   return null
 }
 
+export function getStatementCoverage(
+  period: string
+): { start: StatementPeriodDate; end: StatementPeriodDate } | null {
+  const range = getPeriodRange(period)
+  if (!range) return null
+  return {
+    start: periodValueToDate(range.startVal),
+    end: periodValueToDate(range.endVal),
+  }
+}
+
+function periodValueToDate(value: number): StatementPeriodDate {
+  const year = Math.floor((value - 1) / 12)
+  return toPeriodDate({ year, month: value - year * 12 })
+}
+
 export function normalizeStatementPeriodToDate(period: string): StatementPeriodDate | null {
   const dayMonthYear = parseDayMonthYear(period)
   if (dayMonthYear) return toPeriodDate(dayMonthYear)
@@ -161,6 +177,40 @@ export function formatStatementPeriodInputDate(period: string | null | undefined
 
   const [year, month] = normalized.split('-')
   return `01/${month}/${year}`
+}
+
+export function getStatementPeriodYear(period: string | null | undefined): number | null {
+  const range = getPeriodRange(period)
+  return range ? Math.floor((range.endVal - 1) / 12) : null
+}
+
+export interface StatementYearGroup<T> {
+  year: number | null
+  statements: T[]
+}
+
+// Groups preserve input order within each year; years sort descending, unknown periods last.
+export function groupStatementsByYear<T extends { statement_period: string | null }>(
+  statements: T[],
+): StatementYearGroup<T>[] {
+  const byYear = new Map<number | null, T[]>()
+  for (const statement of statements) {
+    const year = getStatementPeriodYear(statement.statement_period)
+    const bucket = byYear.get(year)
+    if (bucket) bucket.push(statement)
+    else byYear.set(year, [statement])
+  }
+  return [...byYear]
+    .sort(([a], [b]) => {
+      if (a === null) return b === null ? 0 : 1
+      if (b === null) return -1
+      return b - a
+    })
+    .map(([year, items]) => ({ year, statements: items }))
+}
+
+export function getStatementYearKey(bank: string, year: number | null): string {
+  return `${bank}::${year ?? 'unknown'}`
 }
 
 export function formatStatementPeriodLabel(period: string | null | undefined): string {

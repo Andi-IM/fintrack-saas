@@ -1,24 +1,22 @@
+import { createHash } from 'node:crypto'
+import { logError } from '@/lib/logging/log-error'
 import { Tables } from '@/lib/database.types'
 import { createClient } from '@/lib/supabase/server'
-
-export function buildReceiptStoragePath(input: {
-  userId: string
-  storeName: string
-  originalName: string
-  timestamp?: number
-  randomSuffix?: string
-}): string {
-  const parts = input.originalName.split('.')
-  const lastPart = parts.length > 1 ? parts.pop()! : ''
-  const fileExt = lastPart.trim().toLowerCase() || 'jpg'
-  const uniqueName = `${input.timestamp ?? Date.now()}-${input.randomSuffix ?? Math.random().toString(36).substring(2, 9)}.${fileExt}`
-  const folder = input.storeName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'receipt'
-  return `${input.userId}/${folder}/${uniqueName}`
-}
+import { isE2EMode } from '@/lib/e2e-mode'
+import {
+  AmbiguousSaveError,
+  buildStagedObjectPath,
+  IDEMPOTENCY_CONFLICT_ERROR,
+  IDEMPOTENCY_REMOVED_ERROR,
+  isRolledBack,
+  scanRequestFingerprint,
+  stageRequestFile,
+} from './scan-idempotency'
 
 export interface ReceiptRepository {
   save(data: {
     userId: string
+    requestId: string
     type: string
     storeName: string
     storeAddress: string | null
@@ -68,35 +66,66 @@ export interface ReceiptRepository {
 export class SupabaseReceiptsRepository implements ReceiptRepository {
   async save(data: Parameters<ReceiptRepository['save']>[0]): Promise<Tables<'receipts'>> {
     const supabase = await createClient()
-    const { userId, type, storeName, storeAddress, date, totalPrice, paymentMethod, accountId, amountPaid, change, atmId, transactionType, fee, bankStatementItemId, file, items } = data
+    const {
+      userId,
+      requestId,
+      type,
+      storeName,
+      storeAddress,
+      date,
+      totalPrice,
+      paymentMethod,
+      accountId,
+      amountPaid,
+      change,
+      atmId,
+      transactionType,
+      fee,
+      bankStatementItemId,
+      file,
+      items,
+    } = data
+    if (!requestId) throw new Error('requestId is required')
 
-    let filePath: string | null = null
-    if (file) {
-      const bytes = await file.arrayBuffer()
-      const buffer = Buffer.from(bytes)
-      const fullPath = buildReceiptStoragePath({
-        userId,
+    const receiptItems = type === 'shopping' ? (items ?? []) : []
+    const buffer = file ? Buffer.from(await file.arrayBuffer()) : null
+    const fingerprint = scanRequestFingerprint({
+      receipt: {
+        type,
         storeName,
-        originalName: file.name,
-      })
+        storeAddress: storeAddress || null,
+        date,
+        totalPrice,
+        paymentMethod: paymentMethod || null,
+        accountId: accountId ?? null,
+        amountPaid: amountPaid ?? null,
+        change: change ?? null,
+        atmId: atmId || null,
+        transactionType: transactionType || null,
+        fee: fee ?? 0,
+        bankStatementItemId: bankStatementItemId || null,
+      },
+      items: receiptItems,
+      file: buffer ? createHash('sha256').update(buffer).digest('hex') : null,
+    })
 
-      const { error: uploadError } = await supabase.storage
-        .from('receipts')
-        .upload(fullPath, buffer, {
-          contentType: file.type || 'image/jpeg',
-          duplex: 'half',
-        })
+    const stagedPath = buildStagedObjectPath(userId, requestId)
+    const staged =
+      file && buffer
+        ? await stageRequestFile(supabase, 'receipts', stagedPath, buffer, file.type || 'image/jpeg')
+        : null
 
-      if (uploadError) {
-        console.error('Error uploading receipt file:', uploadError)
-        throw new Error(`Failed to upload receipt file: ${uploadError.message}`)
-      }
-      filePath = fullPath
+    const rpc = supabase as unknown as {
+      rpc: (
+        fn: string,
+        args: Record<string, unknown>
+      ) => Promise<{ data: unknown; error: { message: string; code?: string } | null }>
     }
-
-    const { data: receipt, error: receiptError } = await supabase
-      .from('receipts')
-      .insert({
+    const { data: result, error: rpcError } = await rpc.rpc('save_receipt_with_items', {
+      p_user_id: userId,
+      p_request_id: requestId,
+      p_request_fingerprint: fingerprint,
+      p_receipt: {
         type,
         store_name: storeName,
         store_address: storeAddress || null,
@@ -109,43 +138,35 @@ export class SupabaseReceiptsRepository implements ReceiptRepository {
         atm_id: atmId || null,
         transaction_type: transactionType || null,
         fee: fee ?? 0,
-        file_path: filePath,
+        file_path: staged ? stagedPath : null,
         bank_statement_item_id: bankStatementItemId || null,
-      })
-      .select()
-      .single()
-
-    if (receiptError) {
-      console.error('Error creating receipt record:', receiptError)
-      if (filePath) {
-        await supabase.storage.from('receipts').remove([filePath])
-      }
-      throw new Error(`Failed to save receipt: ${receiptError.message}`)
-    }
-
-    if (type === 'shopping' && items && items.length > 0) {
-      const itemsToInsert = items.map(item => ({
-        receipt_id: receipt.id,
+      },
+      p_items: receiptItems.map((item) => ({
         product_name: item.productName,
         quantity: item.quantity,
         price: item.price,
-      }))
+      })),
+    })
 
-      const { error: itemsError } = await supabase
-        .from('receipts_items')
-        .insert(itemsToInsert)
-
-      if (itemsError) {
-        console.error('Error inserting receipt items:', itemsError)
-        await supabase.from('receipts').delete().eq('id', receipt.id)
-        if (filePath) {
-          await supabase.storage.from('receipts').remove([filePath])
-        }
-        throw new Error(`Failed to save receipt items: ${itemsError.message}`)
-      }
+    if (rpcError) {
+      logError('Error saving receipt atomically:', rpcError)
+      if (!isRolledBack(rpcError)) throw new AmbiguousSaveError()
+      // Only an object this attempt created is removed; a reused object may belong to a committed row.
+      if (staged?.created) await supabase.storage.from('receipts').remove([stagedPath])
+      if (rpcError.message.includes('different payload')) throw new Error(IDEMPOTENCY_CONFLICT_ERROR)
+      if (rpcError.message.includes('was removed')) throw new Error(IDEMPOTENCY_REMOVED_ERROR)
+      throw new Error(`Failed to save receipt: ${rpcError.message}`)
     }
 
-    return receipt
+    const payload = result as {
+      receipt?: Tables<'receipts'>
+    } | null
+    if (!payload?.receipt?.id) {
+      logError('Error saving receipt atomically:', new Error('RPC returned no receipt'))
+      throw new Error('Failed to save receipt')
+    }
+
+    return payload.receipt
   }
 
   async findAll(): Promise<Tables<'receipts'>[]> {
@@ -165,7 +186,7 @@ export class SupabaseReceiptsRepository implements ReceiptRepository {
       .order('date', { ascending: false })
 
     if (error) {
-      console.error('Error fetching receipts:', error)
+      logError('Error fetching receipts:', error)
       throw new Error(`Failed to fetch receipts: ${error.message}`)
     }
     return data || []
@@ -193,7 +214,7 @@ export class SupabaseReceiptsRepository implements ReceiptRepository {
       .eq('id', id)
 
     if (error) {
-      console.error('Error deleting receipt:', error)
+      logError('Error deleting receipt:', error)
       throw new Error(`Failed to delete receipt: ${error.message}`)
     }
   }
@@ -236,7 +257,7 @@ export class SupabaseReceiptsRepository implements ReceiptRepository {
       .single()
 
     if (receiptError) {
-      console.error('Error updating receipt record:', receiptError)
+      logError('Error updating receipt record:', receiptError)
       throw new Error(`Failed to update receipt: ${receiptError.message}`)
     }
     return receipt
@@ -249,7 +270,7 @@ export class SupabaseReceiptsRepository implements ReceiptRepository {
       .insert(items)
 
     if (itemsError) {
-      console.error('Error inserting receipt items:', itemsError)
+      logError('Error inserting receipt items:', itemsError)
       throw new Error(`Failed to insert receipt items: ${itemsError.message}`)
     }
   }
@@ -262,7 +283,7 @@ export class SupabaseReceiptsRepository implements ReceiptRepository {
       .eq('receipt_id', id)
 
     if (error) {
-      console.error('Error deleting receipt items:', error)
+      logError('Error deleting receipt items:', error)
       throw new Error(`Failed to delete receipt items: ${error.message}`)
     }
   }
@@ -288,7 +309,7 @@ export class SupabaseReceiptsRepository implements ReceiptRepository {
       .createSignedUrl(path, 3600)
 
     if (error) {
-      console.error('Error creating signed URL for receipt:', error)
+      logError('Error creating signed URL for receipt:', error)
       throw new Error('Failed to get file access')
     }
     return data.signedUrl
@@ -301,7 +322,7 @@ export class SupabaseReceiptsRepository implements ReceiptRepository {
       .upload(path, buffer, { contentType, duplex: 'half' })
 
     if (error) {
-      console.error('Error uploading receipt file:', error)
+      logError('Error uploading receipt file:', error)
       throw new Error(`Failed to upload receipt file: ${error.message}`)
     }
   }
@@ -313,7 +334,7 @@ export class SupabaseReceiptsRepository implements ReceiptRepository {
       .remove([path])
 
     if (error) {
-      console.error('Error deleting receipt file from storage:', error)
+      logError('Error deleting receipt file from storage:', error)
       throw new Error(`Failed to delete file from storage: ${error.message}`)
     }
   }
@@ -328,7 +349,7 @@ export function getReceiptRepository(): ReceiptRepository {
     return globalForReceipts.receiptRepoInstance
   }
 
-  if (process.env.NEXT_PUBLIC_IS_TESTING === 'true') {
+  if (isE2EMode()) {
     const { FakeReceiptRepository } = require('./fake-receipts')
     globalForReceipts.receiptRepoInstance = new FakeReceiptRepository()
   } else {

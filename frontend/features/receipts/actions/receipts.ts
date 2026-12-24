@@ -1,8 +1,10 @@
 'use server'
 
-import { z } from 'zod'
+import { logError } from '@/lib/logging/log-error'
+import { z } from '@/lib/zod'
 import { invalidateCache } from '@/lib/cache'
 import { getReceiptRepository } from '@/lib/repositories/receipts'
+import { AmbiguousSaveError } from '@/lib/repositories/scan-idempotency'
 import { Tables } from '@/lib/database.types'
 import { ActionResponse } from '@/lib/actions/types'
 import { getCachedUser } from '@/lib/supabase/cached-user'
@@ -14,7 +16,7 @@ const receiptItemSchema = z.object({
   price: z.number().nonnegative('Price must be greater than or equal to 0'),
 })
 
-const saveReceiptSchema = z.object({
+const receiptFieldsSchema = z.object({
   type: z.enum(['shopping', 'atm']).optional().default('shopping'),
   storeName: z.string().min(1, 'Store/Bank name is required'),
   storeAddress: z.string().optional().nullable(),
@@ -31,7 +33,12 @@ const saveReceiptSchema = z.object({
   items: z.array(receiptItemSchema).optional().default([]),
 })
 
-export interface SaveReceiptInput extends z.infer<typeof saveReceiptSchema> {
+const saveReceiptSchema = receiptFieldsSchema.extend({
+  requestId: z.string().uuid('Request ID tidak valid'),
+})
+
+export interface SaveReceiptInput extends z.input<typeof receiptFieldsSchema> {
+  requestId?: string
   file?: File | null
 }
 
@@ -65,6 +72,7 @@ export async function saveReceipt(input: SaveReceiptInput): Promise<ActionRespon
 
     const receipt = await repo.save({
       userId: user.id,
+      requestId: parsed.data.requestId,
       type: parsed.data.type,
       storeName: parsed.data.storeName,
       storeAddress: parsed.data.storeAddress ?? null,
@@ -86,7 +94,10 @@ export async function saveReceipt(input: SaveReceiptInput): Promise<ActionRespon
 
     return { success: true, data: { receiptId: receipt.id } }
   } catch (error: any) {
-    console.error('Error saving receipt:', error)
+    logError('Error saving receipt:', error)
+    if (error instanceof AmbiguousSaveError) {
+      return { success: false, error: error.message, unknownOutcome: true }
+    }
     return { success: false, error: error.message || 'Database error occurred' }
   }
 }
@@ -104,7 +115,7 @@ const _fetchReceipts = async (userId: string): Promise<ActionResponse<ReceiptWit
     const data = await repo.findAll()
     return { success: true, data: data as ReceiptWithItems[] }
   } catch (error: any) {
-    console.error('Error fetching receipts:', error)
+    logError('Error fetching receipts:', error)
     return { success: false, error: `Failed to fetch receipts: ${error.message}` }
   }
 }
@@ -133,7 +144,7 @@ export async function deleteReceipt(id: string): Promise<ActionResponse<void>> {
 
     return { success: true }
   } catch (error: any) {
-    console.error('Error deleting receipt:', error)
+    logError('Error deleting receipt:', error)
     return { success: false, error: `Failed to delete receipt: ${error.message}` }
   }
 }
@@ -144,7 +155,7 @@ export async function getReceiptFileUrl(path: string): Promise<ActionResponse<st
     const url = await repo.getSignedUrl(path)
     return { success: true, data: url }
   } catch (error: any) {
-    console.error('Error creating signed URL for receipt:', error)
+    logError('Error creating signed URL for receipt:', error)
     return { success: false, error: 'Failed to get file access' }
   }
 }
@@ -153,8 +164,8 @@ export async function updateReceipt(
   id: string,
   input: SaveReceiptInput
 ): Promise<ActionResponse<{ receiptId: string }>> {
-  const { file, ...validationInput } = input
-  const parsed = saveReceiptSchema.safeParse(validationInput)
+  const { file, requestId: _requestId, ...validationInput } = input
+  const parsed = receiptFieldsSchema.safeParse(validationInput)
   if (!parsed.success) {
     return {
       success: false,
@@ -202,7 +213,7 @@ export async function updateReceipt(
 
     return { success: true, data: { receiptId: id } }
   } catch (error: any) {
-    console.error('Error updating receipt:', error)
+    logError('Error updating receipt:', error)
     return { success: false, error: error.message || 'Database error occurred' }
   }
 }

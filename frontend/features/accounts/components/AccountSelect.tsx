@@ -21,7 +21,7 @@ export function AccountSelect({
 }) {
   return (
     <div>
-      <label htmlFor={id} className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+      <label htmlFor={id} className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">
         {label}
       </label>
       <select
@@ -33,7 +33,7 @@ export function AccountSelect({
           onChange(accounts.find((account) => account.id === accountId) ?? null)
         }}
         disabled={disabled}
-        className="h-8 w-full text-xs font-bold rounded-md border border-slate-200 bg-white px-2 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+        className="h-8 w-full text-xs font-bold rounded-md border border-input bg-background text-foreground px-2 focus:outline-none focus:ring-1 focus:ring-indigo-500"
       >
         <option value="">{emptyLabel}</option>
         {accounts.map((account) => (

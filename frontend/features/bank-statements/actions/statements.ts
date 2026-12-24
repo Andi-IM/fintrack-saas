@@ -1,8 +1,10 @@
 'use server'
 
-import { z } from 'zod'
+import { logError } from '@/lib/logging/log-error'
+import { z } from '@/lib/zod'
 import { invalidateCache } from '@/lib/cache'
 import { getStatementRepository } from '@/lib/repositories/statements'
+import { AmbiguousSaveError } from '@/lib/repositories/scan-idempotency'
 import { getAccountRepository } from '@/lib/repositories/accounts'
 import { Account } from '@/lib/repositories/types'
 import { Tables } from '@/lib/database.types'
@@ -10,6 +12,7 @@ import { ActionResponse } from '@/lib/actions/types'
 import {
   formatStatementPeriodLabel,
   getPeriodRange,
+  getStatementCoverage,
   normalizeStatementPeriodToDate,
 } from '@/lib/utils/statement-period'
 
@@ -31,7 +34,7 @@ async function getAccountsById(): Promise<Map<string, Account>> {
     const accounts = await getAccountRepository().findAll({ status: 'all' })
     return new Map(accounts.map((account) => [account.id, account]))
   } catch (error) {
-    console.error('Error fetching accounts for statements:', error)
+    logError('Error fetching accounts for statements:', error)
     return new Map()
   }
 }
@@ -83,7 +86,7 @@ export async function getGroupedBankStatements(): Promise<ActionResponse<Record<
 
     return { success: true, data: grouped }
   } catch (error: any) {
-    console.error('Error fetching bank statements:', error)
+    logError('Error fetching bank statements:', error)
     return { success: false, error: 'Failed to fetch bank statements' }
   }
 }
@@ -94,7 +97,7 @@ export async function getFileUrl(path: string): Promise<ActionResponse<string>> 
     const url = await repo.getSignedUrl(path)
     return { success: true, data: url }
   } catch (error: any) {
-    console.error('Error creating signed URL:', error)
+    logError('Error creating signed URL:', error)
     return { success: false, error: 'Failed to get file access' }
   }
 }
@@ -110,6 +113,7 @@ export async function deleteBankStatement(id: string, filePath: string): Promise
 }
 
 const saveStatementSchema = z.object({
+  requestId: z.string().uuid('Request ID tidak valid'),
   accountId: z.string({ error: 'Akun bank wajib dipilih sebelum menyimpan statement.' })
     .uuid('Akun bank wajib dipilih sebelum menyimpan statement.'),
   bankName: z.string().min(1, 'Bank name is required'),
@@ -130,17 +134,8 @@ interface SaveStatementInput extends z.infer<typeof saveStatementSchema> {
   file: File
 }
 
-function compareRanges(
-  newRange: { startVal: number; endVal: number },
-  oldRange: { startVal: number; endVal: number }
-): 'subset_or_duplicate' | 'superset' | 'overlap' | 'none' {
-  const { startVal: newStart, endVal: newEnd } = newRange
-  const { startVal: oldStart, endVal: oldEnd } = oldRange
-
-  if (newStart >= oldStart && newEnd <= oldEnd) return 'subset_or_duplicate'
-  if (newStart <= oldStart && newEnd >= oldEnd) return 'superset'
-  if (newStart <= oldEnd && oldStart <= newEnd) return 'overlap'
-  return 'none'
+function hasRequestId(row: object): row is { request_id?: string | null } {
+  return 'request_id' in row
 }
 
 export interface BankAnalyticsSummary {
@@ -331,8 +326,10 @@ export async function saveBankStatement({
   closingBalance,
   items,
   file,
+  requestId,
 }: SaveStatementInput): Promise<ActionResponse<{ statementId: string }>> {
   const parsed = saveStatementSchema.safeParse({
+    requestId,
     accountId,
     bankName,
     statementPeriod,
@@ -359,38 +356,20 @@ export async function saveBankStatement({
     const existingStatements = await repo.checkExistingForAccount(accountId)
     const normalizedStatementPeriod = normalizeStatementPeriodToDate(statementPeriod)!
 
-    const samePeriod = existingStatements?.find(
+    const priorRequest = existingStatements?.find(
+      (existing) => hasRequestId(existing) && existing.request_id === requestId
+    )
+    // A same-key retry skips the period checks, which would reject the row this request already committed.
+    // The RPC decides replay or conflict by fingerprint.
+    const samePeriod = priorRequest ? undefined : existingStatements?.find(
       (existing) => normalizeStatementPeriodToDate(existing.statement_period) === normalizedStatementPeriod
     )
     if (samePeriod) {
       return { success: false, error: `Statement ${resolvedBankName} periode ${formatStatementPeriodLabel(statementPeriod)} sudah ada untuk akun ini. Hapus statement lama dulu bila ingin menggantinya.` }
     }
 
-    const newRange = getPeriodRange(statementPeriod)
-    if (existingStatements && existingStatements.length > 0) {
-      for (const existing of existingStatements) {
-        const oldRange = getPeriodRange(existing.statement_period)
-
-        if (newRange && oldRange) {
-          const relation = compareRanges(newRange, oldRange)
-
-          if (relation === 'subset_or_duplicate') {
-            return { success: false, error: `Laporan mutasi untuk ${resolvedBankName} dengan periode ${formatStatementPeriodLabel(statementPeriod)} sudah tercakup oleh laporan periode ${formatStatementPeriodLabel(existing.statement_period)} yang diunggah sebelumnya.` }
-          } else if (relation === 'superset') {
-            console.log(`Replacing existing statement ${existing.id} (${formatStatementPeriodLabel(existing.statement_period)}) with new statement (${formatStatementPeriodLabel(statementPeriod)})`)
-            await repo.delete(existing.id, existing.file_path)
-            await repo.removeFile(existing.file_path)
-          } else if (relation === 'overlap') {
-            return { success: false, error: `Laporan mutasi yang diunggah (${formatStatementPeriodLabel(statementPeriod)}) tumpang tindih dengan laporan periode ${formatStatementPeriodLabel(existing.statement_period)}. Harap periksa kembali berkas Anda untuk menghindari duplikasi transaksi.` }
-          }
-        } else {
-          if (existing.statement_period === normalizedStatementPeriod) {
-            return { success: false, error: `Laporan mutasi untuk ${resolvedBankName} dengan periode ${formatStatementPeriodLabel(statementPeriod)} sudah pernah diunggah sebelumnya.` }
-          }
-        }
-      }
-    }
-
+    // The coverage range (first day of each month) is applied inside the save RPC, which deletes covered
+    // rows in the same transaction and reports the files that are no longer referenced.
     const statement = await repo.save({
       accountId,
       bankName: resolvedBankName,
@@ -399,11 +378,26 @@ export async function saveBankStatement({
       closingBalance: closingBalance ?? 0,
       items,
       file,
+      requestId: parsed.data.requestId,
+      coverage: getStatementCoverage(statementPeriod) ?? undefined,
     })
 
+    // Old files are removed only after the atomic commit succeeded.
+    for (const filePath of statement.replacedFilePaths ?? []) {
+      try {
+        await repo.removeFile(filePath)
+      } catch (removeError) {
+        logError('Error removing replaced statement file:', removeError)
+      }
+    }
+
+    invalidateCache(['/'])
     return { success: true, data: { statementId: statement.id } }
   } catch (error: any) {
-    console.error('Error saving bank statement:', error)
+    logError('Error saving bank statement:', error)
+    if (error instanceof AmbiguousSaveError) {
+      return { success: false, error: error.message, unknownOutcome: true }
+    }
     return { success: false, error: error.message || 'Failed to save bank statement' }
   }
 }
@@ -475,7 +469,7 @@ export async function updateStatementItem(
     invalidateCache(['/'])
     return { success: true }
   } catch (error: any) {
-    console.error('Error updating statement item:', error)
+    logError('Error updating statement item:', error)
     return { success: false, error: 'Failed to update statement item' }
   }
 }
@@ -496,7 +490,7 @@ export async function deleteStatementItem(itemId: string): Promise<ActionRespons
     invalidateCache(['/'])
     return { success: true }
   } catch (error: any) {
-    console.error('Error deleting statement item:', error)
+    logError('Error deleting statement item:', error)
     return { success: false, error: 'Failed to delete statement item' }
   }
 }
@@ -530,7 +524,7 @@ export async function addStatementItem(
     invalidateCache(['/'])
     return { success: true }
   } catch (error: any) {
-    console.error('Error adding statement item:', error)
+    logError('Error adding statement item:', error)
     return { success: false, error: 'Failed to add statement item' }
   }
 }
