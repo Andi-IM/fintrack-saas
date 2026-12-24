@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { MoneyInput } from '@/components/ui/money-input'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Account, AccountType } from '@/lib/repositories/types'
 import type { AccountWithBalance } from '@/features/accounts/types'
@@ -249,6 +250,9 @@ function AccountForm({ initialData, onDone }: { initialData?: Account; onDone: (
   const [includeInNetWorth, setIncludeInNetWorth] = useState(
     initialData?.include_in_net_worth ?? true
   )
+  const [currency, setCurrency] = useState(initialData?.currency ?? 'IDR')
+  const [openingBalance, setOpeningBalance] = useState(String(initialData?.opening_balance ?? 0))
+  const [openingBalanceInvalid, setOpeningBalanceInvalid] = useState(false)
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -264,7 +268,7 @@ function AccountForm({ initialData, onDone }: { initialData?: Account; onDone: (
       ownership,
       owner_label: String(form.get('owner_label') || '').trim() || null,
       include_in_net_worth: includeInNetWorth,
-      opening_balance: Number(form.get('opening_balance') || 0),
+      opening_balance: Number(openingBalance || 0),
       opening_balance_at: openingDate ? new Date(openingDate).toISOString() : undefined,
       status: initialData?.status ?? 'active',
       is_default: form.get('is_default') === 'on',
@@ -312,7 +316,7 @@ function AccountForm({ initialData, onDone }: { initialData?: Account; onDone: (
         </div>
         <div className="space-y-2">
           <Label htmlFor="account-currency" className={labelClass}>Mata Uang</Label>
-          <Input id="account-currency" name="currency" defaultValue={initialData?.currency ?? 'IDR'} maxLength={3} className="h-11 rounded-lg uppercase" />
+          <Input id="account-currency" name="currency" value={currency} onChange={(event) => setCurrency(event.target.value)} maxLength={3} className="h-11 rounded-lg uppercase" />
         </div>
       </div>
 
@@ -383,13 +387,14 @@ function AccountForm({ initialData, onDone }: { initialData?: Account; onDone: (
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-2">
           <Label htmlFor="account-opening-balance" className={labelClass}>Saldo Awal</Label>
-          <Input
+          <MoneyInput
             id="account-opening-balance"
-            name="opening_balance"
-            type="number"
-            step="any"
-            defaultValue={initialData ? Number(initialData.opening_balance) : 0}
-            className="h-11 rounded-lg font-mono"
+            value={openingBalance}
+            onValueChange={setOpeningBalance}
+            onErrorChange={setOpeningBalanceInvalid}
+            allowNegative
+            currency={currency.toUpperCase()}
+            disabled={isPending}
           />
         </div>
         <div className="space-y-2">
@@ -422,7 +427,7 @@ function AccountForm({ initialData, onDone }: { initialData?: Account; onDone: (
       <input type="hidden" name="sort_order" value={initialData?.sort_order ?? 0} />
 
       <DialogFooter>
-        <Button type="submit" disabled={isPending} className="bg-indigo-600 hover:bg-indigo-700">
+        <Button type="submit" disabled={isPending || openingBalanceInvalid} className="bg-indigo-600 hover:bg-indigo-700">
           {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           {initialData ? 'Simpan' : 'Buat Akun'}
         </Button>

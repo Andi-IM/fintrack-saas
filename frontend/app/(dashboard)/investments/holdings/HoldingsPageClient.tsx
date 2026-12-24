@@ -6,6 +6,7 @@ import { formatCurrency } from '@/lib/utils/transaction'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { MoneyInput } from '@/components/ui/money-input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog'
@@ -59,7 +60,10 @@ const holdingSchema = z.object({
   name: z.string().min(1, 'Name is required').max(200),
   assetClass: z.enum(['equity', 'fixed_income', 'crypto', 'commodity', 'cash', 'other']),
   quantity: z.number().positive('Quantity must be positive'),
-  avgBuyPrice: z.number().positive('Average buy price must be positive').optional(),
+  avgBuyPrice: z.preprocess(
+    (val) => (val === '' || val == null ? undefined : Number(val)),
+    z.number().positive('Average buy price must be positive').optional()
+  ),
   currency: z.string().length(3).default('IDR'),
   metadata: z.record(z.string(), z.unknown()).optional(),
 })
@@ -488,6 +492,7 @@ function HoldingForm({
   isLoading: boolean
   defaultAccountId?: string
 }) {
+  const [avgBuyPriceInvalid, setAvgBuyPriceInvalid] = useState(false)
   const form = useForm<HoldingFormData>({
     resolver: zodResolver(holdingSchema) as any,
     defaultValues: initialData
@@ -611,7 +616,13 @@ function HoldingForm({
             <FormItem>
               <FormLabel>Average Buy Price (Optional)</FormLabel>
               <FormControl>
-                <Input type="number" step="0.01" min="0" placeholder="Leave empty to auto-calculate from transactions" {...field} />
+                <MoneyInput
+                  value={field.value == null ? '' : String(field.value)}
+                  onValueChange={field.onChange}
+                  onBlur={field.onBlur}
+                  onErrorChange={setAvgBuyPriceInvalid}
+                  placeholder="Leave empty to auto-calculate from transactions"
+                />
               </FormControl>
               <FormDescription>Used for cost basis calculation. Can be auto-calculated from transactions.</FormDescription>
               <FormMessage />
@@ -644,7 +655,7 @@ function HoldingForm({
           <Button type="button" variant="secondary" onClick={() => form.reset()}>
             Cancel
           </Button>
-          <Button type="submit" disabled={isLoading}>
+          <Button type="submit" disabled={isLoading || avgBuyPriceInvalid}>
             {isLoading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
             {initialData ? 'Update' : 'Create'} Holding
           </Button>

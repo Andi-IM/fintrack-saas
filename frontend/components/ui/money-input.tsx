@@ -91,12 +91,13 @@ export function canonicalToNumber(canonical: string): number | null {
 }
 
 interface MoneyInputProps {
-  id: string
+  id?: string
   value: string
   onValueChange: (canonical: string) => void
   currency?: string
   error?: string
-  describedBy?: string
+  'aria-describedby'?: string
+  'aria-invalid'?: boolean
   allowNegative?: boolean
   className?: string
   placeholder?: string
@@ -118,7 +119,8 @@ export function MoneyInput({
   onValueChange,
   currency = 'IDR',
   error,
-  describedBy,
+  'aria-describedby': ariaDescribedBy,
+  'aria-invalid': ariaInvalid,
   allowNegative = false,
   className,
   placeholder,
@@ -127,6 +129,7 @@ export function MoneyInput({
   onBlur,
   onErrorChange,
 }: MoneyInputProps) {
+  const generatedId = React.useId()
   const [display, setDisplay] = React.useState(() => formatMoneyInput(value))
   const [localError, setLocalError] = React.useState<string | null>(null)
   // Last canonical value emitted by this field, so blur reformats what the
@@ -144,10 +147,18 @@ export function MoneyInput({
     lastCanonical.current = value
   }, [value])
 
+  // Reported from localError, not from the change handler, so a reset that
+  // clears the error during render also clears the parent's invalid flag.
+  // Inline callers pass a new function each render; the effect event keeps
+  // the latest callback without re-running the effect on every render.
+  const reportError = React.useEffectEvent((hasError: boolean) => onErrorChange?.(hasError))
+  React.useEffect(() => {
+    reportError(localError !== null)
+  }, [localError])
+
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const raw = event.target.value
     const parsed = parseMoneyInput(raw, { allowNegative })
-    onErrorChange?.(Boolean(parsed.error))
     setDisplay(raw)
     if (parsed.error) {
       setLocalError(parsed.error)
@@ -164,7 +175,8 @@ export function MoneyInput({
   }
 
   const message = localError ?? error
-  const errorId = `${id}-error`
+  const inputId = id ?? generatedId
+  const errorId = `${inputId}-error`
 
   return (
     <div className={cn('space-y-1', className)}>
@@ -176,7 +188,7 @@ export function MoneyInput({
           {currency}
         </span>
         <Input
-          id={id}
+          id={inputId}
           name={name}
           type="text"
           inputMode="decimal"
@@ -186,8 +198,8 @@ export function MoneyInput({
           onBlur={handleBlur}
           placeholder={placeholder}
           disabled={disabled}
-          aria-invalid={!!message}
-          aria-describedby={message ? errorId : describedBy}
+          aria-invalid={!!message || ariaInvalid}
+          aria-describedby={message ? errorId : ariaDescribedBy}
           className="pl-12 font-mono tabular-nums"
         />
       </div>

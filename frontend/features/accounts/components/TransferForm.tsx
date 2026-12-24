@@ -7,6 +7,7 @@ import { ArrowRightLeft, Loader2, Trash2 } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { MoneyInput } from '@/components/ui/money-input'
 import { Label } from '@/components/ui/label'
 import type { Account } from '@/lib/repositories/types'
 import type { AccountTransferInput } from '@/features/accounts/types'
@@ -52,6 +53,10 @@ export function TransferForm({
   )
   const [fromAccountId, setFromAccountId] = useState(initialData?.from_account_id ?? '')
   const [toAccountId, setToAccountId] = useState(initialData?.to_account_id ?? '')
+  const [amount, setAmount] = useState(String(initialData?.amount ?? ''))
+  const [fee, setFee] = useState(String(initialData?.fee ?? 0))
+  const [amountInvalid, setAmountInvalid] = useState(false)
+  const [feeInvalid, setFeeInvalid] = useState(false)
 
   const fromAccount = activeAccounts.find((account) => account.id === fromAccountId)
   // Transfers only move money within one currency; cross-currency moves are
@@ -85,10 +90,10 @@ export function TransferForm({
     const payload = {
       from_account_id: fromAccountId,
       to_account_id: toAccountId,
-      amount: Number(form.get('amount') || 0),
+      amount: Number(amount || 0),
       date: String(form.get('date') || ''),
       description: String(form.get('description') || '').trim() || null,
-      fee: Number(form.get('fee') || 0),
+      fee: Number(fee || 0),
     }
 
     startTransition(async () => {
@@ -217,17 +222,13 @@ export function TransferForm({
               <Label htmlFor="transfer-amount" className={labelClass}>
                 Nominal{fromAccount ? ` (${fromAccount.currency})` : ''}
               </Label>
-              <Input
+              <MoneyInput
                 id="transfer-amount"
-                name="amount"
-                type="number"
-                inputMode="decimal"
-                min="0"
-                step="any"
-                required
+                value={amount}
+                onValueChange={setAmount}
+                onErrorChange={setAmountInvalid}
+                currency={fromAccount?.currency ?? ''}
                 disabled={isPending}
-                defaultValue={initialData?.amount ?? ''}
-                className="h-11 rounded-lg font-mono"
               />
               {fieldError('amount')}
             </div>
@@ -235,16 +236,13 @@ export function TransferForm({
               <Label htmlFor="transfer-fee" className={labelClass}>
                 Biaya Transfer{fromAccount ? ` (${fromAccount.currency})` : ''} (opsional)
               </Label>
-              <Input
+              <MoneyInput
                 id="transfer-fee"
-                name="fee"
-                type="number"
-                inputMode="decimal"
-                min="0"
-                step="any"
+                value={fee}
+                onValueChange={setFee}
+                onErrorChange={setFeeInvalid}
+                currency={fromAccount?.currency ?? ''}
                 disabled={isPending}
-                defaultValue={initialData?.fee ?? 0}
-                className="h-11 rounded-lg font-mono"
               />
               {fieldError('fee')}
             </div>
@@ -287,7 +285,7 @@ export function TransferForm({
           <div className="flex flex-wrap items-center gap-3">
             <Button
               type="submit"
-              disabled={isPending || activeAccounts.length < 2}
+              disabled={isPending || activeAccounts.length < 2 || amountInvalid || feeInvalid}
               className="bg-indigo-600 hover:bg-indigo-700"
             >
               {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}
