@@ -12,6 +12,7 @@ describe('FakeStatementRepository', () => {
 
     await expect(
       repository.save({
+        accountId: '11111111-1111-4111-8111-111111111111',
         bankName: 'Bank JAGO',
         statementPeriod: '2021-08-02' as StatementPeriodDate,
         openingBalance: null,

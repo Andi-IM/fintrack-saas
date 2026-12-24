@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
-import { LayoutDashboard, FileText, Camera, Building2, Landmark, TrendingUp, Wallet } from 'lucide-react'
+import { LayoutDashboard, FileText, Camera, Building2, Landmark, TrendingUp } from 'lucide-react'
 
 export type NavigationSection = 'dashboard' | 'transactions' | 'statements' | 'investments' | 'receipts' | 'cash-wallets' | 'accounts'
 
@@ -14,7 +14,6 @@ export const NAV_ITEMS: NavigationItem[] = [
   { section: 'dashboard', label: 'Dashboard', href: '/', icon: LayoutDashboard },
   { section: 'transactions', label: 'Transaksi', href: '/transactions', icon: FileText },
   { section: 'accounts', label: 'Akun', href: '/accounts', icon: Landmark },
-  { section: 'cash-wallets', label: 'Tunai', href: '/cash-wallets', icon: Wallet },
   { section: 'statements', label: 'Bank', href: '/statements', icon: Building2 },
   { section: 'investments', label: 'Investasi', href: '/investments', icon: TrendingUp },
   { section: 'receipts', label: 'Struk', href: '/receipts', icon: Camera },
@@ -69,10 +68,11 @@ export function getNavigationContext(
     }
   }
 
+  // Legacy route: /cash-wallets redirects to /accounts, so it highlights Akun.
   if (pathname?.startsWith('/cash-wallets')) {
     return {
-      activeSection: 'cash-wallets',
-      breadcrumbs: [root, { label: 'Dompet Tunai' }],
+      activeSection: 'accounts',
+      breadcrumbs: [root, { label: 'Akun', href: '/accounts' }, { label: 'Dompet Tunai' }],
     }
   }
 

@@ -81,7 +81,35 @@ describe('useSubmitScannedData', () => {
     expect(mockStore.setErrorMessage).toHaveBeenCalledWith('Database crash')
   })
 
+  it('blocks BankStatement save without an account and keeps the review open', async () => {
+    vi.mocked(useScanStore).mockReturnValue({
+      ...mockStore,
+      scanResult: { bank: 'BNI', statementPeriod: 'Jun 2026', items: [] },
+    } as any)
+
+    const { result } = renderHook(() => useSubmitScannedData('BankStatement'))
+
+    await act(async () => {
+      await result.current.handleSaveScannedItems()
+    })
+
+    expect(saveBankStatement).not.toHaveBeenCalled()
+    expect(mockStore.setErrorMessage).toHaveBeenCalledWith(
+      expect.stringContaining('tidak dapat disimpan tanpa akun')
+    )
+    expect(mockStore.setScanStatus).not.toHaveBeenCalledWith('error')
+  })
+
   it('submits BankStatement successfully', async () => {
+    vi.mocked(useScanStore).mockReturnValue({
+      ...mockStore,
+      scanResult: {
+        bank: 'BNI',
+        accountId: '5c64ceab-d7af-424c-a16d-f7de6e5ace04',
+        statementPeriod: 'Jun 2026',
+        items: [],
+      },
+    } as any)
     vi.mocked(saveBankStatement).mockResolvedValue({ success: true } as any)
 
     const { result } = renderHook(() => useSubmitScannedData('BankStatement'))
@@ -96,6 +124,15 @@ describe('useSubmitScannedData', () => {
   })
 
   it('handles BankStatement save failure', async () => {
+    vi.mocked(useScanStore).mockReturnValue({
+      ...mockStore,
+      scanResult: {
+        bank: 'BNI',
+        accountId: '5c64ceab-d7af-424c-a16d-f7de6e5ace04',
+        statementPeriod: 'Jun 2026',
+        items: [],
+      },
+    } as any)
     vi.mocked(saveBankStatement).mockResolvedValue({ success: false, error: 'Statement save failed' } as any)
 
     const { result } = renderHook(() => useSubmitScannedData('BankStatement'))

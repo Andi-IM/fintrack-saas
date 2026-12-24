@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { ServerConfig } from '../config.js';
 import { getSupabaseClient, ensureUserFilter, resolveTargetUserId } from '../db/client.js';
 import { formatSuccessResponse, formatErrorResponse } from '../utils/errors.js';
-import { resolveOwnedAccount } from '../utils/account-ownership.js';
+import { fetchAccountBalances, resolveOwnedAccount } from '../utils/account-ownership.js';
 
 const accountFields = {
   institution_name: z.string().min(1).nullable().optional().describe('Institution name, e.g. Jenius, BNI, GoPay. Required for bank accounts; ignored/null for cash.'),
@@ -60,10 +60,66 @@ function normalizeCreate(args: Record<string, any>, targetUserId: string) {
   return payload;
 }
 
+const transferFields = {
+  from_account_id: z.string().uuid().describe('Source account UUID (owned, active)'),
+  to_account_id: z.string().uuid().describe('Destination account UUID (owned, active, same currency as source)'),
+  amount: z.number().finite().positive().describe('Transfer amount, must be greater than zero'),
+  fee: z.number().finite().nonnegative().optional().describe('Optional transfer fee charged on the source account. Recorded as a separate expense (Biaya Transfer), unlike the transfer legs. Defaults to 0.'),
+  date: z.string().optional().describe('Transfer timestamp in ISO format. Defaults to now.'),
+  description: z.string().optional().describe('Optional description shared by both legs'),
+  user_id: z.string().optional().describe('Optional assertion; must match the configured FINTRACK_USER_ID'),
+};
+
+/**
+ * Handler-side transfer validation. Zod guards the MCP boundary, but the
+ * handler re-checks so direct callers cannot bypass ownership, currency, or
+ * amount rules. The RPC enforces the same rules again in the database.
+ */
+async function validateTransfer(
+  client: any,
+  targetUserId: string,
+  args: Record<string, any>
+): Promise<{ amount: number; fee: number; date: string | null }> {
+  if (!args.from_account_id || !args.to_account_id) {
+    throw new Error('from_account_id and to_account_id are required for an account transfer');
+  }
+  if (args.from_account_id === args.to_account_id) {
+    throw new Error('Transfer source and destination accounts must differ');
+  }
+  const amount = Number(args.amount);
+  if (!Number.isFinite(amount) || amount <= 0) {
+    throw new Error('Transfer amount must be greater than zero');
+  }
+  const fee = args.fee === undefined || args.fee === null ? 0 : Number(args.fee);
+  if (!Number.isFinite(fee) || fee < 0) {
+    throw new Error('Transfer fee cannot be negative');
+  }
+  let date: string | null = null;
+  if (args.date !== undefined && args.date !== null) {
+    const parsed = new Date(args.date);
+    if (Number.isNaN(parsed.getTime())) {
+      throw new Error(`Invalid transfer date format: "${args.date}". Must be a valid ISO date/time.`);
+    }
+    date = parsed.toISOString();
+  }
+  const from = await resolveOwnedAccount(client, targetUserId, args.from_account_id, {
+    requireActive: true,
+  });
+  const to = await resolveOwnedAccount(client, targetUserId, args.to_account_id, {
+    requireActive: true,
+  });
+  if (from.currency.toUpperCase() !== to.currency.toUpperCase()) {
+    throw new Error(
+      'Transfer accounts must share a currency; record cross-currency moves as separate entries with the applied rate'
+    );
+  }
+  return { amount, fee, date };
+}
+
 export function registerAccountTools(server: McpServer, config: ServerConfig) {
   server.tool(
     'list_accounts',
-    'List unified FinTrack accounts (cash, bank, and e-wallet). Bank accounts such as Jenius Rupiah/USD belong here, not in cash wallets. Balances are not computed by this tool; statement analytics remain authoritative for bank balances.',
+    'List unified FinTrack accounts (cash, bank, and e-wallet) with current_balance, balance_source, and balance_as_of from account_balances. Bank balance = latest statement closing balance plus manual cash flow after that statement month; cash/e-wallet = opening balance plus ledger. Custodial accounts (include_in_net_worth=false) are listed but must not count toward personal net worth.',
     {
       type: z.enum(['cash', 'bank', 'ewallet']).optional().describe('Filter by account type'),
       status: z.enum(['active', 'closed', 'all']).optional().describe('Filter by status. Defaults to active.'),
@@ -85,9 +141,25 @@ export function registerAccountTools(server: McpServer, config: ServerConfig) {
           .order('display_name', { ascending: true });
         if (error) throw error;
 
+        const targetUserId = resolveTargetUserId(config, args.user_id);
+        const accounts = data || [];
+        const balances = await fetchAccountBalances(
+          client,
+          targetUserId,
+          accounts.map((account: any) => account.id)
+        );
+
         return formatSuccessResponse({
-          accounts: data || [],
-          pagination: { totalCount: count ?? (data || []).length },
+          accounts: accounts.map((account: any) => {
+            const balance = balances.get(account.id);
+            return {
+              ...account,
+              current_balance: balance?.current_balance ?? null,
+              balance_source: balance?.balance_source ?? null,
+              balance_as_of: balance?.balance_as_of ?? null,
+            };
+          }),
+          pagination: { totalCount: count ?? accounts.length },
         });
       } catch (err) {
         return formatErrorResponse(err);
@@ -218,6 +290,106 @@ export function registerAccountTools(server: McpServer, config: ServerConfig) {
           message: 'Account archived successfully',
           already_archived: false,
           account: archived,
+        });
+      } catch (err) {
+        return formatErrorResponse(err);
+      }
+    }
+  );
+
+  server.tool(
+    'create_account_transfer',
+    'Move money between two owned active accounts of the same currency, atomically via RPC: one outgoing and one incoming cash_flow leg sharing a transfer_group_id (main_category "Transfer Antar Akun"). Analytics and cash flow summaries exclude both legs, so a transfer is neither income nor expense. An optional fee is recorded as a separate expense (Biaya Transfer) on the source account and does count as expense. Cross-currency moves are rejected; record them as separate entries with the applied rate.',
+    { ...transferFields },
+    async (args) => {
+      try {
+        const client = getSupabaseClient(config);
+        const targetUserId = resolveTargetUserId(config, args.user_id);
+        const { amount, fee, date } = await validateTransfer(client, targetUserId, args);
+
+        const { data, error } = await client.rpc('create_account_transfer', {
+          p_user_id: targetUserId,
+          p_from_account_id: args.from_account_id,
+          p_to_account_id: args.to_account_id,
+          p_amount: amount,
+          p_date: date,
+          p_description: args.description?.trim() || null,
+          p_fee: fee,
+        });
+        if (error) throw error;
+
+        return formatSuccessResponse({
+          message: 'Account transfer created successfully',
+          transfer: data,
+        });
+      } catch (err) {
+        return formatErrorResponse(err);
+      }
+    }
+  );
+
+  server.tool(
+    'update_account_transfer',
+    'Replace an existing transfer (identified by transfer_group_id) atomically via RPC with new source/destination/amount/fee/date/description. Both legs and the fee expense are rewritten together; leg row ids may change, transfer_group_id stays the same. Analytics exclude the legs; the fee remains a separate expense. Use this instead of editing transfer rows through update_cash_flow_entry.',
+    {
+      transfer_group_id: z.string().uuid().describe('UUID of the transfer group to replace'),
+      ...transferFields,
+    },
+    async (args) => {
+      try {
+        const client = getSupabaseClient(config);
+        const targetUserId = resolveTargetUserId(config, args.user_id);
+        if (!args.transfer_group_id) {
+          throw new Error('transfer_group_id is required to update an account transfer');
+        }
+        const { amount, fee, date } = await validateTransfer(client, targetUserId, args);
+
+        const { data, error } = await client.rpc('update_account_transfer', {
+          p_user_id: targetUserId,
+          p_transfer_group_id: args.transfer_group_id,
+          p_from_account_id: args.from_account_id,
+          p_to_account_id: args.to_account_id,
+          p_amount: amount,
+          p_date: date,
+          p_description: args.description?.trim() || null,
+          p_fee: fee,
+        });
+        if (error) throw error;
+
+        return formatSuccessResponse({
+          message: 'Account transfer updated successfully',
+          transfer: data,
+        });
+      } catch (err) {
+        return formatErrorResponse(err);
+      }
+    }
+  );
+
+  server.tool(
+    'delete_account_transfer',
+    'Delete a whole transfer by transfer_group_id atomically via RPC: both legs and the fee expense row are removed together. Use this instead of delete_cash_flow_entry on a single transfer leg.',
+    {
+      transfer_group_id: z.string().uuid().describe('UUID of the transfer group to delete'),
+      user_id: z.string().optional().describe('Optional assertion; must match the configured FINTRACK_USER_ID'),
+    },
+    async (args) => {
+      try {
+        const client = getSupabaseClient(config);
+        const targetUserId = resolveTargetUserId(config, args.user_id);
+        if (!args.transfer_group_id) {
+          throw new Error('transfer_group_id is required to delete an account transfer');
+        }
+
+        const { data, error } = await client.rpc('delete_account_transfer', {
+          p_user_id: targetUserId,
+          p_transfer_group_id: args.transfer_group_id,
+        });
+        if (error) throw error;
+
+        return formatSuccessResponse({
+          message: 'Account transfer deleted successfully',
+          transfer: data,
         });
       } catch (err) {
         return formatErrorResponse(err);

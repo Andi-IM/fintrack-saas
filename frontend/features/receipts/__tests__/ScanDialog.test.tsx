@@ -214,6 +214,7 @@ describe('ScanDialog Component', () => {
       scanStatus: 'success',
       scanResult: {
         bank: 'BCA',
+        accountId: '5c64ceab-d7af-424c-a16d-f7de6e5ace04',
         statementPeriod: 'May 2026',
         openingBalance: 100,
         closingBalance: 200,

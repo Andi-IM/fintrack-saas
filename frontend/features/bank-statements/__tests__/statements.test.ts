@@ -152,6 +152,7 @@ describe('statements server actions', () => {
 
   describe('saveBankStatement', () => {
     const validSave = {
+      accountId: '11111111-1111-4111-8111-111111111111',
       bankName: 'BCA',
       statementPeriod: 'Jun 2026',
       openingBalance: 1000000,
@@ -164,6 +165,7 @@ describe('statements server actions', () => {
 
     it('returns validation failure when schema parsed fails', async () => {
       const result = await saveBankStatement({
+        accountId: '11111111-1111-4111-8111-111111111111',
         bankName: '',
         statementPeriod: '',
         openingBalance: 0,
@@ -177,7 +179,7 @@ describe('statements server actions', () => {
     })
 
     it('saves statement successfully when no existing statements exist', async () => {
-      mockRepo.checkExistingForBank = vi.fn().mockResolvedValue([])
+      mockRepo.checkExistingForAccount = vi.fn().mockResolvedValue([])
       mockRepo.save = vi.fn().mockResolvedValue({ id: 'stmt-new' })
 
       const result = await saveBankStatement(validSave)
@@ -189,17 +191,17 @@ describe('statements server actions', () => {
     })
 
     it('detects duplicate statement period (subset_or_duplicate)', async () => {
-      mockRepo.checkExistingForBank = vi.fn().mockResolvedValue([
+      mockRepo.checkExistingForAccount = vi.fn().mockResolvedValue([
         { id: 'existing', statement_period: 'Jun 2026', file_path: 'file.pdf' } as any,
       ])
 
       const result = await saveBankStatement(validSave)
       expect(result.success).toBe(false)
-      expect((result as any).error).toContain('sudah tercakup oleh laporan periode')
+      expect((result as any).error).toContain('sudah ada untuk akun ini')
     })
 
     it('replaces existing statement when new one is superset', async () => {
-      mockRepo.checkExistingForBank = vi.fn().mockResolvedValue([
+      mockRepo.checkExistingForAccount = vi.fn().mockResolvedValue([
         { id: 'existing', statement_period: 'Jun 2026', file_path: 'old_file.pdf' } as any,
       ])
       mockRepo.delete = vi.fn().mockResolvedValue(undefined)
@@ -218,7 +220,7 @@ describe('statements server actions', () => {
     })
 
     it('blocks overlap periods', async () => {
-      mockRepo.checkExistingForBank = vi.fn().mockResolvedValue([
+      mockRepo.checkExistingForAccount = vi.fn().mockResolvedValue([
         { id: 'existing', statement_period: 'May 2026 - Jun 2026', file_path: 'file.pdf' } as any,
       ])
 
@@ -241,12 +243,12 @@ describe('statements server actions', () => {
       const result = await saveBankStatement(invalidPeriodSave)
       expect(result.success).toBe(false)
       expect((result as any).error).toBe('Validation failed')
-      expect(mockRepo.checkExistingForBank).not.toHaveBeenCalled()
+      expect(mockRepo.checkExistingForAccount).not.toHaveBeenCalled()
       expect(mockRepo.save).not.toHaveBeenCalled()
     })
 
     it('returns error on save failure', async () => {
-      mockRepo.checkExistingForBank = vi.fn().mockResolvedValue([])
+      mockRepo.checkExistingForAccount = vi.fn().mockResolvedValue([])
       mockRepo.save = vi.fn().mockRejectedValue(new Error('Upload failed'))
 
       const result = await saveBankStatement(validSave)
@@ -255,7 +257,7 @@ describe('statements server actions', () => {
     })
 
     it('returns fallback error message when error.message is falsy', async () => {
-      mockRepo.checkExistingForBank = vi.fn().mockResolvedValue([])
+      mockRepo.checkExistingForAccount = vi.fn().mockResolvedValue([])
       mockRepo.save = vi.fn().mockRejectedValue({})
 
       const result = await saveBankStatement(validSave)

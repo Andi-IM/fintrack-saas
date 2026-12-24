@@ -363,6 +363,167 @@ function expectError(result: { success: boolean; error: string | null }, pattern
   if (pattern) assert.match(result.error as string, pattern);
 }
 
+function addAccount(fake: FakeSupabase, overrides: Row = {}): Row {
+  return fake.addRow('accounts', {
+    user_id: USER_A,
+    type: 'bank',
+    institution_name: 'BNI',
+    display_name: 'BNI Utama',
+    account_last4: null,
+    currency: 'IDR',
+    ownership: 'own',
+    owner_label: null,
+    include_in_net_worth: true,
+    opening_balance: 0,
+    opening_balance_at: '2026-01-01T00:00:00.000Z',
+    status: 'active',
+    is_default: false,
+    sort_order: 0,
+    metadata: {},
+    ...overrides,
+  });
+}
+
+/**
+ * Fake create_bank_statement_with_items mirroring migration 20261224000002:
+ * account_id is mandatory and the statement row is inserted with it.
+ */
+function installStatementRpc(fake: FakeSupabase) {
+  fake.rpcHandlers.set('create_bank_statement_with_items', (params) => {
+    if (!params.p_account_id) {
+      return { data: null, error: { message: 'account_id is required for new bank statements' } };
+    }
+    if (fake.failInserts.has('bank_statements')) {
+      return { data: null, error: { message: 'forced insert failure for bank_statements' } };
+    }
+    const statement = fake.addRow('bank_statements', {
+      user_id: params.p_user_id,
+      account_id: params.p_account_id,
+      bank_name: params.p_bank_name,
+      statement_period: params.p_statement_period,
+      opening_balance: params.p_opening_balance,
+      closing_balance: params.p_closing_balance,
+      file_path: params.p_file_path ?? null,
+      total_items: params.p_total_items,
+    });
+    const items = Array.isArray(params.p_items) ? params.p_items : [];
+    return {
+      data: {
+        statement_id: statement.id,
+        account_id: params.p_account_id,
+        total_items: items.length,
+        items: items.map((item: Row) => ({ ...item, statement_id: statement.id })),
+      },
+      error: null,
+    };
+  });
+}
+
+/**
+ * Fake transfer RPCs mirroring migration 20261224000002: two legs with
+ * main_category 'Transfer Antar Akun' plus an optional fee expense leg,
+ * all sharing one transfer_group_id.
+ */
+function installTransferRpcs(fake: FakeSupabase) {
+  const writeLegs = (params: Row, groupId: string) => {
+    const amount = Number(params.p_amount);
+    const fee = Number(params.p_fee || 0);
+    const date = params.p_date || new Date().toISOString();
+    const description = params.p_description || 'Transfer antar akun';
+    const outgoing = fake.addRow('cash_flow', {
+      user_id: params.p_user_id,
+      account_id: params.p_from_account_id,
+      counterpart_account_id: params.p_to_account_id,
+      transfer_group_id: groupId,
+      date,
+      income: 0,
+      expense: amount,
+      main_category: 'Transfer Antar Akun',
+      sub_category: 'Transfer Keluar',
+      description,
+    });
+    const incoming = fake.addRow('cash_flow', {
+      user_id: params.p_user_id,
+      account_id: params.p_to_account_id,
+      counterpart_account_id: params.p_from_account_id,
+      transfer_group_id: groupId,
+      date,
+      income: amount,
+      expense: 0,
+      main_category: 'Transfer Antar Akun',
+      sub_category: 'Transfer Masuk',
+      description,
+    });
+    let feeRow: Row | null = null;
+    if (fee > 0) {
+      feeRow = fake.addRow('cash_flow', {
+        user_id: params.p_user_id,
+        account_id: params.p_from_account_id,
+        counterpart_account_id: params.p_to_account_id,
+        transfer_group_id: groupId,
+        date,
+        income: 0,
+        expense: fee,
+        main_category: 'Kebutuhan (Needs)',
+        sub_category: 'Biaya Transfer',
+        description: 'Biaya transfer',
+      });
+    }
+    return { outgoing, incoming, feeRow };
+  };
+
+  fake.rpcHandlers.set('create_account_transfer', (params) => {
+    const groupId = crypto.randomUUID();
+    const { outgoing, incoming, feeRow } = writeLegs(params, groupId);
+    return {
+      data: {
+        transfer_group_id: groupId,
+        outgoing_id: outgoing.id,
+        incoming_id: incoming.id,
+        fee_id: feeRow?.id ?? null,
+        from_account_id: params.p_from_account_id,
+        to_account_id: params.p_to_account_id,
+        amount: Number(params.p_amount),
+        fee: Number(params.p_fee || 0),
+      },
+      error: null,
+    };
+  });
+  fake.rpcHandlers.set('update_account_transfer', (params) => {
+    const groupId = String(params.p_transfer_group_id);
+    const before = fake.table('cash_flow').length;
+    fake.tables.cash_flow = fake
+      .table('cash_flow')
+      .filter((row) => !(row.transfer_group_id === groupId && row.user_id === params.p_user_id));
+    if (fake.table('cash_flow').length === before) {
+      return { data: null, error: { message: 'transfer group not found for this user' } };
+    }
+    writeLegs(params, groupId);
+    return {
+      data: {
+        transfer_group_id: groupId,
+        from_account_id: params.p_from_account_id,
+        to_account_id: params.p_to_account_id,
+        amount: Number(params.p_amount),
+        fee: Number(params.p_fee || 0),
+      },
+      error: null,
+    };
+  });
+  fake.rpcHandlers.set('delete_account_transfer', (params) => {
+    const groupId = String(params.p_transfer_group_id);
+    const before = fake.table('cash_flow').length;
+    fake.tables.cash_flow = fake
+      .table('cash_flow')
+      .filter((row) => !(row.transfer_group_id === groupId && row.user_id === params.p_user_id));
+    const deleted = before - fake.table('cash_flow').length;
+    if (deleted === 0) {
+      return { data: null, error: { message: 'transfer group not found for this user' } };
+    }
+    return { data: { transfer_group_id: groupId, deleted_rows: deleted }, error: null };
+  });
+}
+
 function jwtWithRole(role: string): string {
   const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
   const payload = Buffer.from(JSON.stringify({ role })).toString('base64url');
@@ -916,7 +1077,13 @@ test('create tools enforce existing-object and upload compensation rules', async
   assert.ok(typeof receipt.file_path === 'string' && receipt.file_path.startsWith(`${USER_A}/`));
   assert.equal(fake.storage.has('receipts', String(receipt.file_path)), true);
 
+  const statementAccount = addAccount(fake, {
+    institution_name: 'BCA',
+    display_name: 'BCA Utama',
+  });
+  installStatementRpc(fake);
   const baseStatement = {
+    account_id: statementAccount.id,
     bank_name: 'BCA',
     statement_period: '2026-10-01',
     opening_balance: 0,
@@ -1052,7 +1219,13 @@ test('local file confinement rejects escapes, oversized files, directories and i
     });
     expectSuccess(uploadedReceipt);
 
+    const statementAccount = addAccount(fake, {
+      institution_name: 'BCA',
+      display_name: 'BCA Utama',
+    });
+    installStatementRpc(fake);
     const uploadedStatement = await tools.call('create_bank_statement', {
+      account_id: statementAccount.id,
       bank_name: 'BCA',
       statement_period: '2026-10-01',
       opening_balance: 0,
@@ -1234,15 +1407,7 @@ test('cash flow and statement tools link owned accounts and reject foreign accou
     account_id: foreign.id,
   }), /not found or not owned/);
 
-  fake.rpcHandlers.set('create_bank_statement_with_items', (params) => ({
-    data: {
-      statement_id: STMT_A1,
-      account_id: params.p_account_id,
-      total_items: 0,
-      items: [],
-    },
-    error: null,
-  }));
+  installStatementRpc(fake);
   const createdStatement = await tools.call('create_bank_statement', {
     account_id: jenius.id,
     statement_period: '2026-11-01',
@@ -1282,5 +1447,329 @@ test('cash flow and statement tools link owned accounts and reject foreign accou
     limit: 20,
   });
   expectSuccess(listedStatements);
-  assert.equal(((listedStatements.data as Row).statements as Row[]).length, 1);
+  const statements = (listedStatements.data as Row).statements as Row[];
+  // The RPC-created statement plus the manually seeded one, both linked.
+  assert.equal(statements.length, 2);
+  assert.ok(statements.every((row) => row.account_id === jenius.id));
+});
+
+test('account transfer tools write two legs plus fee via RPC and validate ownership, currency, and amounts', async () => {
+  const fake = new FakeSupabase();
+  installTransferRpcs(fake);
+  const tools = registerAll(fake);
+  const bank = addAccount(fake, { display_name: 'BNI Utama' });
+  const wallet = addAccount(fake, {
+    type: 'cash',
+    institution_name: null,
+    display_name: 'Dompet Utama',
+  });
+  const usd = addAccount(fake, {
+    institution_name: 'Jenius',
+    display_name: 'Jenius USD',
+    currency: 'USD',
+  });
+  const archived = addAccount(fake, { display_name: 'BNI Lama', status: 'closed' });
+  const foreign = addAccount(fake, { user_id: USER_B, display_name: 'Foreign Bank' });
+
+  const created = await tools.call('create_account_transfer', {
+    from_account_id: bank.id,
+    to_account_id: wallet.id,
+    amount: 500000,
+    fee: 2500,
+    date: '2026-12-24T08:00:00+07:00',
+    description: 'Tarik tunai',
+  });
+  expectSuccess(created);
+  const transfer = (created.data as Row).transfer as Row;
+  const groupId = transfer.transfer_group_id as string;
+  assert.equal(fake.rpcCalls.at(-1)?.name, 'create_account_transfer');
+  assert.equal(fake.rpcCalls.at(-1)?.params.p_user_id, USER_A);
+  assert.equal(fake.rpcCalls.at(-1)?.params.p_amount, 500000);
+  assert.equal(fake.rpcCalls.at(-1)?.params.p_fee, 2500);
+
+  const groupRows = fake.table('cash_flow').filter((row) => row.transfer_group_id === groupId);
+  assert.equal(groupRows.length, 3);
+  const legs = groupRows.filter((row) => row.main_category === 'Transfer Antar Akun');
+  assert.equal(legs.length, 2);
+  assert.equal(legs.find((row) => row.account_id === bank.id)?.expense, 500000);
+  assert.equal(legs.find((row) => row.account_id === wallet.id)?.income, 500000);
+  const feeRow = groupRows.find((row) => row.sub_category === 'Biaya Transfer');
+  assert.equal(feeRow?.expense, 2500);
+  assert.equal(feeRow?.main_category, 'Kebutuhan (Needs)');
+
+  // Single-row edits/deletes of transfer rows are rejected with directions
+  // to the transfer tools, including the fee leg.
+  expectError(await tools.call('update_cash_flow_entry', {
+    id: legs[0].id,
+    expense: 1,
+  }), /update_account_transfer/);
+  expectError(await tools.call('delete_cash_flow_entry', {
+    id: feeRow?.id,
+  }), /delete_account_transfer/);
+  expectError(await tools.call('create_cash_flow_entry', {
+    main_category: 'Transfer Antar Akun',
+    expense: 1000,
+    account_id: bank.id,
+  }), /create_account_transfer/);
+  assert.equal(fake.table('cash_flow').length, 3);
+
+  // Validation happens in the handler before any RPC call.
+  const rpcCallsBefore = fake.rpcCalls.length;
+  expectError(await tools.call('create_account_transfer', {
+    from_account_id: bank.id, to_account_id: wallet.id, amount: 0,
+  }), /greater than zero/);
+  expectError(await tools.call('create_account_transfer', {
+    from_account_id: bank.id, to_account_id: wallet.id, amount: 1000, fee: -1,
+  }), /fee cannot be negative/);
+  expectError(await tools.call('create_account_transfer', {
+    from_account_id: bank.id, to_account_id: bank.id, amount: 1000,
+  }), /must differ/);
+  expectError(await tools.call('create_account_transfer', {
+    from_account_id: bank.id, to_account_id: usd.id, amount: 1000,
+  }), /share a currency/);
+  expectError(await tools.call('create_account_transfer', {
+    from_account_id: archived.id, to_account_id: wallet.id, amount: 1000,
+  }), /archived/);
+  expectError(await tools.call('create_account_transfer', {
+    from_account_id: foreign.id, to_account_id: wallet.id, amount: 1000,
+  }), /not found or not owned/);
+  assert.equal(fake.rpcCalls.length, rpcCallsBefore);
+
+  const updated = await tools.call('update_account_transfer', {
+    transfer_group_id: groupId,
+    from_account_id: bank.id,
+    to_account_id: wallet.id,
+    amount: 600000,
+    fee: 0,
+  });
+  expectSuccess(updated);
+  const updatedRows = fake.table('cash_flow').filter((row) => row.transfer_group_id === groupId);
+  assert.equal(updatedRows.length, 2);
+  assert.equal(updatedRows.find((row) => row.account_id === wallet.id)?.income, 600000);
+
+  const deleted = await tools.call('delete_account_transfer', {
+    transfer_group_id: groupId,
+  });
+  expectSuccess(deleted);
+  assert.equal(((deleted.data as Row).transfer as Row).deleted_rows, 2);
+  assert.equal(fake.table('cash_flow').length, 0);
+  expectError(await tools.call('delete_account_transfer', {
+    transfer_group_id: groupId,
+  }), /not found/);
+});
+
+test('list_accounts merges current_balance, balance_source, and balance_as_of from account_balances', async () => {
+  const fake = new FakeSupabase();
+  const tools = registerAll(fake);
+  const bank = addAccount(fake, { display_name: 'BNI Utama' });
+  const custodial = addAccount(fake, {
+    institution_name: 'BSI',
+    display_name: 'BSI Dana Amanah',
+    ownership: 'custodial',
+    include_in_net_worth: false,
+  });
+  fake.addRow('account_balances', {
+    account_id: bank.id,
+    user_id: USER_A,
+    current_balance: 1234567,
+    balance_source: 'latest_statement',
+    balance_as_of: '2026-12-01T00:00:00.000Z',
+  });
+  fake.addRow('account_balances', {
+    account_id: custodial.id,
+    user_id: USER_A,
+    current_balance: 500000,
+    balance_source: 'latest_statement',
+    balance_as_of: '2026-12-01T00:00:00.000Z',
+  });
+  // A foreign balance row for the same account id must never leak in.
+  fake.addRow('account_balances', {
+    account_id: bank.id,
+    user_id: USER_B,
+    current_balance: 999,
+    balance_source: 'opening_plus_ledger',
+    balance_as_of: '2026-01-01T00:00:00.000Z',
+  });
+
+  const listed = await tools.call('list_accounts', {});
+  expectSuccess(listed);
+  const accounts = (listed.data as Row).accounts as Row[];
+  assert.equal(accounts.length, 2);
+  const listedBank = accounts.find((row) => row.id === bank.id);
+  assert.equal(listedBank?.current_balance, 1234567);
+  assert.equal(listedBank?.balance_source, 'latest_statement');
+  assert.equal(listedBank?.balance_as_of, '2026-12-01T00:00:00.000Z');
+  const listedCustodial = accounts.find((row) => row.id === custodial.id);
+  assert.equal(listedCustodial?.current_balance, 500000);
+  assert.equal(listedCustodial?.include_in_net_worth, false);
+});
+
+test('create_bank_statement requires account_id and update_bank_statement cannot unlink it', async () => {
+  const fake = new FakeSupabase();
+  installStatementRpc(fake);
+  const tools = registerAll(fake);
+  const bank = addAccount(fake, { display_name: 'BNI Utama' });
+
+  const rpcCallsBefore = fake.rpcCalls.length;
+  expectError(await tools.call('create_bank_statement', {
+    bank_name: 'BNI',
+    statement_period: '2026-11-01',
+    opening_balance: 0,
+    closing_balance: 0,
+    items: [],
+    pdf_base64: PDF_BYTES.toString('base64'),
+  }), /account_id is required/);
+  assert.equal(fake.rpcCalls.length, rpcCallsBefore);
+  assert.equal(fake.storage.uploads.length, 0);
+  assert.equal(fake.table('bank_statements').length, 0);
+
+  // bank_name stays accepted as an optional legacy snapshot.
+  const created = await tools.call('create_bank_statement', {
+    account_id: bank.id,
+    bank_name: 'BNI Legacy Snapshot',
+    statement_period: '2026-11-01',
+    opening_balance: 100,
+    closing_balance: 200,
+    items: [],
+  });
+  expectSuccess(created);
+  assert.equal((created.data as Row).account_id, bank.id);
+  assert.equal(fake.rpcCalls.at(-1)?.params.p_bank_name, 'BNI Legacy Snapshot');
+  assert.equal(fake.rpcCalls.at(-1)?.params.p_account_id, bank.id);
+  const statementId = (created.data as Row).statement_id;
+
+  expectError(await tools.call('update_bank_statement', {
+    id: statementId,
+    account_id: null,
+  }), /cannot be unlinked/);
+  expectError(await tools.call('update_bank_statement', {
+    id: statementId,
+    bank_name: 'Renamed Snapshot',
+  }), /account snapshot/);
+  const stored = fake.table('bank_statements').find((row) => row.id === statementId);
+  assert.equal(stored?.account_id, bank.id);
+  assert.equal(stored?.bank_name, 'BNI Legacy Snapshot');
+});
+
+test('analytics and cash flow summary fallbacks exclude transfer legs but keep the fee expense', async () => {
+  const fake = new FakeSupabase();
+  // No RPC handlers: both tools must use the paginated fallback.
+  const tools = registerAll(fake);
+  const groupId = crypto.randomUUID();
+  fake.addRow('cash_flow', {
+    user_id: USER_A, date: '2026-12-01', main_category: 'Pendapatan (Income)',
+    income: 1000000, expense: 0, payment_method: 'BNI Utama', transfer_group_id: null,
+  });
+  fake.addRow('cash_flow', {
+    user_id: USER_A, date: '2026-12-02', main_category: 'Kebutuhan (Needs)',
+    income: 0, expense: 200000, payment_method: 'BNI Utama', transfer_group_id: null,
+  });
+  fake.addRow('cash_flow', {
+    user_id: USER_A, date: '2026-12-03', main_category: 'Transfer Antar Akun',
+    sub_category: 'Transfer Keluar', income: 0, expense: 500000,
+    payment_method: 'BNI Utama', transfer_group_id: groupId,
+  });
+  fake.addRow('cash_flow', {
+    user_id: USER_A, date: '2026-12-03', main_category: 'Transfer Antar Akun',
+    sub_category: 'Transfer Masuk', income: 500000, expense: 0,
+    payment_method: 'Dompet Utama', transfer_group_id: groupId,
+  });
+  fake.addRow('cash_flow', {
+    user_id: USER_A, date: '2026-12-03', main_category: 'Kebutuhan (Needs)',
+    sub_category: 'Biaya Transfer', income: 0, expense: 2500,
+    payment_method: 'BNI Utama', transfer_group_id: groupId,
+  });
+
+  const analytics = await tools.call('get_financial_analytics', { range: 'ALL' });
+  expectSuccess(analytics);
+  assert.equal(analytics.data.source, 'paginated_query');
+  assert.equal(analytics.data.totalIncome, 1000000);
+  assert.equal(analytics.data.totalExpense, 202500);
+  assert.equal(analytics.data.transactionCount, 3);
+  const breakdown = analytics.data.categoryBreakdown as Record<string, Row>;
+  assert.equal(breakdown['Transfer Antar Akun'], undefined);
+  assert.equal(breakdown['Kebutuhan (Needs)'].expense, 202500);
+
+  const summary = await tools.call('get_cash_flow_summary', {});
+  expectSuccess(summary);
+  assert.equal(summary.data.source, 'paginated_query');
+  assert.equal(summary.data.totalIncome, 1000000);
+  assert.equal(summary.data.totalExpense, 202500);
+  assert.equal(summary.data.netBalance, 797500);
+  assert.equal(summary.data.transactionCount, 3);
+});
+
+test('cash wallet tools are a deprecated alias over cash accounts with account_balances', async () => {
+  const fake = new FakeSupabase();
+  const tools = registerAll(fake);
+  const bank = addAccount(fake, { display_name: 'BNI Utama' });
+  const foreignCash = addAccount(fake, {
+    user_id: USER_B,
+    type: 'cash',
+    institution_name: null,
+    display_name: 'Foreign Cash',
+  });
+
+  const created = await tools.call('create_cash_wallet', {
+    name: 'Dompet Utama',
+    opening_balance: 100000,
+  });
+  expectSuccess(created);
+  const wallet = (created.data as Row).wallet as Row;
+  assert.equal(wallet.current_balance, 100000);
+  assert.equal(wallet.account_id, wallet.id);
+  const accountRow = fake.table('accounts').find((row) => row.id === wallet.id);
+  assert.equal(accountRow?.type, 'cash');
+  assert.equal(accountRow?.display_name, 'Dompet Utama');
+  assert.equal(fake.table('cash_wallets').length, 0);
+
+  // Balance comes from account_balances, not payment_method name matching:
+  // this legacy-named expense must not move the listed balance.
+  fake.addRow('cash_flow', {
+    user_id: USER_A, date: '2026-12-03', main_category: 'Kebutuhan (Needs)',
+    income: 0, expense: 99999, payment_method: 'Dompet Utama', account_id: null,
+  });
+  fake.addRow('account_balances', {
+    account_id: wallet.id,
+    user_id: USER_A,
+    current_balance: 75000,
+    balance_source: 'opening_plus_ledger',
+    balance_as_of: '2026-12-01T00:00:00.000Z',
+  });
+
+  const listed = await tools.call('list_cash_wallets', {});
+  expectSuccess(listed);
+  const wallets = (listed.data as Row).wallets as Row[];
+  assert.equal(wallets.length, 1);
+  assert.equal(wallets[0].id, wallet.id);
+  assert.equal(wallets[0].current_balance, 75000);
+  assert.equal(wallets[0].balance_source, 'opening_plus_ledger');
+
+  const updated = await tools.call('update_cash_wallet', {
+    id: wallet.id,
+    name: 'Dompet Belanja',
+  });
+  expectSuccess(updated);
+  assert.equal(((updated.data as Row).wallet as Row).name, 'Dompet Belanja');
+  assert.equal(fake.table('accounts').find((row) => row.id === wallet.id)?.display_name, 'Dompet Belanja');
+
+  expectError(await tools.call('update_cash_wallet', {
+    id: bank.id, name: 'Hijacked',
+  }), /not a cash wallet/);
+  expectError(await tools.call('delete_cash_wallet', {
+    id: foreignCash.id,
+  }), /not found or not owned/);
+
+  const deleted = await tools.call('delete_cash_wallet', { id: wallet.id });
+  expectSuccess(deleted);
+  assert.equal((deleted.data as Row).archived, true);
+  assert.equal((deleted.data as Row).deleted_id, wallet.id);
+  // Archived, not hard-deleted: the account row and its history remain.
+  assert.equal(fake.table('accounts').find((row) => row.id === wallet.id)?.status, 'closed');
+  const listedAfter = await tools.call('list_cash_wallets', {});
+  expectSuccess(listedAfter);
+  assert.equal(((listedAfter.data as Row).wallets as Row[]).length, 0);
+  const deletedAgain = await tools.call('delete_cash_wallet', { id: wallet.id });
+  expectSuccess(deletedAgain);
+  assert.equal((deletedAgain.data as Row).already_archived, true);
 });

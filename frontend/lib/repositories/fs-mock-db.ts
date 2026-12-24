@@ -7,7 +7,6 @@ export interface MockDatabase {
   statements: Tables<'bank_statements'>[]
   statementItems: Tables<'bank_statement_items'>[]
   receipts: Tables<'receipts'>[]
-  cashWallets: Tables<'cash_wallets'>[]
   accounts: Tables<'accounts'>[]
 }
 
@@ -113,7 +112,6 @@ export const DEFAULT_MOCK_DATA: MockDatabase = {
       user_id: MOCK_USER_ID,
     }
   ],
-  cashWallets: [],
   accounts: []
 }
 

@@ -39,11 +39,9 @@ type CashFlowFormValues = z.infer<typeof cashFlowFormSchema>
 
 export function CashFlowForm({
   initialData,
-  cashWallets = [],
   accounts = [],
 }: {
   initialData?: Tables<'cash_flow'> | null
-  cashWallets?: string[]
   accounts?: Account[]
 }) {
   const router = useRouter()
@@ -295,16 +293,13 @@ export function CashFlowForm({
                 {...register('payment_method')}
                 className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600"
               >
-                <option value="Tunai">Tunai</option>
-                {cashWallets.map((wallet) => (
-                  <option key={wallet} value={wallet}>{wallet}</option>
+                {initialData?.payment_method && !accounts.some((account) => account.display_name === initialData.payment_method) && (
+                  <option value={initialData.payment_method}>{initialData.payment_method} (legacy)</option>
+                )}
+                {accounts.map((account) => (
+                  <option key={account.id} value={account.display_name}>{account.display_name}</option>
                 ))}
-                <option value="Bank JAGO">Bank JAGO</option>
-                <option value="Bank BSI">Bank BSI</option>
-                <option value="Bank BNI">Bank BNI</option>
-                <option value="SeaBank">SeaBank</option>
-                <option value="Gopay">Gopay</option>
-                <option value="Ovo">Ovo</option>
+                <option value="Tunai">Tunai</option>
                 <option value="Lainnya">Lainnya</option>
               </select>
               {errors.payment_method && <p className="text-xs text-rose-500 font-semibold">{errors.payment_method.message}</p>}

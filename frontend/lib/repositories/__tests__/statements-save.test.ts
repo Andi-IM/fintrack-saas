@@ -14,6 +14,13 @@ vi.mock('@/lib/supabase/server', () => ({
     storage: { from: vi.fn(() => ({ upload, remove: vi.fn(async () => ({})) })) },
     from: vi.fn(() => ({
       insert,
+      select: vi.fn(() => ({
+        eq: vi.fn(() => ({
+          eq: vi.fn(() => ({
+            limit: vi.fn(async () => ({ data: [], error: null })),
+          })),
+        })),
+      })),
     })),
   })),
 }))
@@ -38,6 +45,7 @@ describe('SupabaseStatementsRepository.save', () => {
     const file = new File(['%PDF-1.4'], 'statement.pdf', { type: 'application/pdf' })
 
     const result = await repo.save({
+      accountId: '11111111-1111-4111-8111-111111111111',
       bankName: 'BNI',
       statementPeriod: '2026-10-01' as never,
       openingBalance: 100,

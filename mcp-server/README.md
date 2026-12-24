@@ -8,26 +8,29 @@ Model Context Protocol (MCP) server yang memungkinkan LLM agents (Claude Desktop
    - `check_connection`: Memeriksa status koneksi ke Supabase, memvalidasi role API key (`service_role` vs `anon`), menguji scope `FINTRACK_USER_ID`, latensi query database, ketersediaan RPC agregasi, dan akses storage bucket.
 
 2. **Account Tools**:
-   - `list_accounts`: Daftar akun terpadu `cash`/`bank`/`ewallet` (mis. Jenius Rupiah dan Jenius USD sebagai akun bank terpisah).
+   - `list_accounts`: Daftar akun terpadu `cash`/`bank`/`ewallet` (mis. Jenius Rupiah dan Jenius USD sebagai akun bank terpisah) beserta `current_balance`, `balance_source`, dan `balance_as_of` dari view `account_balances`. Saldo bank = `closing_balance` statement terakhir + cash flow manual sesudah bulan statement itu; saldo tunai/e-wallet = saldo awal + ledger. Akun `custodial` (`include_in_net_worth=false`) tetap terdaftar tetapi tidak boleh dihitung ke kekayaan bersih pribadi.
    - `create_account`: Buat akun bank/e-wallet/tunai. Hanya `account_last4` yang boleh disimpan; nomor rekening penuh tidak pernah disimpan. Akun `custodial` default `include_in_net_worth=false`.
    - `update_account`: Perbarui akun milik pengguna; tipe akun tidak dapat diubah.
    - `archive_account`: Arsipkan akun (`status=closed`) tanpa menghapus riwayat.
-   - Tool `*_cash_wallet` tetap tersedia sebagai kompatibilitas legacy; pekerjaan baru memakai `*_account`.
+   - `create_account_transfer`: Pindahkan uang antar dua akun aktif milik pengguna yang mata uangnya sama, atomik via RPC (dua leg `cash_flow` berbagi `transfer_group_id`, kategori `Transfer Antar Akun`). Analitik dan ringkasan cash flow mengecualikan kedua leg, jadi transfer bukan pemasukan/pengeluaran. `fee` opsional dicatat sebagai pengeluaran terpisah (`Biaya Transfer`) di akun asal dan tetap terhitung sebagai pengeluaran. Transfer beda mata uang ditolak; catat sebagai entri terpisah dengan kurs yang dipakai.
+   - `update_account_transfer`: Ganti satu transfer utuh berdasarkan `transfer_group_id` (kedua leg + fee ditulis ulang atomik; id baris leg bisa berubah).
+   - `delete_account_transfer`: Hapus satu transfer utuh berdasarkan `transfer_group_id` (kedua leg + fee).
+   - Tool `*_cash_wallet` adalah alias deprecated di atas akun `type=cash` dengan saldo dari `account_balances` (bukan lagi pencocokan nama `payment_method`); `delete_cash_wallet` mengarsipkan akun, bukan menghapus. Id wallet adalah id akun. Pekerjaan baru memakai `*_account`.
 
 3. **Cash Flow Tools**:
    - `list_cash_flow`: Mengambil daftar cash flow dengan presisi waktu transaksi asli (`transaction_time`), `created_at`, pagination, rentang tanggal, filter kategori/metode bayar/`account_id`, dan pencarian deskripsi.
    - `create_cash_flow_entry`: Membuat catatan transaksi kas pemasukan atau pengeluaran baru dengan waktu transaksi presisi (`transaction_time`, opsional default `now()`) tanpa konversi ke tengah malam UTC (07:00 WIB).
-   - `get_cash_flow_summary`: Menghitung total income, total expense, dan net balance dalam rentang tanggal tertentu langsung via PostgreSQL RPC tanpa terpotong batas 1.000 baris (dengan fallback paginasi penuh).
-   - `update_cash_flow_entry`: Mengubah transaksi kas yang ada (nominal, kategori, deskripsi, metode pembayaran, atau waktu transaksi).
-   - `delete_cash_flow_entry`: Menghapus entri transaksi kas berdasarkan UUID.
+   - `get_cash_flow_summary`: Menghitung total income, total expense, dan net balance dalam rentang tanggal tertentu langsung via PostgreSQL RPC tanpa terpotong batas 1.000 baris (dengan fallback paginasi penuh). Leg transfer antar akun dikecualikan; fee transfer tetap pengeluaran.
+   - `update_cash_flow_entry`: Mengubah transaksi kas yang ada (nominal, kategori, deskripsi, metode pembayaran, atau waktu transaksi). Baris transfer ditolak; gunakan `update_account_transfer`.
+   - `delete_cash_flow_entry`: Menghapus entri transaksi kas berdasarkan UUID. Baris transfer ditolak; gunakan `delete_account_transfer`.
 
 4. **Bank Statement Tools**:
    - `list_bank_statements`: Melihat dengan filter `account_id`/`bank_name` daftar rekening koran/mutasi bank yang sudah diunggah.
    - `get_statement_mutations`: Mengambil item mutasi transaksi (CR/DB) dari statement tertentu.
-   - `create_bank_statement`: Mengimpor dengan `account_id` akun bank aktif (atau `bank_name` legacy) rekening koran beserta mutasi transaksinya secara transaksional dari integrasi eksternal (Hermes agent, CLI) tanpa antarmuka frontend, mendukung upload dokumen PDF (Base64 atau path file), dan otomatis tersinkronisasi ke `cash_flow`.
+   - `create_bank_statement`: Mengimpor rekening koran beserta mutasi transaksinya secara transaksional dari integrasi eksternal (Hermes agent, CLI) tanpa antarmuka frontend, mendukung upload dokumen PDF (Base64 atau path file), dan otomatis tersinkronisasi ke `cash_flow`. `account_id` akun bank aktif milik pengguna **wajib** (satu statement per akun per periode); `bank_name` hanya snapshot legacy opsional.
    - `create_bank_statement_item`: Menambahkan baris mutasi baru ke rekening koran yang sudah ada beserta sinkronisasi otomatis ke `cash_flow`.
    - `get_statement_file_url`: Menghasilkan signed URL sementara (1 jam) untuk melihat/mengunduh dokumen rekening koran dari Supabase Storage.
-   - `update_bank_statement`: Mengubah informasi header rekening koran (nama bank, periode, saldo awal, saldo akhir).
+   - `update_bank_statement`: Mengubah informasi header rekening koran (akun, periode, saldo awal, saldo akhir). `account_id` boleh pindah ke akun bank lain milik pengguna, tetapi tidak boleh di-unlink ke `null`.
    - `delete_bank_statement`: Menghapus satu set rekening koran, seluruh mutasi transaksinya, file PDF di storage, serta otomatis membersihkan entri `cash_flow` terkait.
    - `update_statement_mutation`: Mengubah baris mutasi spesifik (nominal, tanggal, deskripsi, tipe CR/DB) yang otomatis tersinkronisasi ke `cash_flow`.
    - `delete_statement_mutation`: Menghapus baris mutasi spesifik yang otomatis menghapus entri `cash_flow` terkait via database trigger.
@@ -41,7 +44,7 @@ Model Context Protocol (MCP) server yang memungkinkan LLM agents (Claude Desktop
    - `delete_receipt`: Menghapus struk, rincian barang belanjaan, file gambar di Supabase Storage, dan entri `cash_flow` terkait.
 
 6. **Analytics Tools**:
-   - `get_financial_analytics`: Analitik perbandingan pemasukan vs pengeluaran sesuai filter dashboard (`TODAY`, `MTD`, `YTD`, `1W`, `1M`, `3M`, `1Y`, `ALL`) via RPC dan paginasi penuh tanpa terpotong limit 1.000 baris.
+   - `get_financial_analytics`: Analitik perbandingan pemasukan vs pengeluaran sesuai filter dashboard (`TODAY`, `MTD`, `YTD`, `1W`, `1M`, `3M`, `1Y`, `ALL`) via RPC dan paginasi penuh tanpa terpotong limit 1.000 baris. Leg transfer antar akun dikecualikan dari pemasukan/pengeluaran/jumlah transaksi; fee transfer tetap pengeluaran.
 
 ---
 
@@ -173,9 +176,10 @@ Pada Cursor settings (`Cursor Settings -> Features -> MCP`):
 - Masukkan env variables yang sesuai di file `.env` direktori `mcp-server/`.
 
 ### 4. Hermes Agent CLI (Podman / Stdio)
-Contoh pemanggilan tool via Hermes Agent CLI:
+Contoh pemanggilan tool via Hermes Agent CLI (`account_id` wajib; ambil dari `list_accounts`):
 ```bash
 hermes mcp call fintrack create_bank_statement '{
+  "account_id": "00000000-0000-4000-8000-000000000000",
   "bank_name": "BNI",
   "statement_period": "2026-07-01",
   "opening_balance": 34095,

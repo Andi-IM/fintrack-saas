@@ -8,6 +8,9 @@ export interface OCRResult {
   totalItems?: number
   bank?: string
   accountId?: string | null
+  // Last 4 digits only; a full account number is never carried on OCRResult.
+  accountLast4?: string | null
+  currency?: string | null
   openingBalance?: number
   closingBalance?: number
   address?: string

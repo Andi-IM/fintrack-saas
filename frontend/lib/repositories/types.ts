@@ -26,7 +26,7 @@ export interface PaginatedResult<T> {
 
 export type DashboardCashFlowEntry = Pick<
   Tables<'cash_flow'>,
-  'id' | 'date' | 'main_category' | 'description' | 'income' | 'expense' | 'payment_method'
+  'id' | 'date' | 'main_category' | 'sub_category' | 'description' | 'income' | 'expense' | 'payment_method' | 'account_id' | 'transfer_group_id'
 >
 
 export const DASHBOARD_RANGES = ['TODAY', 'MTD', 'YTD', '1W', '1M', '3M', '1Y', 'ALL'] as const
@@ -159,31 +159,6 @@ export interface AccountRepository {
   create(data: AccountInput): Promise<Account>
   update(id: string, data: Partial<AccountInput>): Promise<Account>
   archive(id: string): Promise<Account>
-}
-
-export interface CashWallet {
-  id: string
-  user_id: string
-  name: string
-  currency: string
-  opening_balance: number
-  metadata: Json | null
-  created_at: string | null
-  updated_at: string | null
-}
-
-export interface CashWalletWithBalance extends CashWallet {
-  income: number
-  expense: number
-  balance: number
-}
-
-export interface CashWalletRepository {
-  findAll(): Promise<CashWalletWithBalance[]>
-  findById(id: string): Promise<CashWallet | null>
-  create(data: { name: string; currency?: string; opening_balance?: number }): Promise<CashWallet>
-  update(id: string, data: { name?: string; currency?: string; opening_balance?: number }): Promise<void>
-  delete(id: string): Promise<void>
 }
 
 export interface InvestmentAccount {

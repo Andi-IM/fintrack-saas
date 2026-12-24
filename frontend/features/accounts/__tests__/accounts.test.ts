@@ -1,10 +1,29 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { archiveAccount, getAccounts, insertAccount, updateAccount } from '@/features/accounts/actions/accounts'
+import {
+  archiveAccount,
+  createTransfer,
+  deleteTransfer,
+  getAccounts,
+  getAccountsWithBalance,
+  getAccountTransfer,
+  insertAccount,
+  updateAccount,
+  updateTransfer,
+} from '@/features/accounts/actions/accounts'
 import { setAccountRepository } from '@/lib/repositories/accounts'
-import { Account, AccountRepository } from '@/lib/repositories/types'
+import { Account } from '@/lib/repositories/types'
+import type { AccountRepositoryWithBalance, AccountWithBalance } from '@/features/accounts/types'
 
 vi.mock('@/lib/cache', () => ({
   invalidateCache: vi.fn(),
+}))
+
+vi.mock('@/lib/supabase/server', () => ({
+  createClient: vi.fn().mockResolvedValue({
+    auth: {
+      getUser: vi.fn().mockResolvedValue({ data: { user: { id: 'user-1' } } }),
+    },
+  }),
 }))
 
 const bsiAccount: Account = {
@@ -28,17 +47,38 @@ const bsiAccount: Account = {
   updated_at: '2026-01-01T00:00:00.000Z',
 }
 
+const bsiWithBalance: AccountWithBalance = {
+  ...bsiAccount,
+  current_balance: 500_000,
+  balance_source: 'latest_statement',
+  balance_as_of: '2026-02-01T00:00:00.000Z',
+}
+
+const transferGroupId = '33333333-3333-4333-8333-333333333333'
+const validTransfer = {
+  from_account_id: '11111111-1111-4111-8111-111111111111',
+  to_account_id: '22222222-2222-4222-8222-222222222222',
+  amount: 100_000,
+  date: '2026-01-05T00:00:00.000Z',
+  fee: 2_500,
+}
+
 describe('accounts server actions', () => {
-  let mockRepo: AccountRepository
+  let mockRepo: AccountRepositoryWithBalance
 
   beforeEach(() => {
     vi.clearAllMocks()
     mockRepo = {
       findAll: vi.fn().mockResolvedValue([bsiAccount]),
+      findAllWithBalance: vi.fn().mockResolvedValue([bsiWithBalance]),
       findById: vi.fn().mockResolvedValue(bsiAccount),
       create: vi.fn().mockResolvedValue(bsiAccount),
       update: vi.fn().mockResolvedValue(bsiAccount),
       archive: vi.fn().mockResolvedValue({ ...bsiAccount, status: 'closed' }),
+      findTransferLegs: vi.fn().mockResolvedValue([]),
+      createTransfer: vi.fn().mockResolvedValue({ transfer_group_id: transferGroupId }),
+      updateTransfer: vi.fn().mockResolvedValue({ transfer_group_id: transferGroupId }),
+      deleteTransfer: vi.fn().mockResolvedValue({ transfer_group_id: transferGroupId, deleted_rows: 3 }),
     }
     setAccountRepository(mockRepo)
   })
@@ -104,5 +144,100 @@ describe('accounts server actions', () => {
       data: { status: 'closed' },
     })
     expect(mockRepo.archive).toHaveBeenCalledWith(bsiAccount.id)
+  })
+
+  it('lists accounts with running balance', async () => {
+    await expect(getAccountsWithBalance({ status: 'all' })).resolves.toEqual([bsiWithBalance])
+    expect(mockRepo.findAllWithBalance).toHaveBeenCalledWith({ status: 'all' })
+  })
+
+  it('creates a transfer with the session user id', async () => {
+    const result = await createTransfer(validTransfer)
+    expect(result).toMatchObject({ success: true, data: { transfer_group_id: transferGroupId } })
+    expect(mockRepo.createTransfer).toHaveBeenCalledWith(
+      'user-1',
+      expect.objectContaining({
+        from_account_id: validTransfer.from_account_id,
+        to_account_id: validTransfer.to_account_id,
+        amount: 100_000,
+        fee: 2_500,
+      })
+    )
+  })
+
+  it('rejects invalid transfer input before calling the repository', async () => {
+    const cases = [
+      { ...validTransfer, amount: 0 },
+      { ...validTransfer, amount: -1 },
+      { ...validTransfer, fee: -1 },
+      { ...validTransfer, to_account_id: validTransfer.from_account_id },
+      { ...validTransfer, date: 'bukan-tanggal' },
+      { ...validTransfer, from_account_id: 'bukan-uuid' },
+    ]
+    for (const input of cases) {
+      const result = await createTransfer(input)
+      expect(result.success).toBe(false)
+    }
+    expect(mockRepo.createTransfer).not.toHaveBeenCalled()
+  })
+
+  it('updates and deletes a transfer group with the session user id', async () => {
+    await expect(updateTransfer(transferGroupId, validTransfer)).resolves.toMatchObject({
+      success: true,
+    })
+    expect(mockRepo.updateTransfer).toHaveBeenCalledWith(
+      'user-1',
+      transferGroupId,
+      expect.objectContaining({ amount: 100_000 })
+    )
+
+    await expect(deleteTransfer(transferGroupId)).resolves.toMatchObject({
+      success: true,
+      data: { deleted_rows: 3 },
+    })
+    expect(mockRepo.deleteTransfer).toHaveBeenCalledWith('user-1', transferGroupId)
+
+    await expect(deleteTransfer('bukan-uuid')).resolves.toMatchObject({ success: false })
+  })
+
+  it('reconstructs an editable transfer from its legs including the fee leg', async () => {
+    const leg = (overrides: Record<string, unknown>) => ({
+      id: 'leg',
+      account_id: validTransfer.from_account_id,
+      counterpart_account_id: validTransfer.to_account_id,
+      transfer_group_id: transferGroupId,
+      date: '2026-01-05T00:00:00.000Z',
+      income: 0,
+      expense: 0,
+      main_category: 'Transfer Antar Akun',
+      sub_category: null,
+      description: 'Pindah dana',
+      ...overrides,
+    })
+    mockRepo.findTransferLegs = vi.fn().mockResolvedValue([
+      leg({ sub_category: 'Transfer Keluar', expense: 100_000 }),
+      leg({
+        account_id: validTransfer.to_account_id,
+        counterpart_account_id: validTransfer.from_account_id,
+        sub_category: 'Transfer Masuk',
+        income: 100_000,
+      }),
+      leg({
+        main_category: 'Kebutuhan (Needs)',
+        sub_category: 'Biaya Transfer',
+        expense: 2_500,
+        description: 'Biaya transfer',
+      }),
+    ])
+
+    await expect(getAccountTransfer(transferGroupId)).resolves.toEqual({
+      transfer_group_id: transferGroupId,
+      from_account_id: validTransfer.from_account_id,
+      to_account_id: validTransfer.to_account_id,
+      amount: 100_000,
+      date: '2026-01-05T00:00:00.000Z',
+      description: 'Pindah dana',
+      fee: 2_500,
+    })
   })
 })
