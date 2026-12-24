@@ -1,3 +1,10 @@
+# [1.38.0-rc.24](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.23...v1.38.0-rc.24) (2026-12-24)
+
+
+### Bug Fixes
+
+* **nav:** keep bottom nav labels inside 320px slots ([24b7092](https://github.com/Andi-IM/fintrack-saas/commit/24b7092d92715d8d7e2591e82ee1125bbf43d467)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
 # [1.38.0-rc.23](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.22...v1.38.0-rc.23) (2026-12-24)
 
 
