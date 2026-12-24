@@ -1,3 +1,10 @@
+# [1.37.0](https://github.com/Andi-IM/fintrack-saas/compare/v1.36.1...v1.37.0) (2026-12-24)
+
+
+### Features
+
+* **accounts:** complete transfers, balances, tightening, and legacy cleanup ([e4aa09e](https://github.com/Andi-IM/fintrack-saas/commit/e4aa09e27f8b7f556b5d74337852eb11dd5be3a6))
+
 ## [1.36.1](https://github.com/Andi-IM/fintrack-saas/compare/v1.36.0...v1.36.1) (2026-12-24)
 
 
