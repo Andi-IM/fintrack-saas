@@ -62,6 +62,9 @@ describe('useSubmitScannedData', () => {
     })
 
     expect(saveReceipt).toHaveBeenCalled()
+    expect(vi.mocked(saveReceipt).mock.calls[0][0].requestId).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+    )
     expect(mockStore.resetScan).toHaveBeenCalled()
     expect(mockPush).toHaveBeenCalledWith('/receipts')
     expect(result.current.saveError).toBeNull()
@@ -197,6 +200,31 @@ describe('useSubmitScannedData', () => {
     })
 
     expect(saveReceipt).toHaveBeenCalledTimes(2)
+    const calls = vi.mocked(saveReceipt).mock.calls
+    expect(calls[1][0].requestId).toBe(calls[0][0].requestId)
+    expect(calls[1][0].storeName).toBe(calls[0][0].storeName)
+    expect(mockPush).toHaveBeenCalledWith('/receipts')
+  })
+
+  it('keeps the requestId across a retry after an ambiguous network failure', async () => {
+    vi.mocked(saveReceipt)
+      .mockRejectedValueOnce(new Error('socket closed'))
+      .mockResolvedValueOnce({ success: true } as never)
+
+    const { result } = renderHook(() => useSubmitScannedData('Receipt'))
+
+    await act(async () => {
+      await result.current.handleSaveScannedItems()
+    })
+    expect(result.current.saveError).toBe('Failed to save data. Please try again.')
+
+    await act(async () => {
+      await result.current.handleSaveScannedItems()
+    })
+
+    const calls = vi.mocked(saveReceipt).mock.calls
+    expect(calls).toHaveLength(2)
+    expect(calls[1][0].requestId).toBe(calls[0][0].requestId)
     expect(mockPush).toHaveBeenCalledWith('/receipts')
   })
 })

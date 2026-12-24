@@ -89,6 +89,10 @@ describe('useOcrScanner', () => {
 
     expect(mockStore.setScanStatus).toHaveBeenCalledWith('scanning')
     expect(scanDocumentWithAI).toHaveBeenCalled()
+    const formData = vi.mocked(scanDocumentWithAI).mock.calls[0][0] as FormData
+    expect(formData.get('requestId')).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+    )
     expect(mockStore.setScanResult).toHaveBeenCalledWith({ merchant: 'Test Store' })
     expect(mockStore.setScanStatus).toHaveBeenCalledWith('success')
     expect(mockStore.setScanProgress).toHaveBeenCalledWith(100)

@@ -111,6 +111,7 @@ export async function deleteBankStatement(id: string, filePath: string): Promise
 }
 
 const saveStatementSchema = z.object({
+  requestId: z.string().uuid('Request ID tidak valid'),
   accountId: z.string({ error: 'Akun bank wajib dipilih sebelum menyimpan statement.' })
     .uuid('Akun bank wajib dipilih sebelum menyimpan statement.'),
   bankName: z.string().min(1, 'Bank name is required'),
@@ -129,6 +130,10 @@ const saveStatementSchema = z.object({
 
 interface SaveStatementInput extends z.infer<typeof saveStatementSchema> {
   file: File
+}
+
+function hasRequestId(row: object): row is { request_id?: string | null } {
+  return 'request_id' in row
 }
 
 function compareRanges(
@@ -332,8 +337,10 @@ export async function saveBankStatement({
   closingBalance,
   items,
   file,
+  requestId,
 }: SaveStatementInput): Promise<ActionResponse<{ statementId: string }>> {
   const parsed = saveStatementSchema.safeParse({
+    requestId,
     accountId,
     bankName,
     statementPeriod,
@@ -360,6 +367,13 @@ export async function saveBankStatement({
     const existingStatements = await repo.checkExistingForAccount(accountId)
     const normalizedStatementPeriod = normalizeStatementPeriodToDate(statementPeriod)!
 
+    const priorRequest = existingStatements?.find(
+      (existing) => hasRequestId(existing) && existing.request_id === requestId
+    )
+    if (priorRequest) {
+      return { success: true, data: { statementId: priorRequest.id } }
+    }
+
     const samePeriod = existingStatements?.find(
       (existing) => normalizeStatementPeriodToDate(existing.statement_period) === normalizedStatementPeriod
     )
@@ -368,6 +382,10 @@ export async function saveBankStatement({
     }
 
     const newRange = getPeriodRange(statementPeriod)
+    const replacedStatements: Pick<
+      Tables<'bank_statements'>,
+      'id' | 'statement_period' | 'file_path'
+    >[] = []
     if (existingStatements && existingStatements.length > 0) {
       for (const existing of existingStatements) {
         const oldRange = getPeriodRange(existing.statement_period)
@@ -378,9 +396,7 @@ export async function saveBankStatement({
           if (relation === 'subset_or_duplicate') {
             return { success: false, error: `Laporan mutasi untuk ${resolvedBankName} dengan periode ${formatStatementPeriodLabel(statementPeriod)} sudah tercakup oleh laporan periode ${formatStatementPeriodLabel(existing.statement_period)} yang diunggah sebelumnya.` }
           } else if (relation === 'superset') {
-            console.log(`Replacing existing statement ${existing.id} (${formatStatementPeriodLabel(existing.statement_period)}) with new statement (${formatStatementPeriodLabel(statementPeriod)})`)
-            await repo.delete(existing.id, existing.file_path)
-            await repo.removeFile(existing.file_path)
+            replacedStatements.push(existing)
           } else if (relation === 'overlap') {
             return { success: false, error: `Laporan mutasi yang diunggah (${formatStatementPeriodLabel(statementPeriod)}) tumpang tindih dengan laporan periode ${formatStatementPeriodLabel(existing.statement_period)}. Harap periksa kembali berkas Anda untuk menghindari duplikasi transaksi.` }
           }
@@ -392,7 +408,7 @@ export async function saveBankStatement({
       }
     }
 
-    const statement = await repo.save({
+    const saveInput = {
       accountId,
       bankName: resolvedBankName,
       statementPeriod: normalizedStatementPeriod,
@@ -400,8 +416,22 @@ export async function saveBankStatement({
       closingBalance: closingBalance ?? 0,
       items,
       file,
-    })
+      requestId: parsed.data.requestId,
+      replaceStatementIds: replacedStatements.map((existing) => existing.id),
+    }
+    const statement = await repo.save(saveInput)
 
+    // Old files are removed only after the atomic commit succeeded; the
+    // replaced rows were already deleted inside the same transaction.
+    for (const existing of replacedStatements) {
+      try {
+        await repo.removeFile(existing.file_path)
+      } catch (removeError) {
+        logError('Error removing replaced statement file:', removeError)
+      }
+    }
+
+    invalidateCache(['/'])
     return { success: true, data: { statementId: statement.id } }
   } catch (error: any) {
     logError('Error saving bank statement:', error)

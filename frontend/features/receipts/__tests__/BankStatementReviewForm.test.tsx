@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { BankStatementReviewForm } from '@/features/receipts/components/BankStatementReviewForm'
 import { useScanStore } from '@/features/receipts/hooks/use-scan-store'
+import { useSubmitScannedData } from '@/features/receipts/hooks/use-submit-scanned-data'
 import { formatDateForInput } from '@/lib/utils/date'
 
 vi.mock('../hooks/use-scan-store', () => ({
@@ -341,6 +342,24 @@ describe('BankStatementReviewForm Component', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Pakai akun ini' }))
     expect(mockStore.updateScanResultField).toHaveBeenCalledWith('accountId', 'acc-bni')
     expect(mockStore.updateScanResultField).toHaveBeenCalledWith('bank', 'BNI')
+  })
+
+  it('disables save while saving and keeps the review mounted on save failure', () => {
+    vi.mocked(useScanStore).mockReturnValue({
+      ...mockStore,
+      scanResult: { bank: 'BNI', accountId: 'acc-bni', statementPeriod: 'May 2026', items: [] },
+    } as any)
+    vi.mocked(useSubmitScannedData).mockReturnValue({
+      handleSaveScannedItems: vi.fn(),
+      saving: true,
+      saveError: 'Gagal menyimpan statement.',
+    })
+
+    render(<BankStatementReviewForm accounts={[bniAccount as any]} />)
+
+    expect(screen.getByRole('button', { name: /Saving/i })).toBeDisabled()
+    expect(screen.getByText('Extraction Successful - Review & Edit')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Gagal menyimpan statement.')
   })
 
   it('creates an account inline only after explicit confirmation, prefilled from OCR', async () => {

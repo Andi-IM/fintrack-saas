@@ -62,6 +62,7 @@ function createScanForm(context: 'Receipt' | 'BankStatement', file?: File) {
 interface ReparseInput {
   rawText: string
   scanToken?: string
+  requestId?: string
   currentResult: {
     rawText: string
     bank: string
@@ -257,6 +258,55 @@ describe('OCR action security', () => {
     expect(scan.success).toBe(false)
 
     expect(mockLlmCreate).not.toHaveBeenCalled()
+  })
+
+  it('uses the caller requestId as the lease run id and rejects a duplicate in-flight scan', async () => {
+    const REQUEST_ID = '9f0c1f8e-7a5d-4a5e-9d7e-3d2f5a6b7c8d'
+    mockProcess.mockResolvedValue({ merchant: 'Test Store', total: 15000, items: [] })
+
+    const form = createScanForm('Receipt')
+    form.append('requestId', REQUEST_ID)
+    const scan = await scanDocumentWithAI(form)
+
+    expect(scan.success).toBe(true)
+    expect(mockAcquire).toHaveBeenCalledWith({
+      p_user_id: 'user-1',
+      p_run_id: REQUEST_ID,
+    })
+    expect(mockRelease).toHaveBeenCalledWith({ p_run_id: REQUEST_ID })
+    expect(mockProcess).toHaveBeenCalledTimes(1)
+
+    mockAcquire.mockResolvedValueOnce({ data: 'user_busy', error: null })
+    const duplicateForm = createScanForm('Receipt')
+    duplicateForm.append('requestId', REQUEST_ID)
+    const duplicate = await scanDocumentWithAI(duplicateForm)
+
+    expect(duplicate).toEqual({
+      success: false,
+      error: 'Too many requests. Please try again shortly.',
+    })
+    expect(mockProcess).toHaveBeenCalledTimes(1)
+  })
+
+  it('validates requestId on scan and reparse inputs', async () => {
+    const invalidScan = createScanForm('Receipt')
+    invalidScan.append('requestId', 'not-a-uuid')
+    const scanResult = await scanDocumentWithAI(invalidScan)
+    expect(scanResult.success).toBe(false)
+    expect(mockAcquire).not.toHaveBeenCalled()
+
+    const REQUEST_ID = '9f0c1f8e-7a5d-4a5e-9d7e-3d2f5a6b7c8d'
+    const rawText = '02/08/2021 Transfer Kredit 50.000,00'
+    mockLlmCreate.mockResolvedValue(validBankStatementResponse())
+    const reparse = await reparseBankStatementWithAI({
+      ...createReparseInput(rawText, createScanToken('user-1', rawText)),
+      requestId: REQUEST_ID,
+    })
+    expect(reparse.success).toBe(true)
+    expect(mockAcquire).toHaveBeenCalledWith({
+      p_user_id: 'user-1',
+      p_run_id: REQUEST_ID,
+    })
   })
 
   it('releases the lease on provider success and provider failure', async () => {

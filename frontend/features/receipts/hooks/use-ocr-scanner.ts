@@ -39,6 +39,7 @@ export function useOcrScanner(scanContext: 'Receipt' | 'BankStatement') {
       const formData = new FormData()
       formData.append('file', fileToScan)
       formData.append('context', scanContext)
+      formData.append('requestId', crypto.randomUUID())
 
       // Get browser timezone offset in ISO8601 format
       const offsetStr = getBrowserTimezoneOffset()

@@ -31,6 +31,7 @@ const timezoneOffsetSchema = z.string().regex(/^[+-](?:0\d|1[0-4]):[0-5]\d$/, 'I
 const scanInputSchema = z.object({
   context: z.enum(['Receipt', 'BankStatement']),
   timezoneOffset: timezoneOffsetSchema,
+  requestId: z.string().uuid('Invalid request ID').optional(),
 })
 
 const receiptItemSchema = z.object({
@@ -81,6 +82,7 @@ const reparseInputSchema = z.object({
   timezoneOffset: timezoneOffsetSchema,
   filename: z.string().max(MAX_OCR_FILENAME_LENGTH, 'Filename is too long').optional(),
   scanToken: z.string().min(1).max(2048).optional(),
+  requestId: z.string().uuid('Invalid request ID').optional(),
 })
 
 type ScanDocumentData = OCRResult & { scanToken?: string }
@@ -194,6 +196,7 @@ export async function scanDocumentWithAI(formData: FormData): Promise<ActionResp
   const fileEntry = formData.get('file')
   const contextEntry = formData.get('context')
   const timezoneOffsetEntry = formData.get('timezoneOffset')
+  const requestIdEntry = formData.get('requestId')
 
   if (!fileEntry || typeof fileEntry === 'string') {
     return { success: false, error: 'No valid file provided' }
@@ -202,6 +205,10 @@ export async function scanDocumentWithAI(formData: FormData): Promise<ActionResp
   const parsed = scanInputSchema.safeParse({
     context: contextEntry,
     timezoneOffset: typeof timezoneOffsetEntry === 'string' ? timezoneOffsetEntry : undefined,
+    requestId:
+      typeof requestIdEntry === 'string' && requestIdEntry.length > 0
+        ? requestIdEntry
+        : undefined,
   })
 
   if (!parsed.success) {
@@ -231,7 +238,9 @@ export async function scanDocumentWithAI(formData: FormData): Promise<ActionResp
     return { success: false, error: 'Unsupported file type. Upload a PDF, JPEG, PNG, or WebP file.' }
   }
 
-  const runId = randomUUID()
+  // The caller's request id is also the lease run id: a duplicate in-flight
+  // scan with the same id is rejected by the lease instead of running twice.
+  const runId = parsed.data.requestId ?? randomUUID()
   const lease = await acquireOcrLease(auth.userId, runId, 'ocr_scan', LEASE_UNAVAILABLE_FAILURE)
   if (!lease.ok) {
     return { success: false, error: lease.error }
@@ -288,7 +297,7 @@ export async function reparseBankStatementWithAI(input: unknown): Promise<Action
     }
   }
 
-  const { rawText, currentResult, timezoneOffset, filename, scanToken } = parsed.data
+  const { rawText, currentResult, timezoneOffset, filename, scanToken, requestId } = parsed.data
   const serializedCurrentResult = JSON.stringify(currentResult)
   if (rawText.length + serializedCurrentResult.length > REPARSE_PROMPT_INPUT_MAX_LENGTH) {
     return { success: false, error: 'Re-scan input is too large. Reduce the current parsed result before trying again.' }
@@ -303,7 +312,7 @@ export async function reparseBankStatementWithAI(input: unknown): Promise<Action
     return { success: false, error: REPARSE_FAILURE }
   }
 
-  const runId = randomUUID()
+  const runId = requestId ?? randomUUID()
   const lease = await acquireOcrLease(auth.userId, runId, 'ocr_reparse', REPARSE_FAILURE)
   if (!lease.ok) {
     return { success: false, error: lease.error }

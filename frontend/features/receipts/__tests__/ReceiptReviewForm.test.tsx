@@ -372,4 +372,22 @@ describe('ReceiptReviewForm Component', () => {
     render(<ReceiptReviewForm />)
     expect(screen.getByText(/Belum ada item terdeteksi/i)).toBeInTheDocument()
   })
+
+  it('disables save while saving and keeps the review mounted on save failure', () => {
+    vi.mocked(useScanStore).mockReturnValue({
+      ...mockStore,
+      scanResult: { type: 'shopping', merchant: 'Alfamart', total: 10000, items: [] },
+    } as any)
+    vi.mocked(useSubmitScannedData).mockReturnValue({
+      handleSaveScannedItems: vi.fn(),
+      saving: true,
+      saveError: 'Gagal menyimpan struk.',
+    })
+
+    render(<ReceiptReviewForm />)
+
+    expect(screen.getByRole('button', { name: /Saving/i })).toBeDisabled()
+    expect(screen.queryByText('Confirm & Save')).not.toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Gagal menyimpan struk.')
+  })
 })

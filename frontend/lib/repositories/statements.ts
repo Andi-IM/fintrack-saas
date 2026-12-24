@@ -1,8 +1,10 @@
+import { createHash } from 'node:crypto'
 import { logError } from '@/lib/logging/log-error'
 import { Tables } from '@/lib/database.types'
 import { createClient } from '@/lib/supabase/server'
 import { assertStatementPeriodDate } from '@/lib/utils/statement-period'
 import { isE2EMode } from '@/lib/e2e-mode'
+import { IDEMPOTENCY_CONFLICT_ERROR, scanRequestFingerprint } from './receipts'
 import {
   FakeStatementRepository,
   STATEMENT_ACCOUNT_REQUIRED_ERROR,
@@ -10,6 +12,22 @@ import {
 } from './fake-statements'
 import { StatementRepository } from './types'
 import type { StatementPeriodDate } from './types'
+
+export function buildStatementStoragePath(input: {
+  userId: string
+  bankName: string
+  originalName: string
+  timestamp?: number
+  randomSuffix?: string
+}): string {
+  const parts = input.originalName.split('.')
+  const lastPart = parts.length > 1 ? parts.pop()! : ''
+  const fileExt = lastPart.trim().toLowerCase() || 'pdf'
+  const uniqueName = `${input.timestamp ?? Date.now()}-${input.randomSuffix ?? Math.random().toString(36).substring(2, 9)}.${fileExt}`
+  const folder = input.bankName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'statement'
+  return `${input.userId}/${folder}/${uniqueName}`
+}
+
 export class SupabaseStatementsRepository implements StatementRepository {
   async checkExistingForBank(bankName: string): Promise<Pick<Tables<'bank_statements'>, 'id' | 'statement_period' | 'file_path'>[]> {
     const supabase = await createClient()
@@ -27,9 +45,11 @@ export class SupabaseStatementsRepository implements StatementRepository {
 
   async checkExistingForAccount(accountId: string): Promise<Pick<Tables<'bank_statements'>, 'id' | 'statement_period' | 'file_path'>[]> {
     const supabase = await createClient()
+    // select('*') keeps runtime idempotency columns available to the action
+    // without depending on generated types for the additive columns.
     const { data, error } = await supabase
       .from('bank_statements')
-      .select('id, statement_period, file_path')
+      .select('*')
       .eq('account_id', accountId)
 
     if (error) {
@@ -88,40 +108,55 @@ export class SupabaseStatementsRepository implements StatementRepository {
     closingBalance: number | null
     items: any[]
     file: File
+    requestId?: string
+    replaceStatementIds?: string[]
   }): Promise<{ id: string }> {
     if (!data.accountId?.trim()) throw new Error(STATEMENT_ACCOUNT_REQUIRED_ERROR)
+    if (!data.requestId) throw new Error('requestId is required')
     const supabase = await createClient()
     const { data: authData, error: authError } = await supabase.auth.getUser()
     if (authError || !authData?.user) throw new Error('Unauthorized')
     const user = authData.user
 
-    const { accountId, bankName: actualBankName, statementPeriod: actualPeriod, openingBalance, closingBalance, items, file } = data
+    const {
+      accountId,
+      bankName: actualBankName,
+      statementPeriod: actualPeriod,
+      openingBalance,
+      closingBalance,
+      items,
+      file,
+      requestId,
+      replaceStatementIds,
+    } = data
     assertStatementPeriodDate(actualPeriod)
-
-    // One statement per account per period. The action layer resolves
-    // wider-range replacements before calling save, so an exact-period row
-    // still present here is a duplicate, never a replacement target.
-    const { data: duplicates, error: duplicateError } = await supabase
-      .from('bank_statements')
-      .select('id')
-      .eq('account_id', accountId)
-      .eq('statement_period', actualPeriod)
-      .limit(1)
-    if (duplicateError) {
-      logError('Error checking duplicate statement period:', duplicateError)
-      throw new Error(`Failed to check for duplicate statements: ${duplicateError.message}`)
-    }
-    if (duplicates && duplicates.length > 0) {
-      throw new Error(duplicateStatementPeriodError(actualPeriod))
-    }
 
     const bytes = await file.arrayBuffer()
     const buffer = Buffer.from(bytes)
+    const fingerprint = scanRequestFingerprint({
+      statement: {
+        accountId,
+        bankName: actualBankName,
+        statementPeriod: actualPeriod,
+        openingBalance: openingBalance ?? 0,
+        closingBalance: closingBalance ?? 0,
+        replaceStatementIds: [...(replaceStatementIds ?? [])].sort(),
+      },
+      items: items.map((item) => ({
+        date: item.date,
+        description: item.name,
+        amount: item.amount,
+        type: item.type,
+        category: item.category || 'Other',
+      })),
+      file: createHash('sha256').update(buffer).digest('hex'),
+    })
 
-    const fileExt = file.name.split('.').pop() || 'pdf'
-    const uniqueName = `${Date.now()}-${Math.random().toString(36).substring(2, 9)}.${fileExt}`
-    const folder = actualBankName.toLowerCase().replace(/[^a-z0-9]+/g, '-')
-    const uploadedPath = `${user.id}/${folder}/${uniqueName}`
+    const uploadedPath = buildStatementStoragePath({
+      userId: user.id,
+      bankName: actualBankName,
+      originalName: file.name,
+    })
 
     const { error: uploadError } = await supabase.storage
       .from('statements')
@@ -135,54 +170,70 @@ export class SupabaseStatementsRepository implements StatementRepository {
       throw new Error('Failed to upload bank statement file')
     }
 
-    const { data: statement, error: statementError } = await supabase
-      .from('bank_statements')
-      .insert({
-        // Explicit owner: the file_path guard trigger runs before the
-        // auto-fill user_id trigger (alphabetical trigger order), so relying
-        // on auto-fill leaves NEW.user_id NULL and the guard rejects the row.
-        user_id: user.id,
-        account_id: accountId ?? null,
+    const removeUploadedFile = async () => {
+      await supabase.storage.from('statements').remove([uploadedPath])
+    }
+
+    const rpc = supabase as unknown as {
+      rpc: (
+        fn: string,
+        args: Record<string, unknown>
+      ) => Promise<{ data: unknown; error: { message: string } | null }>
+    }
+    const { data: result, error: rpcError } = await rpc.rpc('save_bank_statement_with_items', {
+      p_user_id: user.id,
+      p_request_id: requestId,
+      p_request_fingerprint: fingerprint,
+      p_statement: {
+        account_id: accountId,
         bank_name: actualBankName,
         statement_period: actualPeriod,
-        file_path: uploadedPath,
+        opening_balance: openingBalance ?? 0,
+        closing_balance: closingBalance ?? 0,
         total_items: items.length,
-        opening_balance: openingBalance || 0,
-        closing_balance: closingBalance || 0,
+        file_path: uploadedPath,
+        replace_statement_ids: replaceStatementIds ?? [],
+      },
+      p_items: items.map((item) => ({
+        date: item.date,
+        description: item.name,
+        amount: item.amount,
+        type: item.type,
+        category: item.category || 'Other',
+        balance: 0,
         metadata: {},
-      })
-      .select()
-      .single()
+      })),
+    })
 
-    if (statementError) {
-      logError('Error creating bank statement record:', statementError)
-      await supabase.storage.from('statements').remove([uploadedPath])
+    if (rpcError) {
+      logError('Error saving statement atomically:', rpcError)
+      await removeUploadedFile()
+      if (rpcError.message.includes('different payload')) {
+        throw new Error(IDEMPOTENCY_CONFLICT_ERROR)
+      }
+      if (rpcError.message.includes('already exists for this account and period')) {
+        throw new Error(duplicateStatementPeriodError(actualPeriod))
+      }
       throw new Error('Failed to save statement records')
     }
 
-    if (items.length > 0) {
-      const { error: itemsError } = await supabase
-        .from('bank_statement_items')
-        .insert(items.map((item) => ({
-          statement_id: statement.id,
-          date: item.date,
-          description: item.name,
-          amount: item.amount,
-          type: item.type,
-          category: item.category || 'Other',
-          balance: 0,
-          metadata: {},
-        })))
-
-      if (itemsError) {
-        logError('Error saving statement items:', itemsError)
-        await supabase.from('bank_statements').delete().eq('id', statement.id)
-        await supabase.storage.from('statements').remove([uploadedPath])
-        throw new Error('Failed to save statement items records')
-      }
+    const payload = result as {
+      statement_id?: string
+      created?: boolean
+    } | null
+    if (!payload?.statement_id) {
+      logError('Error saving statement atomically:', new Error('RPC returned no statement'))
+      await removeUploadedFile()
+      throw new Error('Failed to save statement records')
     }
 
-    return { id: statement.id }
+    // A retry of an already-committed request uploads a fresh object before
+    // the RPC returns the committed row; that new object is orphaned.
+    if (payload.created === false) {
+      await removeUploadedFile()
+    }
+
+    return { id: payload.statement_id }
   }
 
   async insertItems(items: any[]): Promise<void> {

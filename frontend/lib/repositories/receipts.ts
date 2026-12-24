@@ -1,7 +1,25 @@
+import { createHash } from 'node:crypto'
 import { logError } from '@/lib/logging/log-error'
 import { Tables } from '@/lib/database.types'
 import { createClient } from '@/lib/supabase/server'
 import { isE2EMode } from '@/lib/e2e-mode'
+
+export const IDEMPOTENCY_CONFLICT_ERROR =
+  'Permintaan simpan ini sudah pernah dipakai untuk data yang berbeda. Tutup tinjauan lalu ulangi scan.'
+
+function canonicalJson(value: unknown): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value)
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`
+  const record = value as Record<string, unknown>
+  return `{${Object.keys(record)
+    .sort()
+    .map((key) => `${JSON.stringify(key)}:${canonicalJson(record[key])}`)
+    .join(',')}}`
+}
+
+export function scanRequestFingerprint(value: unknown): string {
+  return createHash('sha256').update(canonicalJson(value)).digest('hex')
+}
 
 export function buildReceiptStoragePath(input: {
   userId: string
@@ -21,6 +39,7 @@ export function buildReceiptStoragePath(input: {
 export interface ReceiptRepository {
   save(data: {
     userId: string
+    requestId: string
     type: string
     storeName: string
     storeAddress: string | null
@@ -70,12 +89,51 @@ export interface ReceiptRepository {
 export class SupabaseReceiptsRepository implements ReceiptRepository {
   async save(data: Parameters<ReceiptRepository['save']>[0]): Promise<Tables<'receipts'>> {
     const supabase = await createClient()
-    const { userId, type, storeName, storeAddress, date, totalPrice, paymentMethod, accountId, amountPaid, change, atmId, transactionType, fee, bankStatementItemId, file, items } = data
+    const {
+      userId,
+      requestId,
+      type,
+      storeName,
+      storeAddress,
+      date,
+      totalPrice,
+      paymentMethod,
+      accountId,
+      amountPaid,
+      change,
+      atmId,
+      transactionType,
+      fee,
+      bankStatementItemId,
+      file,
+      items,
+    } = data
+    if (!requestId) throw new Error('requestId is required')
 
-    let filePath: string | null = null
-    if (file) {
-      const bytes = await file.arrayBuffer()
-      const buffer = Buffer.from(bytes)
+    const receiptItems = type === 'shopping' ? (items ?? []) : []
+    const buffer = file ? Buffer.from(await file.arrayBuffer()) : null
+    const fingerprint = scanRequestFingerprint({
+      receipt: {
+        type,
+        storeName,
+        storeAddress: storeAddress || null,
+        date,
+        totalPrice,
+        paymentMethod: paymentMethod || null,
+        accountId: accountId ?? null,
+        amountPaid: amountPaid ?? null,
+        change: change ?? null,
+        atmId: atmId || null,
+        transactionType: transactionType || null,
+        fee: fee ?? 0,
+        bankStatementItemId: bankStatementItemId || null,
+      },
+      items: receiptItems,
+      file: buffer ? createHash('sha256').update(buffer).digest('hex') : null,
+    })
+
+    let uploadedPath: string | null = null
+    if (file && buffer) {
       const fullPath = buildReceiptStoragePath({
         userId,
         storeName,
@@ -93,12 +151,25 @@ export class SupabaseReceiptsRepository implements ReceiptRepository {
         logError('Error uploading receipt file:', uploadError)
         throw new Error(`Failed to upload receipt file: ${uploadError.message}`)
       }
-      filePath = fullPath
+      uploadedPath = fullPath
     }
 
-    const { data: receipt, error: receiptError } = await supabase
-      .from('receipts')
-      .insert({
+    const removeUploadedFile = async () => {
+      if (!uploadedPath) return
+      await supabase.storage.from('receipts').remove([uploadedPath])
+    }
+
+    const rpc = supabase as unknown as {
+      rpc: (
+        fn: string,
+        args: Record<string, unknown>
+      ) => Promise<{ data: unknown; error: { message: string } | null }>
+    }
+    const { data: result, error: rpcError } = await rpc.rpc('save_receipt_with_items', {
+      p_user_id: userId,
+      p_request_id: requestId,
+      p_request_fingerprint: fingerprint,
+      p_receipt: {
         type,
         store_name: storeName,
         store_address: storeAddress || null,
@@ -111,43 +182,42 @@ export class SupabaseReceiptsRepository implements ReceiptRepository {
         atm_id: atmId || null,
         transaction_type: transactionType || null,
         fee: fee ?? 0,
-        file_path: filePath,
+        file_path: uploadedPath,
         bank_statement_item_id: bankStatementItemId || null,
-      })
-      .select()
-      .single()
-
-    if (receiptError) {
-      logError('Error creating receipt record:', receiptError)
-      if (filePath) {
-        await supabase.storage.from('receipts').remove([filePath])
-      }
-      throw new Error(`Failed to save receipt: ${receiptError.message}`)
-    }
-
-    if (type === 'shopping' && items && items.length > 0) {
-      const itemsToInsert = items.map(item => ({
-        receipt_id: receipt.id,
+      },
+      p_items: receiptItems.map((item) => ({
         product_name: item.productName,
         quantity: item.quantity,
         price: item.price,
-      }))
+      })),
+    })
 
-      const { error: itemsError } = await supabase
-        .from('receipts_items')
-        .insert(itemsToInsert)
-
-      if (itemsError) {
-        logError('Error inserting receipt items:', itemsError)
-        await supabase.from('receipts').delete().eq('id', receipt.id)
-        if (filePath) {
-          await supabase.storage.from('receipts').remove([filePath])
-        }
-        throw new Error(`Failed to save receipt items: ${itemsError.message}`)
+    if (rpcError) {
+      logError('Error saving receipt atomically:', rpcError)
+      await removeUploadedFile()
+      if (rpcError.message.includes('different payload')) {
+        throw new Error(IDEMPOTENCY_CONFLICT_ERROR)
       }
+      throw new Error(`Failed to save receipt: ${rpcError.message}`)
     }
 
-    return receipt
+    const payload = result as {
+      receipt?: Tables<'receipts'>
+      created?: boolean
+    } | null
+    if (!payload?.receipt?.id) {
+      logError('Error saving receipt atomically:', new Error('RPC returned no receipt'))
+      await removeUploadedFile()
+      throw new Error('Failed to save receipt')
+    }
+
+    // A retry of an already-committed request uploads a fresh object before
+    // the RPC returns the committed row; that new object is orphaned.
+    if (payload.created === false) {
+      await removeUploadedFile()
+    }
+
+    return payload.receipt
   }
 
   async findAll(): Promise<Tables<'receipts'>[]> {

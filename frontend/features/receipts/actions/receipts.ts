@@ -15,7 +15,7 @@ const receiptItemSchema = z.object({
   price: z.number().nonnegative('Price must be greater than or equal to 0'),
 })
 
-const saveReceiptSchema = z.object({
+const receiptFieldsSchema = z.object({
   type: z.enum(['shopping', 'atm']).optional().default('shopping'),
   storeName: z.string().min(1, 'Store/Bank name is required'),
   storeAddress: z.string().optional().nullable(),
@@ -32,7 +32,12 @@ const saveReceiptSchema = z.object({
   items: z.array(receiptItemSchema).optional().default([]),
 })
 
-export interface SaveReceiptInput extends z.infer<typeof saveReceiptSchema> {
+const saveReceiptSchema = receiptFieldsSchema.extend({
+  requestId: z.string().uuid('Request ID tidak valid'),
+})
+
+export interface SaveReceiptInput extends z.input<typeof receiptFieldsSchema> {
+  requestId?: string
   file?: File | null
 }
 
@@ -66,6 +71,7 @@ export async function saveReceipt(input: SaveReceiptInput): Promise<ActionRespon
 
     const receipt = await repo.save({
       userId: user.id,
+      requestId: parsed.data.requestId,
       type: parsed.data.type,
       storeName: parsed.data.storeName,
       storeAddress: parsed.data.storeAddress ?? null,
@@ -154,8 +160,8 @@ export async function updateReceipt(
   id: string,
   input: SaveReceiptInput
 ): Promise<ActionResponse<{ receiptId: string }>> {
-  const { file, ...validationInput } = input
-  const parsed = saveReceiptSchema.safeParse(validationInput)
+  const { file, requestId: _requestId, ...validationInput } = input
+  const parsed = receiptFieldsSchema.safeParse(validationInput)
   if (!parsed.success) {
     return {
       success: false,
