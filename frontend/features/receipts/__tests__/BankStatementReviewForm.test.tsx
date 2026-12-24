@@ -403,4 +403,40 @@ describe('BankStatementReviewForm Component', () => {
       expect(mockStore.updateScanResultField).toHaveBeenCalledWith('accountId', 'acc-jago')
     })
   })
+
+  it('keeps save blocked by an invalid amount on the second item after deleting the first', () => {
+    vi.mocked(useSubmitScannedData).mockReturnValue({
+      handleSaveScannedItems: mockHandleSaveScannedItems,
+      saving: false,
+      saveError: null,
+    })
+    vi.mocked(useScanStore).mockReturnValue({
+      ...mockStore,
+      scanResult: {
+        bank: 'BNI',
+        accountId: 'acc-bni',
+        statementPeriod: 'May 2026',
+        openingBalance: 100000,
+        closingBalance: 200000,
+        items: [
+          { name: 'Transfer in', amount: 50000, type: 'income', date: '2026-05-01T10:00:00.000Z' },
+          { name: 'Transfer out', amount: 25000, type: 'expense', date: '2026-05-02T10:00:00.000Z' },
+        ],
+      },
+    } as any)
+    render(<BankStatementReviewForm accounts={[bniAccount as any]} />)
+
+    const saveBtn = screen.getByRole('button', { name: 'Confirm & Save' })
+    expect(saveBtn).toBeEnabled()
+
+    fireEvent.change(screen.getByLabelText('Nominal transaksi bank 2'), {
+      target: { value: '1,2,3' },
+    })
+    expect(saveBtn).toBeDisabled()
+
+    // Deleting row 1 shifts the invalid row up; its error must follow it.
+    fireEvent.click(screen.getAllByRole('button', { name: /Hapus transaksi ini/i })[0])
+    expect(mockStore.deleteScanResultItem).toHaveBeenCalledWith(0)
+    expect(saveBtn).toBeDisabled()
+  })
 })

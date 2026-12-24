@@ -430,4 +430,39 @@ describe('ReceiptReviewForm Component', () => {
     expect(screen.queryByText('Confirm & Save')).not.toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent('Gagal menyimpan struk.')
   })
+
+  it('keeps save blocked by an invalid price on the second item after deleting the first', () => {
+    vi.mocked(useSubmitScannedData).mockReturnValue({
+      handleSaveScannedItems: vi.fn(),
+      saving: false,
+      saveError: null,
+    })
+    vi.mocked(useScanStore).mockReturnValue({
+      ...mockStore,
+      scanResult: {
+        type: 'shopping',
+        merchant: 'Alfamart',
+        date: '2026-06-19T10:00:00.000Z',
+        total: 15000,
+        items: [
+          { name: 'Susu', price: 10000, amount: 10000, quantity: 1 },
+          { name: 'Roti', price: 5000, amount: 5000, quantity: 1 },
+        ],
+      },
+    } as any)
+    render(<ReceiptReviewForm />)
+
+    const saveBtn = screen.getByRole('button', { name: 'Confirm & Save' })
+    expect(saveBtn).toBeEnabled()
+
+    fireEvent.change(screen.getByLabelText(/Harga satuan item 2/i), {
+      target: { value: '1,2,3' },
+    })
+    expect(saveBtn).toBeDisabled()
+
+    // Deleting row 1 shifts the invalid row up; its error must follow it.
+    fireEvent.click(screen.getAllByRole('button', { name: /Hapus item ini/i })[0])
+    expect(mockStore.deleteScanResultItem).toHaveBeenCalledWith(0)
+    expect(saveBtn).toBeDisabled()
+  })
 })
