@@ -22,7 +22,7 @@ export function DashboardInvestmentCard({ overview }: DashboardInvestmentCardPro
               <PieChart className="w-3.5 h-3.5 text-indigo-300" />
               <span>Fitur Baru FinTrack</span>
             </div>
-            <h3 className="text-lg font-bold tracking-tight text-white">Portofolio Investasi Mandiri</h3>
+            <h2 className="text-lg font-bold tracking-tight text-white">Portofolio Investasi Mandiri</h2>
             <p className="text-sm text-indigo-200/90 leading-relaxed">
               Catat dan pantau aset saham (IDX), reksa dana, kripto, dan emas dalam satu dashboard terintegrasi tanpa popup yang mengganggu.
             </p>

@@ -329,7 +329,7 @@ export function CashFlowForm({
 
             {/* Relasi dengan dokumen pendukung */}
             <div className="pt-4 border-t border-slate-100 space-y-4">
-              <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Dokumen Pendukung (Opsional)</h3>
+              <h2 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Dokumen Pendukung (Opsional)</h2>
               
               <div className="space-y-4">
                 <div className="space-y-2">

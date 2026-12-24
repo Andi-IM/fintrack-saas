@@ -150,7 +150,7 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
               <Sparkles className="w-5 h-5 animate-pulse" />
             </div>
             <div>
-              <CardTitle className="text-base font-bold text-foreground">AI Financial Insights & Recommendations</CardTitle>
+              <CardTitle as="h2" className="text-base font-bold text-foreground">AI Financial Insights & Recommendations</CardTitle>
               <CardDescription className="text-xs text-muted-foreground font-medium mt-0.5">
                 Analisis keuangan mendalam dan panduan taktis dari konsultan finansial Anda
               </CardDescription>
@@ -247,9 +247,9 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
             {/* Deficit Months List */}
             {deficitMonths.length > 0 && (
               <div className="border border-slate-100 rounded-xl p-4 bg-card">
-                <h4 className="text-xs font-bold text-foreground uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                <h3 className="text-xs font-bold text-foreground uppercase tracking-wider mb-3 flex items-center gap-1.5">
                   <ShieldAlert className="w-4 h-4 text-amber-500" /> Riwayat Bulan Defisit
-                </h4>
+                </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
                   {deficitMonths.slice(0, 3).map((item, idx) => (
                     <div key={idx} className="p-3 rounded-lg border border-slate-100 bg-slate-50/30 dark:bg-muted/30 flex items-center justify-between text-xs">
@@ -313,9 +313,9 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
 
             {/* Top 5 Expenses List */}
             <div className="border border-slate-100 rounded-xl p-4 bg-card">
-              <h4 className="text-xs font-bold text-foreground uppercase tracking-wider mb-3 flex items-center gap-1.5">
+              <h3 className="text-xs font-bold text-foreground uppercase tracking-wider mb-3 flex items-center gap-1.5">
                 <Info className="w-4 h-4 text-indigo-500" /> 5 Transaksi Pengeluaran Terbesar
-              </h4>
+              </h3>
               <div className="divide-y divide-slate-100">
                 {topExpenses.map((t, idx) => (
                   <div key={t.id || idx} className="py-2.5 flex items-center justify-between text-xs first:pt-0 last:pb-0">

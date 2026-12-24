@@ -101,7 +101,7 @@ export function TransactionChart({ transactions }: { transactions: DashboardCash
     <Card className="shadow-sm border-slate-200 rounded-xl bg-card">
       <CardHeader className="border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 pt-4 px-6">
         <div className="flex items-center gap-3 flex-wrap">
-          <CardTitle className="text-sm font-bold text-foreground">Financial Overview</CardTitle>
+          <CardTitle as="h2" className="text-sm font-bold text-foreground">Financial Overview</CardTitle>
           <div className="flex items-center bg-slate-100 dark:bg-muted p-0.5 rounded-lg border border-slate-200 text-xs">
             <button
               onClick={() => setChartView('balance')}
