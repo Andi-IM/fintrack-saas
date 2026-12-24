@@ -211,14 +211,14 @@ function AccountCard({
             .join(' · ')}
         </div>
         <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold">
-          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-muted-foreground">{TYPE_LABELS[account.type]}</span>
+          <span className="rounded-full bg-slate-100 dark:bg-muted px-2 py-0.5 text-muted-foreground">{TYPE_LABELS[account.type]}</span>
           {account.ownership === 'custodial' && (
             <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-700">
               Titipan{account.owner_label ? `: ${account.owner_label}` : ''}
             </span>
           )}
           {!account.include_in_net_worth && (
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-muted-foreground">Di luar net worth</span>
+            <span className="rounded-full bg-slate-100 dark:bg-muted px-2 py-0.5 text-muted-foreground">Di luar net worth</span>
           )}
           {account.is_default && <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-indigo-700">Default</span>}
           {account.status === 'closed' && <span className="rounded-full bg-slate-200 px-2 py-0.5 text-muted-foreground">Arsip</span>}

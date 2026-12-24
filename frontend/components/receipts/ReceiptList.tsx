@@ -302,7 +302,7 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
                 {paginatedReceipts.map((receipt) => (
                   <TableRow
                     key={receipt.id}
-                    className="cursor-pointer hover:bg-slate-100 transition-colors"
+                    className="cursor-pointer hover:bg-slate-100 dark:hover:bg-muted transition-colors"
                     onClick={() => handleSelectReceipt(receipt)}
                   >
                     <TableCell className="font-medium text-muted-foreground text-xs">
@@ -436,7 +436,7 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
                       "h-8 w-8 text-xs font-bold transition-all",
                       validPage === pageNum
                         ? "bg-indigo-600 hover:bg-indigo-700 text-white border-transparent shadow-sm"
-                        : "text-muted-foreground border-slate-200 hover:bg-slate-50"
+                        : "text-muted-foreground border-slate-200 hover:bg-slate-50 dark:hover:bg-muted"
                     )}
                   >
                     {pageNum}
@@ -463,7 +463,7 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
       {/* Details Modal */}
       <Dialog open={selectedReceipt !== null} onOpenChange={(open) => !open && handleCloseModal()}>
         <DialogContent 
-          className="max-w-md md:max-w-lg p-0 overflow-hidden bg-slate-50 rounded-3xl border border-slate-200 shadow-2xl"
+          className="max-w-md md:max-w-lg p-0 overflow-hidden bg-slate-50 dark:bg-muted rounded-3xl border border-slate-200 shadow-2xl"
           aria-describedby={undefined}
         >
           {selectedReceipt && (
@@ -566,7 +566,7 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
                             Terkonsiliasi
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-50 text-muted-foreground border border-slate-100">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-50 dark:bg-muted text-muted-foreground border border-slate-100">
                             Belum Terkait
                           </span>
                         )}
@@ -576,7 +576,7 @@ export function ReceiptList({ receipts }: ReceiptListProps) {
 
                   {/* Linked Bank Statement Item Details */}
                   {selectedReceipt.bank_statement_items && (
-                    <div className="bg-slate-50 p-3 rounded-xl border border-slate-100 text-xs space-y-2 mt-2">
+                    <div className="bg-slate-50 dark:bg-muted p-3 rounded-xl border border-slate-100 text-xs space-y-2 mt-2">
                       <p className="font-bold text-foreground flex items-center gap-1">
                         <CreditCard className="w-3.5 h-3.5 text-indigo-500" />
                         Transaksi Bank Terkait

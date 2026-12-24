@@ -270,7 +270,7 @@ function BalanceChart({ data }: { data: StatementAnalyticsData }) {
             <Landmark className="w-4 h-4 text-primary" aria-hidden="true" />
             Balance History
           </h3>
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200">
+          <div className="flex items-center gap-1 bg-slate-100 dark:bg-muted p-1 rounded-lg border border-slate-200">
             {RANGE_OPTIONS.map(r => (
               <button
                 key={r}
@@ -377,7 +377,7 @@ function TotalSaldoChart({ data }: { data: StatementAnalyticsData }) {
             <Wallet className="w-4 h-4 text-primary" aria-hidden="true" />
             Total Saldo
           </h3>
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200">
+          <div className="flex items-center gap-1 bg-slate-100 dark:bg-muted p-1 rounded-lg border border-slate-200">
             {RANGE_OPTIONS.map(r => (
               <button
                 key={r}

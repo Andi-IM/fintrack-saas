@@ -102,7 +102,7 @@ export function TransactionChart({ transactions }: { transactions: DashboardCash
       <CardHeader className="border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 pt-4 px-6">
         <div className="flex items-center gap-3 flex-wrap">
           <CardTitle className="text-sm font-bold text-foreground">Financial Overview</CardTitle>
-          <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-xs">
+          <div className="flex items-center bg-slate-100 dark:bg-muted p-0.5 rounded-lg border border-slate-200 text-xs">
             <button
               onClick={() => setChartView('balance')}
               className={cn(
@@ -126,7 +126,7 @@ export function TransactionChart({ transactions }: { transactions: DashboardCash
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200 justify-end">
+        <div className="flex flex-wrap items-center gap-1 bg-slate-100 dark:bg-muted p-1 rounded-lg border border-slate-200 justify-end">
           {['TODAY', '1W', 'MTD', '1M', '3M', 'YTD', '1Y'].map(r => (
             <button 
               key={r} 
@@ -230,7 +230,7 @@ export function TransactionChart({ transactions }: { transactions: DashboardCash
           </figure>
         ) : (
           <div className="h-80 flex flex-col items-center justify-center text-muted-foreground p-8 text-center space-y-4">
-            <div className="bg-slate-100 p-4 rounded-full">
+            <div className="bg-slate-100 dark:bg-muted p-4 rounded-full">
               <TrendingUp className="w-8 h-8 text-muted-foreground" />
             </div>
             <div>

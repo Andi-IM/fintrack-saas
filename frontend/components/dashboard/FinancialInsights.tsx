@@ -142,7 +142,7 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
   return (
     <Card className="shadow-md border-slate-200 rounded-xl bg-card overflow-hidden mt-6">
       {/* Header */}
-      <CardHeader className="bg-linear-to-r from-indigo-50/80 via-indigo-50/30 to-white border-b border-slate-100 py-5 px-6">
+      <CardHeader className="bg-linear-to-r from-indigo-50/80 via-indigo-50/30 to-white dark:from-indigo-950/40 dark:via-indigo-950/20 dark:to-card border-b border-slate-100 py-5 px-6">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="p-2 bg-indigo-600 rounded-lg text-white shadow-sm shadow-indigo-200">
@@ -161,7 +161,7 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
         </div>
 
         {/* Tab Buttons */}
-        <div className="flex gap-1.5 mt-5 bg-slate-100/80 p-1 rounded-lg border border-slate-200/60 max-w-md">
+        <div className="flex gap-1.5 mt-5 bg-slate-100/80 dark:bg-muted/80 p-1 rounded-lg border border-slate-200/60 max-w-md">
           <button 
             onClick={() => setActiveTab('summary')}
             className={cn(
@@ -207,7 +207,7 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
           <div className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Volatility Indicator Card */}
-              <div className="p-4 rounded-xl border border-slate-100 bg-slate-50/50 flex flex-col justify-between">
+              <div className="p-4 rounded-xl border border-slate-100 bg-slate-50/50 dark:bg-muted/50 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center gap-2 text-indigo-600 font-bold text-xs uppercase tracking-wider mb-2">
                     <TrendingUp className="w-4 h-4" /> Volatilitas Bulanan
@@ -251,7 +251,7 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
                   {deficitMonths.slice(0, 3).map((item, idx) => (
-                    <div key={idx} className="p-3 rounded-lg border border-slate-100 bg-slate-50/30 flex items-center justify-between text-xs">
+                    <div key={idx} className="p-3 rounded-lg border border-slate-100 bg-slate-50/30 dark:bg-muted/30 flex items-center justify-between text-xs">
                       <div>
                         <p className="font-bold text-foreground">{formatMonthName(item.month)}</p>
                         <p className="text-[10px] text-muted-foreground">Pendapatan: {formatCurrency(item.income)}</p>
@@ -260,7 +260,7 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
                     </div>
                   ))}
                   {deficitMonths.length > 3 && (
-                    <div className="p-3 rounded-lg border border-dashed border-slate-200 bg-slate-50/10 flex items-center justify-center text-xs text-muted-foreground font-semibold italic">
+                    <div className="p-3 rounded-lg border border-dashed border-slate-200 bg-slate-50/10 dark:bg-muted/10 flex items-center justify-center text-xs text-muted-foreground font-semibold italic">
                       + {deficitMonths.length - 3} bulan defisit lainnya
                     </div>
                   )}
@@ -289,7 +289,7 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
               </div>
 
               {/* Needs Ratio Chart/Visual */}
-              <div className="p-4 rounded-xl border border-slate-100 bg-slate-50/50 flex flex-col justify-between">
+              <div className="p-4 rounded-xl border border-slate-100 bg-slate-50/50 dark:bg-muted/50 flex flex-col justify-between">
                 <div>
                   <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Rasio Kategori Kebutuhan</p>
                   <div className="flex items-baseline gap-2 mt-1">
@@ -319,7 +319,7 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
                 {topExpenses.map((t, idx) => (
                   <div key={t.id || idx} className="py-2.5 flex items-center justify-between text-xs first:pt-0 last:pb-0">
                     <div className="flex items-center gap-2">
-                      <span className="w-5 h-5 rounded-full bg-slate-100 text-muted-foreground font-bold flex items-center justify-center text-[10px]">
+                      <span className="w-5 h-5 rounded-full bg-slate-100 dark:bg-muted text-muted-foreground font-bold flex items-center justify-center text-[10px]">
                         {idx + 1}
                       </span>
                       <div>
@@ -333,7 +333,7 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
                   </div>
                 ))}
               </div>
-              <p className="text-[10px] text-muted-foreground italic mt-3 bg-slate-50 p-2 rounded-lg leading-relaxed">
+              <p className="text-[10px] text-muted-foreground italic mt-3 bg-slate-50 dark:bg-muted p-2 rounded-lg leading-relaxed">
                 *Tarik Tunai besar tanpa rincian sering menjadi &quot;Cash Leak&quot;. Disarankan mencatat kembali subkategori penggunaan dana setelah ditarik.
               </p>
             </div>

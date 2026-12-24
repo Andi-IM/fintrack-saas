@@ -15,7 +15,7 @@ export function CashFlowSkeleton() {
       </CardHeader>
       <CardContent className="p-0">
          <div className="hidden md:block">
-            <div className="flex border-b border-slate-100 bg-slate-50 p-3">
+            <div className="flex border-b border-slate-100 bg-slate-50 dark:bg-muted p-3">
                <Skeleton className="h-4 w-32 ml-6" />
                <Skeleton className="h-4 w-64 ml-24" />
                <Skeleton className="h-4 w-24 ml-auto" />

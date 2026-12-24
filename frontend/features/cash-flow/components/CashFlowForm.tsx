@@ -227,7 +227,7 @@ export function CashFlowForm({
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-4 p-4 bg-slate-50 rounded-xl border border-slate-200">
+            <div className="grid grid-cols-2 gap-4 p-4 bg-slate-50 dark:bg-muted rounded-xl border border-slate-200">
               <div className="space-y-2">
                 <Label htmlFor="income" className="text-xs font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider flex items-center gap-1">
                   <Plus className="w-3 h-3" aria-hidden="true" /> Arus Masuk (Income)

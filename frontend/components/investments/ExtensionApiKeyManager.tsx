@@ -158,17 +158,17 @@ export function ExtensionApiKeyManager() {
             Memuat daftar API Key...
           </div>
         ) : keys.length === 0 ? (
-          <div className="text-xs text-muted-foreground py-3 italic bg-slate-50 dark:bg-slate-900/50 px-3 rounded-lg border border-dashed border-slate-200 dark:border-slate-800">
+          <div className="text-xs text-muted-foreground py-3 italic bg-slate-50 dark:bg-muted dark:bg-slate-900/50 px-3 rounded-lg border border-dashed border-slate-200 dark:border-slate-800">
             Belum ada API Key aktif. Klik tombol &ldquo;Buat Key Baru&rdquo; di atas untuk menghubungkan ekstensi Chrome.
           </div>
         ) : (
           <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
             {keys.map((k) => (
-              <div key={k.id} className="p-3.5 flex items-center justify-between text-xs hover:bg-slate-50 dark:hover:bg-slate-900/50 transition-colors">
+              <div key={k.id} className="p-3.5 flex items-center justify-between text-xs hover:bg-slate-50 dark:hover:bg-muted dark:hover:bg-slate-900/50 transition-colors">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2 font-medium text-foreground dark:text-slate-200">
                     <span>{k.name}</span>
-                    <code className="text-[11px] bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-indigo-600 dark:text-indigo-400 font-mono">
+                    <code className="text-[11px] bg-slate-100 dark:bg-muted dark:bg-slate-800 px-1.5 py-0.5 rounded text-indigo-600 dark:text-indigo-400 font-mono">
                       {k.keyPrefix}
                     </code>
                   </div>

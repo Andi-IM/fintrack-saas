@@ -68,7 +68,7 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
           <div className="flex items-center gap-3">
             <CardTitle className="text-sm font-bold text-foreground flex items-center gap-1.5">
               Riwayat Arus Kas
-              <span className="text-xs font-medium text-muted-foreground bg-slate-100 px-2 py-0.5 rounded-full">{totalItems}</span>
+              <span className="text-xs font-medium text-muted-foreground bg-slate-100 dark:bg-muted px-2 py-0.5 rounded-full">{totalItems}</span>
             </CardTitle>
             {dateFilter && (
               <button
@@ -110,7 +110,7 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
               <button 
                 onClick={() => handleSearchChange('')}
                 aria-label="Hapus teks pencarian"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-full hover:bg-slate-100 text-muted-foreground hover:text-muted-foreground transition-colors"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-full hover:bg-slate-100 dark:hover:bg-muted text-muted-foreground hover:text-muted-foreground transition-colors"
               >
                 <X className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
@@ -238,11 +238,11 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
                     </div>
 
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="inline-block px-2 py-0.5 bg-slate-100 rounded text-[10px] text-muted-foreground border border-slate-200 font-bold uppercase tracking-tight">
+                      <span className="inline-block px-2 py-0.5 bg-slate-100 dark:bg-muted rounded text-[10px] text-muted-foreground border border-slate-200 font-bold uppercase tracking-tight">
                         {tx.main_category}
                       </span>
                       {tx.sub_category && (
-                        <span className="text-[10px] text-muted-foreground bg-slate-50 px-2 py-0.5 rounded border border-slate-100">
+                        <span className="text-[10px] text-muted-foreground bg-slate-50 dark:bg-muted px-2 py-0.5 rounded border border-slate-100">
                           {tx.sub_category}
                         </span>
                       )}
@@ -279,7 +279,7 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
           className="hidden md:block overflow-hidden"
         >
           <Table className="w-full text-left">
-            <TableHeader className="bg-slate-50 text-[10px] uppercase text-muted-foreground font-bold border-b border-slate-100">
+            <TableHeader className="bg-slate-50 dark:bg-muted text-[10px] uppercase text-muted-foreground font-bold border-b border-slate-100">
               <TableRow>
                 <TableHead className="px-6 py-3 font-bold text-muted-foreground w-40">Waktu</TableHead>
                 <TableHead className="px-6 py-3 font-bold text-muted-foreground">Deskripsi / Kategori</TableHead>
@@ -303,7 +303,7 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
                   const nominal = isIncome ? Number(tx.income) : Number(tx.expense);
 
                   return (
-                    <TableRow key={tx.id} data-testid="tx-row" className="hover:bg-slate-50 transition-colors group">
+                    <TableRow key={tx.id} data-testid="tx-row" className="hover:bg-slate-50 dark:hover:bg-muted transition-colors group">
                       <TableCell className="px-6 py-4 text-muted-foreground whitespace-nowrap align-top text-xs">
                         {format(new Date(tx.date), "dd MMM yyyy, HH:mm")}
                       </TableCell>
@@ -312,11 +312,11 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
                           {tx.description || "Tanpa Deskripsi"}
                         </span>
                         <div className="flex items-center gap-2 flex-wrap mt-1.5">
-                          <span data-testid="tx-main-cat" className="inline-block px-2 py-0.5 bg-slate-100 rounded text-[10px] text-muted-foreground border border-slate-200 font-bold uppercase tracking-tight">
+                          <span data-testid="tx-main-cat" className="inline-block px-2 py-0.5 bg-slate-100 dark:bg-muted rounded text-[10px] text-muted-foreground border border-slate-200 font-bold uppercase tracking-tight">
                             {tx.main_category}
                           </span>
                           {tx.sub_category && (
-                            <span className="text-[10px] text-muted-foreground bg-slate-50 px-2 py-0.5 rounded border border-slate-100">
+                            <span className="text-[10px] text-muted-foreground bg-slate-50 dark:bg-muted px-2 py-0.5 rounded border border-slate-100">
                               {tx.sub_category}
                             </span>
                           )}
@@ -364,7 +364,7 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
 
         {/* Pagination Controls */}
         {totalItems > 0 && (
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 px-6 py-4 border-t border-slate-100 bg-slate-50/50 rounded-b-xl">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 px-6 py-4 border-t border-slate-100 bg-slate-50/50 dark:bg-muted/50 rounded-b-xl">
             {/* Items Summary Info */}
             <div className="text-xs text-muted-foreground font-medium order-2 sm:order-1">
               Menampilkan <span className="font-bold text-foreground">{startIndex + 1}</span>–
@@ -426,7 +426,7 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
                         "h-8 w-8 text-xs font-bold transition-all",
                         validPage === pageNum
                           ? "bg-indigo-600 hover:bg-indigo-700 text-white border-transparent shadow-sm"
-                          : "text-muted-foreground border-slate-200 hover:bg-slate-50"
+                          : "text-muted-foreground border-slate-200 hover:bg-slate-50 dark:hover:bg-muted"
                       )}
                     >
                       {pageNum}
@@ -469,7 +469,7 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
 
           {activeMobileTx && (
             <div className="space-y-4 my-2">
-              <div className="flex justify-between items-center bg-slate-50 p-3 rounded-lg border border-slate-100">
+              <div className="flex justify-between items-center bg-slate-50 dark:bg-muted p-3 rounded-lg border border-slate-100">
                 <span className="text-xs text-muted-foreground font-medium">Nominal Transaksi</span>
                 <span className={cn(
                   "font-bold font-mono text-base",
@@ -519,7 +519,7 @@ export function CashFlowList({ transactions, totalItems, timeRange }: { transact
             </Button>
             <Button
               variant="ghost"
-              className="w-full text-muted-foreground hover:bg-slate-100 font-bold h-11 rounded-xl"
+              className="w-full text-muted-foreground hover:bg-slate-100 dark:hover:bg-muted font-bold h-11 rounded-xl"
               onClick={() => setActiveMobileTx(null)}
             >
               Batal

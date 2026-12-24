@@ -93,6 +93,21 @@ describe('CashFlowList Component', () => {
     expect(screen.getAllByText(/10\.000\.000/)[0]).toBeInTheDocument()
   })
 
+  it('shows the empty filter state in both mobile and desktop layouts', () => {
+    vi.mocked(useCashFlowController).mockReturnValue({
+      ...mockControllerReturn,
+      paginatedTransactions: [],
+      totalItems: 0,
+      totalPages: 1,
+    } as any)
+    render(<CashFlowList transactions={[]} totalItems={0} timeRange="ALL" />)
+
+    expect(screen.getByTestId('empty-cashflow-state')).toHaveTextContent('Tidak ada transaksi yang cocok dengan filter.')
+    expect(screen.getByTestId('empty-cashflow-state-desktop')).toHaveTextContent(
+      'Tidak ada transaksi yang cocok dengan filter.'
+    )
+  })
+
   it('renders categorized tags correctly', () => {
     render(<CashFlowList transactions={mockTransactions} totalItems={mockTransactions.length} timeRange="ALL" />)
 
