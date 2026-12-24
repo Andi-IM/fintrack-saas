@@ -48,6 +48,7 @@ export function CashFlowForm({
   const router = useRouter()
   const [loading, setLoading] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
+  const [amountInvalid, setAmountInvalid] = useState({ income: false, expense: false })
 
   const [defaultDate] = useState(() => {
     const now = new Date()
@@ -240,6 +241,7 @@ export function CashFlowForm({
                       value={field.value ?? ''}
                       onValueChange={field.onChange}
                       onBlur={field.onBlur}
+                      onErrorChange={(hasError) => setAmountInvalid((prev) => ({ ...prev, income: hasError }))}
                       currency="IDR"
                       error={errors.income?.message}
                     />
@@ -259,6 +261,7 @@ export function CashFlowForm({
                       value={field.value ?? ''}
                       onValueChange={field.onChange}
                       onBlur={field.onBlur}
+                      onErrorChange={(hasError) => setAmountInvalid((prev) => ({ ...prev, expense: hasError }))}
                       currency="IDR"
                       error={errors.expense?.message}
                     />
@@ -404,7 +407,7 @@ export function CashFlowForm({
             <Button type="button" variant="outline" onClick={() => router.push('/')} className="flex-1 h-11 rounded-lg font-bold" aria-label="Batal dan kembali ke dashboard">
               Batal
             </Button>
-            <Button type="submit" data-testid="submit-cashflow-btn" disabled={loading} className="flex-1 h-11 rounded-lg font-bold bg-indigo-600 hover:bg-indigo-700 text-white">
+            <Button type="submit" data-testid="submit-cashflow-btn" disabled={loading || amountInvalid.income || amountInvalid.expense} className="flex-1 h-11 rounded-lg font-bold bg-indigo-600 hover:bg-indigo-700 text-white">
               {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {initialData ? 'Simpan Perubahan' : 'Simpan Arus Kas'}
             </Button>

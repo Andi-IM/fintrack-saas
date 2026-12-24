@@ -216,6 +216,22 @@ describe('CashFlowForm Component', () => {
     })
   })
 
+  it('blocks save when an amount becomes invalid after a valid value', async () => {
+    vi.mocked(insertCashFlow).mockResolvedValue({ success: true, data: undefined })
+
+    render(<CashFlowForm initialData={null} />)
+
+    const incomeInput = screen.getByLabelText(/Arus Masuk/i)
+    fireEvent.change(incomeInput, { target: { value: '150000' } })
+    fireEvent.change(incomeInput, { target: { value: '150000,123' } })
+
+    const submitBtn = screen.getByRole('button', { name: /Simpan Arus Kas/i })
+    expect(submitBtn).toBeDisabled()
+    fireEvent.click(submitBtn)
+
+    expect(insertCashFlow).not.toHaveBeenCalled()
+  })
+
   it('successfully submits existing transaction update', async () => {
     vi.mocked(updateCashFlow).mockResolvedValue({ success: true, data: undefined })
 
