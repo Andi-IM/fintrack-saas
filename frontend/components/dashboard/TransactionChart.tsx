@@ -152,7 +152,7 @@ export function TransactionChart({ transactions }: { transactions: DashboardCash
               Garis Merah: Batas Impas / Defisit (Rp 0)
             </span>
           </div>
-          <span className="text-[10px] text-slate-400 hidden md:inline">Klik titik grafik untuk filter transaksi</span>
+          <span className="text-[10px] text-muted-foreground hidden md:inline">Klik titik grafik untuk filter transaksi</span>
         </div>
       )}
 

@@ -325,12 +325,12 @@ export function CashFlowForm({
 
             {/* Relasi dengan dokumen pendukung */}
             <div className="pt-4 border-t border-slate-100 space-y-4">
-              <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Dokumen Pendukung (Opsional)</h3>
+              <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Dokumen Pendukung (Opsional)</h3>
               
               <div className="space-y-4">
                 <div className="space-y-2">
                   <Label className="text-xs font-semibold text-slate-700 flex items-center gap-1">
-                    <Receipt className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+                    <Receipt className="w-3.5 h-3.5 text-muted-foreground" aria-hidden="true" />
                     Kaitkan dengan Resit
                   </Label>
                   <Controller
@@ -363,7 +363,7 @@ export function CashFlowForm({
 
                 <div className="space-y-2">
                   <Label className="text-xs font-semibold text-slate-700 flex items-center gap-1">
-                    <LinkIcon className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+                    <LinkIcon className="w-3.5 h-3.5 text-muted-foreground" aria-hidden="true" />
                     Kaitkan dengan Mutasi Bank
                   </Label>
                   <Controller

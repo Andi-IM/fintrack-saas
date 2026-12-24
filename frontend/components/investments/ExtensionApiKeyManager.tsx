@@ -172,7 +172,7 @@ export function ExtensionApiKeyManager() {
                       {k.keyPrefix}
                     </code>
                   </div>
-                  <div className="text-[11px] text-slate-400">
+                  <div className="text-[11px] text-muted-foreground">
                     Dibuat: {new Date(k.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
                     {k.lastUsedAt
                       ? ` • Terakhir digunakan: ${new Date(k.lastUsedAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`

@@ -133,7 +133,7 @@ export function StatementItemSelect({ value, onChange, onSelect, disabled, filte
             <div className="flex items-center gap-2 truncate">
               <span className="font-semibold text-indigo-600">[{selectedItem.bankName}]</span>
               <span className="truncate">{selectedItem.description}</span>
-              <span className="text-slate-400 font-mono">({formatCurrency(selectedItem.amount)})</span>
+              <span className="text-muted-foreground font-mono">({formatCurrency(selectedItem.amount)})</span>
             </div>
           ) : (
             <span className="text-slate-500">Pilih mutasi bank (Opsional)...</span>
@@ -150,7 +150,7 @@ export function StatementItemSelect({ value, onChange, onSelect, disabled, filte
               <CommandGroup key={bankName} heading={bankName}>
                 {bankStatements.map((stmt) => (
                   <div key={stmt.id} className="px-2 py-1">
-                    <div className="text-[10px] font-bold text-slate-400 uppercase px-2 mb-1 flex items-center gap-1">
+                    <div className="text-[10px] font-bold text-muted-foreground uppercase px-2 mb-1 flex items-center gap-1">
                       <CalendarIcon className="w-3 h-3" />
                       {stmt.statement_period}
                     </div>

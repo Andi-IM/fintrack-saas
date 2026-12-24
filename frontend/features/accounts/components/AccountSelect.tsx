@@ -21,7 +21,7 @@ export function AccountSelect({
 }) {
   return (
     <div>
-      <label htmlFor={id} className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+      <label htmlFor={id} className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">
         {label}
       </label>
       <select

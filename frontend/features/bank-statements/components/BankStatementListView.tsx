@@ -100,7 +100,7 @@ export function BankStatementListView({
                   {statements.length} Statements
                 </span>
               </div>
-              {expandedBanks.includes(bank) ? <ChevronDown className="w-5 h-5 text-slate-400" /> : <ChevronRight className="w-5 h-5 text-slate-400" />}
+              {expandedBanks.includes(bank) ? <ChevronDown className="w-5 h-5 text-muted-foreground" /> : <ChevronRight className="w-5 h-5 text-muted-foreground" />}
             </button>
 
             {/* Periods List */}
@@ -119,7 +119,7 @@ export function BankStatementListView({
                     <span className="text-sm font-bold text-slate-800">{year ?? 'Unknown year'}</span>
                     <span className="text-xs font-medium text-slate-500">{yearStatements.length} Statements</span>
                   </div>
-                  {yearExpanded ? <ChevronDown className="w-4 h-4 text-slate-400" /> : <ChevronRight className="w-4 h-4 text-slate-400" />}
+                  {yearExpanded ? <ChevronDown className="w-4 h-4 text-muted-foreground" /> : <ChevronRight className="w-4 h-4 text-muted-foreground" />}
                 </button>
 
                 {yearExpanded && (
@@ -136,7 +136,7 @@ export function BankStatementListView({
                         aria-expanded={expandedPeriods.includes(statement.id)}
                         className="min-w-0 flex-1 flex items-center gap-3 text-left focus-visible:outline-indigo-500 cursor-pointer outline-none"
                       >
-                        <Calendar className="w-4 h-4 text-slate-400" aria-hidden="true" />
+                        <Calendar className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
                         <span className="text-sm font-semibold text-slate-700 hover:text-indigo-600 transition-colors">{statementPeriodLabel}</span>
                       </button>
                       <div className="flex shrink-0 items-center gap-2">
@@ -184,14 +184,14 @@ export function BankStatementListView({
                         {/* Balance Summary */}
                         <div className="grid grid-cols-2 gap-3 mb-3">
                           <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-sm">
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Saldo Awal</p>
+                            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Saldo Awal</p>
                             <p className="text-sm font-bold text-slate-700 tabular-nums flex items-baseline gap-1">
                               <span className="text-xs opacity-70 font-medium">Rp</span>
                               <span>{(statement.opening_balance || 0).toLocaleString('id-ID')}</span>
                             </p>
                           </div>
                           <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-sm">
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Saldo Akhir</p>
+                            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Saldo Akhir</p>
                             <p className="text-sm font-bold text-indigo-600 tabular-nums flex items-baseline gap-1">
                               <span className="text-xs opacity-70 font-medium">Rp</span>
                               <span>{(statement.closing_balance || 0).toLocaleString('id-ID')}</span>
@@ -230,7 +230,7 @@ export function BankStatementListView({
                                   </td>
                                   <td className="px-4 py-2.5">
                                     <p className="font-bold text-slate-700 line-clamp-1">{item.description}</p>
-                                    <p className="text-[10px] text-slate-400">{item.category}</p>
+                                    <p className="text-[10px] text-muted-foreground">{item.category}</p>
                                   </td>
                                   <td className="px-4 py-2.5 text-right whitespace-nowrap">
                                     <div className={cn("flex items-center justify-between w-full tabular-nums font-bold", item.type === 'income' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400')}>
@@ -336,7 +336,7 @@ export function BankStatementListView({
                                       <span>{item.amount.toLocaleString('id-ID')}</span>
                                     </div>
                                   {item.balance !== null && item.balance !== undefined && (
-                                      <div className="flex items-center justify-between w-full text-[9px] text-slate-400 tabular-nums mt-0.5">
+                                      <div className="flex items-center justify-between w-full text-[9px] text-muted-foreground tabular-nums mt-0.5">
                                         <span className="opacity-70">Saldo: Rp</span>
                                         <span>{Number(item.balance).toLocaleString('id-ID')}</span>
                                       </div>
@@ -414,7 +414,7 @@ export function BankStatementListView({
         >
           <div className="mx-auto w-12 h-1.5 bg-slate-200 rounded-full mb-2" />
           <DialogHeader className="text-left">
-            <DialogTitle className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+            <DialogTitle className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
               Kelola Item Mutasi
             </DialogTitle>
             <DialogDescription className="text-slate-900 font-bold text-base mt-1.5 leading-relaxed">
@@ -433,11 +433,11 @@ export function BankStatementListView({
               </div>
               <div className="grid grid-cols-2 gap-2 text-xs text-slate-500">
                 <div>
-                  <span className="block text-[10px] text-slate-400 uppercase font-bold tracking-tight">Kategori</span>
+                  <span className="block text-[10px] text-muted-foreground uppercase font-bold tracking-tight">Kategori</span>
                   <span className="font-bold text-slate-800 mt-0.5 block">{activeMobileItem.item.category || '-'}</span>
                 </div>
                 <div>
-                  <span className="block text-[10px] text-slate-400 uppercase font-bold tracking-tight">Tanggal</span>
+                  <span className="block text-[10px] text-muted-foreground uppercase font-bold tracking-tight">Tanggal</span>
                   <span className="font-bold text-slate-800 mt-0.5 block">
                     {new Date(activeMobileItem.item.date).toLocaleString('id-ID', {
                       day: '2-digit', month: '2-digit', year: 'numeric',

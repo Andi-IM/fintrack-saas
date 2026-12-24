@@ -66,7 +66,7 @@ export function LoginForm() {
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
         <div className="space-y-2">
-          <Label htmlFor="email" className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+          <Label htmlFor="email" className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
             Email
           </Label>
           <div className="relative group">
@@ -89,7 +89,7 @@ export function LoginForm() {
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="password" className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+          <Label htmlFor="password" className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
             Kata Sandi
           </Label>
           <div className="relative group">

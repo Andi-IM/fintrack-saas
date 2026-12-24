@@ -87,7 +87,7 @@ export function ReceiptSelect({ value, onChange, onSelect, disabled }: ReceiptSe
           {selectedItem ? (
             <div className="flex items-center gap-2 truncate">
               <span className="font-semibold text-indigo-600 truncate max-w-[120px]">{selectedItem.store_name}</span>
-              <span className="text-slate-400 font-mono text-xs">({formatCurrency(selectedItem.total_price)})</span>
+              <span className="text-muted-foreground font-mono text-xs">({formatCurrency(selectedItem.total_price)})</span>
             </div>
           ) : (
             <span className="text-slate-500">Pilih resit terkait (Opsional)...</span>

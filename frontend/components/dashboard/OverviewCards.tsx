@@ -27,7 +27,7 @@ function TrendBadge({
         ? (isPositive ? "text-emerald-300" : "text-rose-300")
         : (isPositive ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400")
     )}>
-      {isUp ? '↑' : '↓'} {trend.formatted} <span className={cn("text-[10px] font-normal", light ? "text-indigo-200" : "text-slate-400")}>vs lalu</span>
+      {isUp ? '↑' : '↓'} {trend.formatted} <span className={cn("text-[10px] font-normal", light ? "text-indigo-200" : "text-muted-foreground")}>vs lalu</span>
     </span>
   )
 }

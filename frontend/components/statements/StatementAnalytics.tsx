@@ -68,7 +68,7 @@ function OverviewCards({ data }: { data: StatementAnalyticsData }) {
           <p className="text-2xl xl:text-3xl font-bold tracking-tight text-emerald-700">
             {formatCurrency(data.totalIncome)}
           </p>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-muted-foreground mt-1">
             From all bank statement items
           </p>
         </CardContent>
@@ -83,7 +83,7 @@ function OverviewCards({ data }: { data: StatementAnalyticsData }) {
           <p className="text-2xl xl:text-3xl font-bold tracking-tight text-rose-700 dark:text-rose-400">
             {formatCurrency(data.totalExpense)}
           </p>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-muted-foreground mt-1">
             From all bank statement items
           </p>
         </CardContent>
@@ -234,7 +234,7 @@ function BalanceChart({ data }: { data: StatementAnalyticsData }) {
           )
         })}
         {payload.filter(p => p.value != null && visibleBanks.has(p.name)).length === 0 && (
-          <p className="text-slate-400 italic">No data</p>
+          <p className="text-muted-foreground italic">No data</p>
         )}
       </div>
     )
@@ -487,7 +487,7 @@ function BankSummaryGrid({ data }: { data: StatementAnalyticsData }) {
               {formatCurrency(bank.latestBalance)}
             </p>
             <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-100">
-              <span className="text-[10px] text-slate-400 font-medium">
+              <span className="text-[10px] text-muted-foreground font-medium">
                 {bank.statementsCount} statement{bank.statementsCount !== 1 ? 's' : ''}
               </span>
               {bank.latestPeriod && (

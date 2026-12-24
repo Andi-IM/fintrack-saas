@@ -26,7 +26,7 @@ export default async function LoginPage({
             <LockIcon className="w-7 h-7 text-indigo-400" />
           </div>
           <h1 data-slot="card-title" className="text-3xl font-bold tracking-tight text-white font-poppins">Private Vault</h1>
-          <CardDescription className="text-base text-slate-400">Secure financial gateway.</CardDescription>
+          <CardDescription className="text-base text-muted-foreground">Secure financial gateway.</CardDescription>
         </CardHeader>
         <CardContent className="pb-10 px-8">
           {localCredentialLogin ? (
