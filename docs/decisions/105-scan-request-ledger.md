@@ -35,11 +35,11 @@ for issue #92 finding 8:
    after deployment still resolve to the committed row.
 4. **Access.** RLS is enabled. `PUBLIC`, `anon` and `authenticated` have no
    privileges on the table. Only the SECURITY DEFINER RPCs read or write it.
-5. **Lifetime.** Ledger rows reference the committed row with `ON DELETE
-   CASCADE`. When a committed scan is later deleted or superseded, its key no
-   longer replays. This is accepted because the review flow that issues a key
-   ends before that can happen, and retaining a dangling result id would be
-   worse.
+5. **Lifetime.** Ledger rows outlive the committed row. The foreign keys use
+   `ON DELETE SET NULL`. When a committed scan is later deleted or superseded,
+   its ledger row stays as a tombstone (`receipt_id` or `statement_id` is NULL).
+   A retry of that key raises `23505` and writes nothing, so a removed row is
+   never recreated. See the addendum below.
 
 Parent `request_id` columns and their unique indexes from ADR-099 stay in place
 as a second guard. Only the RPC bodies change, with the same signatures.
@@ -67,3 +67,13 @@ ADR-099 (the request key, fingerprint and atomic RPC contract are unchanged).
 ## Addendum: coverage replacement inside the transaction
 
 Migration `20261229000001` moves covered-month deletion into `save_bank_statement_with_items`. The application sends `coverage_start`/`coverage_end` and removes only the `replaced_file_paths` returned after commit. Stored periods are single months, so partial overlap cannot occur; an exact month is still rejected as a duplicate. The application requires this migration before deployment.
+
+## Addendum: tombstoned request keys
+
+Migration `20261230000001` replaces Decision 5. Deleting a receipt or
+superseding a statement no longer removes its ledger row. The row keeps the
+key and fingerprint and sets the committed-row id to NULL. The check constraint
+allows NULL only for that removed-row case. A replay of a tombstoned key raises
+`23505` with a message that names the removed row, before any write. Both RPC
+signatures are unchanged. The application requires this migration before a
+retry path can reach a removed row.
