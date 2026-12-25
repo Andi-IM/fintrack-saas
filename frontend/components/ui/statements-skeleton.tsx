@@ -10,11 +10,11 @@ export function StatementAnalyticsSkeleton() {
          ))}
       </div>
       
-      {/* Balance Chart Skeleton */}
-      <Skeleton className="h-[380px] w-full rounded-xl" />
-
-      {/* Total Saldo Chart Skeleton */}
-      <Skeleton className="h-[280px] w-full rounded-xl" />
+      {/* Balance and Total Saldo charts sit side by side on xl, like StatementAnalytics */}
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+        <Skeleton className="h-[410px] w-full rounded-xl" />
+        <Skeleton className="h-[310px] xl:h-[410px] w-full rounded-xl" />
+      </div>
 
       {/* Bank Summary Grid Skeleton */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">

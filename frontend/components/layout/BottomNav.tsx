@@ -28,7 +28,7 @@ const IMPORT_LINKS = [
 function navItemClass(active: boolean) {
   return cn(
     "flex flex-col items-center justify-center gap-1 flex-1 min-w-11 max-w-16 min-h-11 h-12 rounded-xl transition-all",
-    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
     active
       ? "text-primary font-bold"
       : "text-muted-foreground font-medium hover:text-foreground"
@@ -55,7 +55,7 @@ function ImportMenu({ active }: { active: boolean }) {
               key={link.href}
               href={link.href}
               onClick={() => setOpen(false)}
-              className="flex items-center min-h-11 rounded-lg px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex items-center min-h-11 rounded-lg px-3 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {link.label}
             </Link>

@@ -1,4 +1,4 @@
-import { Suspense } from 'react'
+import { cache, Suspense } from 'react'
 import { getDashboardCashFlow } from '@/features/cash-flow/actions/cash_flow'
 import { getInvestmentOverview } from '@/features/investments/actions/investments'
 import { getAccountsWithBalance } from '@/features/accounts/actions/accounts'
@@ -6,39 +6,55 @@ import { OverviewCards } from '@/components/dashboard/OverviewCards'
 import { DashboardInvestmentCard } from '@/components/dashboard/DashboardInvestmentCard'
 import { DashboardCashCard } from '@/components/dashboard/DashboardCashCard'
 import { TransactionChartLazy, FinancialInsightsLazy } from '@/components/dashboard/DynamicCharts'
-import { DashboardSkeleton } from '@/components/ui/dashboard-skeleton'
+import { Skeleton } from '@/components/ui/skeleton'
 import Link from 'next/link'
 
-async function DashboardData({ range }: { range: string }) {
-  const [transactions, previousTransactions, investmentRes, cashAccounts] = await Promise.all([
-    getDashboardCashFlow({ range }),
-    getDashboardCashFlow({ range, previous: true }),
-    getInvestmentOverview().catch(() => ({ success: false as const, data: null })),
-    getAccountsWithBalance({ type: 'cash', status: 'active' }),
+// Request-scoped memoization: sections share one query per argument set, and
+// each section streams as soon as its own data resolves.
+const loadTransactions = cache((range: string) => getDashboardCashFlow({ range }))
+const loadPreviousTransactions = cache((range: string) => getDashboardCashFlow({ range, previous: true }))
+const loadCashAccounts = cache(() => getAccountsWithBalance({ type: 'cash', status: 'active' }))
+const loadInvestmentOverview = cache(() =>
+  getInvestmentOverview().catch(() => ({ success: false as const, data: null }))
+)
+
+async function OverviewSection({ range }: { range: string }) {
+  const [transactions, previousTransactions] = await Promise.all([
+    loadTransactions(range),
+    loadPreviousTransactions(range),
   ])
+  return <OverviewCards transactions={transactions} previousTransactions={previousTransactions} />
+}
 
-  const investmentOverview = investmentRes?.success ? investmentRes.data : null
-
+async function CashSection() {
+  const cashAccounts = await loadCashAccounts()
   return (
-    <div className="space-y-8">
-      <OverviewCards 
-        transactions={transactions} 
-        previousTransactions={previousTransactions} 
-      />
-      <section aria-label="Uang Tunai">
-        <DashboardCashCard accounts={cashAccounts} />
+    <section aria-label="Uang Tunai">
+      <DashboardCashCard accounts={cashAccounts} />
+    </section>
+  )
+}
+
+async function InvestmentSection() {
+  const investmentRes = await loadInvestmentOverview()
+  const investmentOverview = investmentRes?.success ? investmentRes.data : null
+  return (
+    <section aria-label="Portofolio Investasi">
+      <DashboardInvestmentCard overview={investmentOverview} />
+    </section>
+  )
+}
+
+async function ChartsSection({ range }: { range: string }) {
+  const transactions = await loadTransactions(range)
+  return (
+    <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
+      <section aria-label="Grafik Transaksi" className="min-w-0">
+        <TransactionChartLazy transactions={transactions} />
       </section>
-      <section aria-label="Portofolio Investasi">
-        <DashboardInvestmentCard overview={investmentOverview} />
+      <section aria-label="Wawasan Keuangan" className="min-w-0">
+        <FinancialInsightsLazy transactions={transactions} />
       </section>
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
-        <section aria-label="Grafik Transaksi" className="min-w-0">
-          <TransactionChartLazy transactions={transactions} />
-        </section>
-        <section aria-label="Wawasan Keuangan" className="min-w-0">
-          <FinancialInsightsLazy transactions={transactions} />
-        </section>
-      </div>
     </div>
   )
 }
@@ -60,9 +76,35 @@ export default async function DashboardPage({
         </Link>
       </header>
 
-      <Suspense fallback={<DashboardSkeleton />}>
-        <DashboardData range={range} />
-      </Suspense>
+      <div className="space-y-8">
+        <Suspense
+          fallback={
+            <div className="grid gap-4 md:grid-cols-3">
+              {[1, 2, 3].map((i) => (
+                <Skeleton key={i} className="h-32 w-full rounded-xl" />
+              ))}
+            </div>
+          }
+        >
+          <OverviewSection range={range} />
+        </Suspense>
+        <Suspense fallback={<Skeleton className="h-40 w-full rounded-xl" />}>
+          <CashSection />
+        </Suspense>
+        <Suspense fallback={<Skeleton className="h-40 w-full rounded-xl" />}>
+          <InvestmentSection />
+        </Suspense>
+        <Suspense
+          fallback={
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
+              <Skeleton className="h-[400px] w-full rounded-xl" />
+              <Skeleton className="h-[400px] w-full rounded-xl" />
+            </div>
+          }
+        >
+          <ChartsSection range={range} />
+        </Suspense>
+      </div>
     </div>
   )
 }
