@@ -1,3 +1,10 @@
+# [1.39.0-rc.2](https://github.com/Andi-IM/fintrack-saas/compare/v1.39.0-rc.1...v1.39.0-rc.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* **statements:** return failure instead of rejecting when analytics query fails ([cc772d5](https://github.com/Andi-IM/fintrack-saas/commit/cc772d5c3580a56a7162c6c26daf0fa10868e5b4))
+
 # [1.39.0-rc.1](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0...v1.39.0-rc.1) (2026-12-25)
 
 
