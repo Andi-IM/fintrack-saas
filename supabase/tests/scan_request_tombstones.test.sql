@@ -123,22 +123,22 @@ SELECT set_config('request.jwt.claims', '{"sub":"eeeeeeee-eeee-4eee-8eee-eeeeeee
 SET LOCAL ROLE authenticated;
 
 SELECT throws_ok(
-  $$INSERT INTO public.receipts (user_id, request_id, request_fingerprint, store_name, total_price)
+  $$INSERT INTO public.receipts (user_id, request_id, request_fingerprint, store_name, date, total_price)
     VALUES (
       'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'::uuid,
       '71000000-0000-4000-8000-000000000011'::uuid,
-      repeat('e', 64), 'Warung', 15000)$$,
+      repeat('e', 64), 'Warung', '2026-06-15 00:00:00+00'::timestamptz, 15000)$$,
   '23505',
   'request_id was already committed and its receipt was removed',
   'direct insert of a tombstoned receipt key is rejected'
 );
 
 SELECT lives_ok(
-  $$INSERT INTO public.receipts (user_id, request_id, request_fingerprint, store_name, total_price)
+  $$INSERT INTO public.receipts (user_id, request_id, request_fingerprint, store_name, date, total_price)
     VALUES (
       'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'::uuid,
       '72000000-0000-4000-8000-000000000011'::uuid,
-      repeat('e', 64), 'Warung', 15000)$$,
+      repeat('e', 64), 'Warung', '2026-06-15 00:00:00+00'::timestamptz, 15000)$$,
   'direct insert with a fresh request key succeeds'
 );
 
