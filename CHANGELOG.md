@@ -1,3 +1,23 @@
+# [1.39.0](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0...v1.39.0) (2026-12-25)
+
+
+### Bug Fixes
+
+* **a11y:** show keyboard focus on sidebar and bottom nav ([e549cbc](https://github.com/Andi-IM/fintrack-saas/commit/e549cbca2197d21d1d5bfdda9ac6d3769678b269))
+* **statements:** match analytics skeleton to two-column chart layout ([4dd8870](https://github.com/Andi-IM/fintrack-saas/commit/4dd8870c50a9fff983afa3336aa58ca4b05be1f2)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+* **statements:** return failure instead of rejecting when analytics query fails ([cc772d5](https://github.com/Andi-IM/fintrack-saas/commit/cc772d5c3580a56a7162c6c26daf0fa10868e5b4))
+
+
+### Features
+
+* **statements:** server-render analytics to remove skeleton-to-empty shift ([4848d11](https://github.com/Andi-IM/fintrack-saas/commit/4848d1137ce969212ee60ccce371b617620ca4db))
+
+
+### Performance Improvements
+
+* **dashboard:** defer chart mount until near viewport ([4e540d6](https://github.com/Andi-IM/fintrack-saas/commit/4e540d6a45917e27269c77ce2157cf134c39eb58))
+* stream dashboard sections with independent Suspense boundaries ([3949c86](https://github.com/Andi-IM/fintrack-saas/commit/3949c8624b20e2370ffcfead50517ac16b2876c6))
+
 # [1.39.0-rc.2](https://github.com/Andi-IM/fintrack-saas/compare/v1.39.0-rc.1...v1.39.0-rc.2) (2026-12-25)
 
 
