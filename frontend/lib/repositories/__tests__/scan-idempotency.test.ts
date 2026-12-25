@@ -59,7 +59,12 @@ import { FakeReceiptRepository } from '@/lib/repositories/fake-receipts'
 import { FakeStatementRepository } from '@/lib/repositories/fake-statements'
 import { SupabaseReceiptsRepository } from '@/lib/repositories/receipts'
 import { SupabaseStatementsRepository } from '@/lib/repositories/statements'
-import { AmbiguousSaveError, IDEMPOTENCY_CONFLICT_ERROR, IDEMPOTENCY_REMOVED_ERROR } from '@/lib/repositories/scan-idempotency'
+import {
+  AmbiguousSaveError,
+  IDEMPOTENCY_CONFLICT_ERROR,
+  IDEMPOTENCY_REMOVED_ERROR,
+  ScanRequestRemovedError,
+} from '@/lib/repositories/scan-idempotency'
 
 function makeReceiptInput(requestId: string) {
   return {
@@ -255,7 +260,7 @@ describe('Supabase receipt save: staging key and outcome', () => {
     })
     const repo = new SupabaseReceiptsRepository()
 
-    await expect(repo.save(makeReceiptInput(REQUEST_ID))).rejects.toThrow(IDEMPOTENCY_REMOVED_ERROR)
+    await expect(repo.save(makeReceiptInput(REQUEST_ID))).rejects.toBeInstanceOf(ScanRequestRemovedError)
   })
 })
 
@@ -279,6 +284,16 @@ describe('Supabase statement save: staging key and outcome', () => {
     expect(mocks.remove).toHaveBeenCalledWith([`${USER_ID}/${REQUEST_ID}`])
   })
 
+
+  it('maps a tombstoned statement request to the typed removed-request error', async () => {
+    mocks.rpc.mockResolvedValue({
+      data: null,
+      error: { message: 'request_id was already committed and its statement was removed', code: '23505' },
+    })
+    const repo = new SupabaseStatementsRepository()
+
+    await expect(repo.save(makeStatementInput(REQUEST_ID))).rejects.toBeInstanceOf(ScanRequestRemovedError)
+  })
   it('keeps the object when the RPC outcome is unknown', async () => {
     mocks.rpc.mockResolvedValue({ data: null, error: { message: 'timeout' } })
     const repo = new SupabaseStatementsRepository()

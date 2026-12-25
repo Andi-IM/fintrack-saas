@@ -323,4 +323,35 @@ describe('useSubmitScannedData', () => {
     expect(mockStore.resetScan).toHaveBeenCalled()
     expect(mockPush).toHaveBeenCalledWith('/receipts')
   })
+
+  it('sends a new requestId after a removed-request answer and keeps the review mounted', async () => {
+    vi.mocked(saveReceipt)
+      .mockResolvedValueOnce({
+        success: false,
+        error: 'Permintaan simpan ini sudah pernah diproses dan datanya sudah dihapus.',
+        requestRemoved: true,
+      } as never)
+      .mockResolvedValueOnce({ success: true } as never)
+
+    const { result } = renderHook(() => useSubmitScannedData('Receipt'))
+
+    await act(async () => {
+      await result.current.handleSaveScannedItems()
+    })
+    expect(result.current.saveError).toContain('Tekan Simpan sekali lagi')
+    expect(mockStore.resetScan).not.toHaveBeenCalled()
+    expect(mockPush).not.toHaveBeenCalled()
+
+    await act(async () => {
+      await result.current.handleSaveScannedItems()
+    })
+
+    const calls = vi.mocked(saveReceipt).mock.calls
+    expect(calls).toHaveLength(2)
+    expect(calls[1][0].requestId).not.toBe(calls[0][0].requestId)
+    expect(calls[1][0].storeName).toBe(calls[0][0].storeName)
+    expect(result.current.saveError).toBeNull()
+    expect(mockStore.resetScan).toHaveBeenCalled()
+    expect(mockPush).toHaveBeenCalledWith('/receipts')
+  })
 })
