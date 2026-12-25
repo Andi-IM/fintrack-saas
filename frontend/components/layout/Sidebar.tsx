@@ -25,7 +25,7 @@ export function Sidebar() {
               title={item.label}
               className={cn(
                 "flex items-center justify-center lg:justify-start gap-0 lg:gap-3 px-0 lg:px-4 py-3 min-h-11 rounded-xl text-sm font-bold transition-all",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                 active
                   ? "bg-primary/10 text-primary shadow-sm"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground"
