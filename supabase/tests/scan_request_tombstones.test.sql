@@ -117,6 +117,59 @@ SELECT is(
   'only the superseding statement remains after the tombstone retry'
 );
 
+-- Direct PostgREST-style INSERT as the owner (ADR-112): authenticated holds
+-- table INSERT, so the tombstone trigger must reject a removed request key.
+SELECT set_config('request.jwt.claims', '{"sub":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+
+SELECT throws_ok(
+  $$INSERT INTO public.receipts (user_id, request_id, request_fingerprint, store_name, date, total_price)
+    VALUES (
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'::uuid,
+      '71000000-0000-4000-8000-000000000011'::uuid,
+      repeat('e', 64), 'Warung', '2026-06-15 00:00:00+00'::timestamptz, 15000)$$,
+  '23505',
+  'request_id was already committed and its receipt was removed',
+  'direct insert of a tombstoned receipt key is rejected'
+);
+
+SELECT lives_ok(
+  $$INSERT INTO public.receipts (user_id, request_id, request_fingerprint, store_name, date, total_price)
+    VALUES (
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'::uuid,
+      '72000000-0000-4000-8000-000000000011'::uuid,
+      repeat('e', 64), 'Warung', '2026-06-15 00:00:00+00'::timestamptz, 15000)$$,
+  'direct insert with a fresh request key succeeds'
+);
+
+-- Direct INSERT of a superseded statement key (ADR-112). The June period was
+-- freed when the statement was superseded, so only the trigger can reject it.
+SELECT throws_ok(
+  $$INSERT INTO public.bank_statements (user_id, account_id, request_id, request_fingerprint, bank_name, statement_period, file_path)
+    VALUES (
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'::uuid,
+      '60000000-0000-4000-8000-000000000011'::uuid,
+      '81000000-0000-4000-8000-000000000011'::uuid,
+      repeat('f', 64), 'BCA', '2026-06-01'::date,
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee/t_jun-direct.pdf')$$,
+  '23505',
+  'request_id was already committed and its statement was removed',
+  'direct insert of a tombstoned statement key is rejected'
+);
+
+SELECT lives_ok(
+  $$INSERT INTO public.bank_statements (user_id, account_id, request_id, request_fingerprint, bank_name, statement_period, file_path)
+    VALUES (
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'::uuid,
+      '60000000-0000-4000-8000-000000000011'::uuid,
+      '83000000-0000-4000-8000-000000000011'::uuid,
+      repeat('a', 64), 'BCA', '2026-08-01'::date,
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee/t_aug.pdf')$$,
+  'direct insert of a statement with a fresh request key succeeds'
+);
+
+RESET ROLE;
+
 SELECT * FROM finish();
 
 ROLLBACK;

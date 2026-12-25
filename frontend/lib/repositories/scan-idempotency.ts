@@ -16,6 +16,13 @@ export class AmbiguousSaveError extends Error {
     this.name = 'AmbiguousSaveError'
   }
 }
+// The key's row was committed and then removed (tombstone). It can never commit again.
+export class ScanRequestRemovedError extends Error {
+  constructor() {
+    super(IDEMPOTENCY_REMOVED_ERROR)
+    this.name = 'ScanRequestRemovedError'
+  }
+}
 
 type ServerSupabase = SupabaseClient<Database>
 type StagingBucket = 'receipts' | 'statements'

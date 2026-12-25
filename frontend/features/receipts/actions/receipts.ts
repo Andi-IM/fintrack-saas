@@ -4,7 +4,7 @@ import { logError } from '@/lib/logging/log-error'
 import { z } from '@/lib/zod'
 import { invalidateCache } from '@/lib/cache'
 import { getReceiptRepository } from '@/lib/repositories/receipts'
-import { AmbiguousSaveError } from '@/lib/repositories/scan-idempotency'
+import { AmbiguousSaveError, ScanRequestRemovedError } from '@/lib/repositories/scan-idempotency'
 import { Tables } from '@/lib/database.types'
 import { ActionResponse } from '@/lib/actions/types'
 import { getCachedUser } from '@/lib/supabase/cached-user'
@@ -97,6 +97,9 @@ export async function saveReceipt(input: SaveReceiptInput): Promise<ActionRespon
     logError('Error saving receipt:', error)
     if (error instanceof AmbiguousSaveError) {
       return { success: false, error: error.message, unknownOutcome: true }
+    }
+    if (error instanceof ScanRequestRemovedError) {
+      return { success: false, error: error.message, requestRemoved: true }
     }
     return { success: false, error: error.message || 'Database error occurred' }
   }

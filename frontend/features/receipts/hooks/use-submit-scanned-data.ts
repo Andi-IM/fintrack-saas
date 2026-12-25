@@ -18,6 +18,8 @@ const POST_SAVE_REDIRECTS = {
 const GENERIC_SAVE_ERROR = 'Failed to save data. Please try again.'
 const AMBIGUOUS_EDIT_ERROR =
   'Status simpan sebelumnya belum pasti. Coba simpan ulang tanpa mengubah data, atau muat ulang halaman.'
+const REQUEST_REMOVED_ERROR =
+  'Simpan sebelumnya dibatalkan karena datanya sudah dihapus. Tekan Simpan sekali lagi untuk menyimpan sebagai data baru.'
 
 type StatementPayload = BankStatementScanPayload & { accountId: string }
 
@@ -91,6 +93,12 @@ export function useSubmitScannedData(scanContext: 'Receipt' | 'BankStatement') {
       const result = scanContext === 'Receipt'
         ? await saveReceipt(session.receiptPayload!)
         : await saveBankStatement(session.statementPayload!)
+      if (!result.success && result.requestRemoved) {
+        // The key can never commit again, so the next save must start a new request. The review stays mounted.
+        requestSession.current = null
+        setSaveError(REQUEST_REMOVED_ERROR)
+        return
+      }
       if (!result.success) {
         // Review stays mounted with the same file, items and account. An unknown outcome keeps the
         // key so the retry replays the same request instead of creating a second record.
