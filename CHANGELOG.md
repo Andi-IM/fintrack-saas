@@ -1,3 +1,10 @@
+## [1.39.1-rc.1](https://github.com/Andi-IM/fintrack-saas/compare/v1.39.0...v1.39.1-rc.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **dashboard:** match overview fallback to loaded layout ([6ea1453](https://github.com/Andi-IM/fintrack-saas/commit/6ea1453064730c105a67f664fd851348f6d06754))
+
 # [1.39.0](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0...v1.39.0) (2026-12-25)
 
 
@@ -17,6 +24,13 @@
 
 * **dashboard:** defer chart mount until near viewport ([4e540d6](https://github.com/Andi-IM/fintrack-saas/commit/4e540d6a45917e27269c77ce2157cf134c39eb58))
 * stream dashboard sections with independent Suspense boundaries ([3949c86](https://github.com/Andi-IM/fintrack-saas/commit/3949c8624b20e2370ffcfead50517ac16b2876c6))
+
+# [1.39.0-rc.3](https://github.com/Andi-IM/fintrack-saas/compare/v1.39.0-rc.2...v1.39.0-rc.3) (2026-12-25)
+
+
+### Bug Fixes
+
+* **dashboard:** match overview fallback to loaded layout ([6ea1453](https://github.com/Andi-IM/fintrack-saas/commit/6ea1453064730c105a67f664fd851348f6d06754))
 
 # [1.39.0-rc.2](https://github.com/Andi-IM/fintrack-saas/compare/v1.39.0-rc.1...v1.39.0-rc.2) (2026-12-25)
 
