@@ -1,5 +1,10 @@
-## [1.39.1-rc.2](https://github.com/Andi-IM/fintrack-saas/compare/v1.39.1-rc.1...v1.39.1-rc.2) (2026-12-25)
+## [1.39.1](https://github.com/Andi-IM/fintrack-saas/compare/v1.39.0...v1.39.1) (2026-12-25)
 
+### Bug Fixes
+
+* **dashboard:** match overview fallback to loaded layout ([6ea1453](https://github.com/Andi-IM/fintrack-saas/commit/6ea1453064730c105a67f664fd851348f6d06754))
+
+## [1.39.1-rc.2](https://github.com/Andi-IM/fintrack-saas/compare/v1.39.1-rc.1...v1.39.1-rc.2) (2026-12-25)
 
 ### Bug Fixes
 
