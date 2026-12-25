@@ -1,3 +1,10 @@
+# [1.38.0-rc.30](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.29...v1.38.0-rc.30) (2026-12-25)
+
+
+### Bug Fixes
+
+* **a11y:** show keyboard focus on sidebar and bottom nav ([e549cbc](https://github.com/Andi-IM/fintrack-saas/commit/e549cbca2197d21d1d5bfdda9ac6d3769678b269))
+
 # [1.38.0-rc.29](https://github.com/Andi-IM/fintrack-saas/compare/v1.38.0-rc.28...v1.38.0-rc.29) (2026-12-24)
 
 
