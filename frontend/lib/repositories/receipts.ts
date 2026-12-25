@@ -7,8 +7,8 @@ import {
   AmbiguousSaveError,
   buildStagedObjectPath,
   IDEMPOTENCY_CONFLICT_ERROR,
-  IDEMPOTENCY_REMOVED_ERROR,
   isRolledBack,
+  ScanRequestRemovedError,
   scanRequestFingerprint,
   stageRequestFile,
 } from './scan-idempotency'
@@ -154,7 +154,7 @@ export class SupabaseReceiptsRepository implements ReceiptRepository {
       // Only an object this attempt created is removed; a reused object may belong to a committed row.
       if (staged?.created) await supabase.storage.from('receipts').remove([stagedPath])
       if (rpcError.message.includes('different payload')) throw new Error(IDEMPOTENCY_CONFLICT_ERROR)
-      if (rpcError.message.includes('was removed')) throw new Error(IDEMPOTENCY_REMOVED_ERROR)
+      if (rpcError.message.includes('was removed')) throw new ScanRequestRemovedError()
       throw new Error(`Failed to save receipt: ${rpcError.message}`)
     }
 

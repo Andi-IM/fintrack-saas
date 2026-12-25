@@ -8,8 +8,8 @@ import {
   AmbiguousSaveError,
   buildStagedObjectPath,
   IDEMPOTENCY_CONFLICT_ERROR,
-  IDEMPOTENCY_REMOVED_ERROR,
   isRolledBack,
+  ScanRequestRemovedError,
   scanRequestFingerprint,
   stageRequestFile,
 } from './scan-idempotency'
@@ -195,7 +195,7 @@ export class SupabaseStatementsRepository implements StatementRepository {
       if (rpcError.message.includes('already exists for this account and period')) {
         throw new Error(duplicateStatementPeriodError(actualPeriod))
       }
-      if (rpcError.message.includes('was removed')) throw new Error(IDEMPOTENCY_REMOVED_ERROR)
+      if (rpcError.message.includes('was removed')) throw new ScanRequestRemovedError()
       throw new Error('Failed to save statement records')
     }
 
