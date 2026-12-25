@@ -561,6 +561,13 @@ describe('statements server actions', () => {
   })
 
   describe('getStatementAnalytics', () => {
+    it('returns a failure result instead of rejecting when the repository query fails', async () => {
+      mockRepo.findAllWithItems = vi.fn().mockRejectedValue(new Error('supabase unavailable'))
+
+      const result = await getStatementAnalytics()
+      expect(result.success).toBe(false)
+    })
+
     it('returns empty analytics structure when no statements exist', async () => {
       mockRepo.findAllWithItems = vi.fn().mockResolvedValue([])
 

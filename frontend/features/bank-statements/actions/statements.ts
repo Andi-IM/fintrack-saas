@@ -177,10 +177,17 @@ export interface StatementAnalytics {
 export async function getStatementAnalytics(): Promise<ActionResponse<StatementAnalytics>> {
   const repo = getStatementRepository()
 
-  const [statements, accountsById] = await Promise.all([
-    repo.findAllWithItems(),
-    getAccountsById(),
-  ])
+  let statements: Tables<'bank_statements'>[]
+  let accountsById: Map<string, Account>
+  try {
+    ;[statements, accountsById] = await Promise.all([
+      repo.findAllWithItems(),
+      getAccountsById(),
+    ])
+  } catch (error: unknown) {
+    logError('Error fetching bank statement analytics:', error)
+    return { success: false, error: 'Failed to fetch bank statement analytics' }
+  }
 
   if (!statements || statements.length === 0) {
     return {
