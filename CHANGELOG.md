@@ -1,3 +1,11 @@
+## [1.39.1-rc.2](https://github.com/Andi-IM/fintrack-saas/compare/v1.39.1-rc.1...v1.39.1-rc.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* reset scan request session after tombstoned save ([5d73609](https://github.com/Andi-IM/fintrack-saas/commit/5d73609ce9d5e6f439de03e857d709f1ace85ce0))
+* **scan:** reject direct insert of tombstoned scan requests ([af30ae5](https://github.com/Andi-IM/fintrack-saas/commit/af30ae5c4ae5a313252fd215ebcffa13665be244))
+
 ## [1.39.1-rc.1](https://github.com/Andi-IM/fintrack-saas/compare/v1.39.0...v1.39.1-rc.1) (2026-12-25)
 
 
