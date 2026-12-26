@@ -129,7 +129,7 @@ export function TransferForm({
   }
 
   const selectClass =
-    'h-11 w-full rounded-lg border border-slate-200 bg-card px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600 disabled:opacity-50'
+    'h-11 w-full rounded-lg border border-slate-200 bg-card px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-ring disabled:opacity-50'
   const labelClass = 'text-xs font-bold text-muted-foreground uppercase tracking-wider'
   const fieldError = (field: string) =>
     fieldErrors[field]?.length ? (
@@ -163,7 +163,7 @@ export function TransferForm({
           )}
 
           {activeAccounts.length < 2 && (
-            <p role="alert" className="text-sm font-semibold text-amber-700">
+            <p role="alert" className="text-sm font-semibold text-amber-700 dark:text-amber-300">
               Diperlukan minimal dua akun aktif dengan mata uang yang sama untuk transfer.
             </p>
           )}

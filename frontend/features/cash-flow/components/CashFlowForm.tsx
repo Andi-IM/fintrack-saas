@@ -200,7 +200,7 @@ export function CashFlowForm({
                 <select 
                   id="main_category"
                   {...register('main_category')}
-                  className="h-11 w-full rounded-lg border border-slate-200 bg-card px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600"
+                  className="h-11 w-full rounded-lg border border-slate-200 bg-card px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-ring"
                   aria-invalid={!!errors.main_category}
                   aria-describedby={errors.main_category ? 'main_category-error' : undefined}
                 >
@@ -293,7 +293,7 @@ export function CashFlowForm({
                       const account = accounts.find((item) => item.id === accountId)
                       if (account) setValue('payment_method', account.display_name)
                     }}
-                    className="h-11 w-full rounded-lg border border-slate-200 bg-card px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600"
+                    className="h-11 w-full rounded-lg border border-slate-200 bg-card px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-ring"
                   >
                     <option value="">Tanpa akun (legacy)</option>
                     {initialData?.account_id && !accounts.some((account) => account.id === initialData.account_id) && (
@@ -320,7 +320,7 @@ export function CashFlowForm({
               <select 
                 id="payment_method"
                 {...register('payment_method')}
-                className="h-11 w-full rounded-lg border border-slate-200 bg-card px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600"
+                className="h-11 w-full rounded-lg border border-slate-200 bg-card px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-ring"
               >
                 {initialData?.payment_method && !accounts.some((account) => account.display_name === initialData.payment_method) && (
                   <option value={initialData.payment_method}>{initialData.payment_method} (legacy)</option>
