@@ -113,4 +113,13 @@ describe('TransferForm', () => {
     expect(screen.getByRole('button', { name: /Hapus Transfer/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Simpan Transfer/ })).toBeInTheDocument()
   })
+
+  it('warns when fewer than two active accounts are available', () => {
+    render(<TransferForm accounts={[accounts[0]]} />)
+
+    const warning = screen.getByRole('alert')
+    expect(warning).toHaveTextContent(
+      'Diperlukan minimal dua akun aktif dengan mata uang yang sama untuk transfer.'
+    )
+  })
 })
