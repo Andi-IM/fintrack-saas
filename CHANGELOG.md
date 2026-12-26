@@ -1,3 +1,10 @@
+## [1.39.3](https://github.com/Andi-IM/fintrack-saas/compare/v1.39.2...v1.39.3) (2026-12-26)
+
+
+### Bug Fixes
+
+* **ui:** improve light/dark contrast and focus rings ([0072ac8](https://github.com/Andi-IM/fintrack-saas/commit/0072ac82a0a49686c16858254ba36b1d83894039)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
 ## [1.39.2](https://github.com/Andi-IM/fintrack-saas/compare/v1.39.1...v1.39.2) (2026-12-25)
 
 
