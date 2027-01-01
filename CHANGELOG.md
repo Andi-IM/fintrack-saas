@@ -1,3 +1,10 @@
+## [1.39.5](https://github.com/Andi-IM/fintrack-saas/compare/v1.39.4...v1.39.5) (2027-01-01)
+
+
+### Bug Fixes
+
+* use theme tokens for chart colors in dark mode ([f466a1e](https://github.com/Andi-IM/fintrack-saas/commit/f466a1e5df4f094aff376ad227313282c4e11ded))
+
 ## [1.39.5-rc.1](https://github.com/Andi-IM/fintrack-saas/compare/v1.39.4...v1.39.5-rc.1) (2027-01-01)
 
 
