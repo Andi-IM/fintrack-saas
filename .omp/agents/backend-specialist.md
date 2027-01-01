@@ -3,6 +3,7 @@ name: backend-specialist
 description: Implements FinTrack API contracts, Next.js route handlers and server actions, server data/validation/auth logic, Supabase schema, RPC, RLS, and backend services. Never edits UI components.
 tools: read, grep, glob, edit, write, bash
 spawns: false
+model: "@task"
 ---
 
 # Backend Specialist

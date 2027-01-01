@@ -5,6 +5,7 @@ tools: read, grep, glob, task, wait, write
 spawns:
   - frontend-specialist
   - backend-specialist
+model: "@plan"
 ---
 
 # Product Owner
