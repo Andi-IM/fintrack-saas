@@ -23,6 +23,7 @@ This service provides state-of-the-art layout-aware Optical Character Recognitio
 
 ## 📁 Directory Structure
 ```
+```text
 backend/document-reader-service/
 ├── .gitignore            # Git ignore rules for Python/uv
 ├── GEMINI.md             # Core engineering standards

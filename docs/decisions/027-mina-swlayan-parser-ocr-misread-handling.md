@@ -23,7 +23,7 @@ Since the parser's `identify()` method only checked for `mina swalayan` or `mina
 ### 2. Non-Standard Quantity Separators
 
 The receipt format uses horizontal spacing:
-```
+```text
 BANTENG LILIN B
 8.800
 2.PCS

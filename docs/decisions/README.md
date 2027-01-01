@@ -116,3 +116,5 @@ Setiap keputusan desain yang signifikan dan berpengaruh besar terhadap struktur 
 - [ADR-110](110-server-rendered-statement-analytics.md) - Server-rendered statement analytics
 - [ADR-111](111-dashboard-independent-suspense-sections.md) - Dashboard sections stream independently
 - [ADR-112](112-reject-tombstoned-direct-insert.md) - Reject direct inserts of tombstoned scan requests
+- [ADR-113](113-markdown-linting.md) - Repository Markdown Linting
+- [ADR-114](114-local-product-owner-and-specialists.md) - Project-Local Product Owner and Specialist Agents
