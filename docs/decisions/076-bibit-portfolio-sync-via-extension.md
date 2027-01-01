@@ -6,7 +6,6 @@ Accepted
 
 ## Context
 
-Users invest in mutual funds, stocks, and bonds via Bibit (https://app.bibit.id). While manual transaction entry is available in FinTrack, users requested automated capture of their Bibit portfolio through the browser extension.
 Users invest in mutual funds, stocks, and bonds via Bibit (<https://app.bibit.id>). While manual transaction entry is available in FinTrack, users requested automated capture of their Bibit portfolio through the browser extension.
 
 When a user browses `https://app.bibit.id`, the Bibit web client requests `https://api.bibit.id/portfolios?v=4` returning:

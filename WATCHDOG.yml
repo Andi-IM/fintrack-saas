@@ -1,0 +1,9 @@
+advisors:
+  - name: default
+    tools:
+      - read
+      - debug
+      - eval
+      - github
+      - glob
+      - grep

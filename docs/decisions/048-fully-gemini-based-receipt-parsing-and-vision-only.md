@@ -29,7 +29,6 @@ We will:
 
 ### Architecture
 
-```
 ```text
 lib/ocr/processor.ts                  # Registers extractors and parsers
   ├── lib/ocr/vision.ts               # Sole registered IExtractor (Google AI Vision)
