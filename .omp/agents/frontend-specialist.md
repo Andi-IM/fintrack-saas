@@ -3,6 +3,7 @@ name: frontend-specialist
 description: Implements FinTrack frontend presentation, components, hooks, and UI tests within the existing feature-based structure. Never edits API routes, server actions, or server data code.
 tools: read, grep, glob, edit, write, bash
 spawns: false
+model: "@task"
 ---
 
 # Frontend Specialist
