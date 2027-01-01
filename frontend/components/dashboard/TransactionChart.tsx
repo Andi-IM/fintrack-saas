@@ -141,11 +141,11 @@ export function TransactionChart({ transactions }: { transactions: DashboardCash
   }
 
   return (
-    <Card className="shadow-sm border-slate-200 rounded-xl bg-card">
-      <CardHeader className="border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 pt-4 px-6">
+    <Card className="shadow-sm border-border rounded-xl bg-card">
+      <CardHeader className="border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 pt-4 px-6">
         <div className="flex items-center gap-3 flex-wrap">
           <CardTitle as="h2" className="text-sm font-bold text-foreground">Financial Overview</CardTitle>
-          <div className="flex items-center bg-slate-100 dark:bg-muted p-0.5 rounded-lg border border-slate-200 text-xs">
+          <div className="flex items-center bg-muted p-0.5 rounded-lg border border-border text-xs">
             <button
               onClick={() => setChartView('balance')}
               className={cn(
@@ -169,7 +169,7 @@ export function TransactionChart({ transactions }: { transactions: DashboardCash
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1 bg-slate-100 dark:bg-muted p-1 rounded-lg border border-slate-200 justify-end">
+        <div className="flex flex-wrap items-center gap-1 bg-muted p-1 rounded-lg border border-border justify-end">
           {['TODAY', '1W', 'MTD', '1M', '3M', 'YTD', '1Y'].map(r => (
             <button 
               key={r} 
@@ -184,7 +184,7 @@ export function TransactionChart({ transactions }: { transactions: DashboardCash
 
       {/* Safety zone indicator pill */}
       {chartView === 'balance' && chartData.length > 0 && (
-        <div className="px-6 pt-3 flex items-center justify-between text-[11px] text-muted-foreground border-b border-slate-50 pb-2">
+        <div className="px-6 pt-3 flex items-center justify-between text-[11px] text-muted-foreground border-b border-border pb-2">
           <div className="flex items-center gap-4 flex-wrap">
             <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-medium">
               <span className="w-2.5 h-0.5 bg-emerald-500 rounded inline-block" />
@@ -218,11 +218,13 @@ export function TransactionChart({ transactions }: { transactions: DashboardCash
                   <stop offset="95%" stopColor="#f43f5e" stopOpacity={0}/>
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-              <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{fontSize: 12, fill: '#64748b'}} dy={10} />
-              <YAxis axisLine={false} tickLine={false} tick={{fontSize: 12, fill: '#64748b'}} width={85} tickFormatter={(val) => formatCurrency(val).replace(",00", "")} />
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
+              <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{fontSize: 12, fill: 'var(--muted-foreground)'}} dy={10} />
+              <YAxis axisLine={false} tickLine={false} tick={{fontSize: 12, fill: 'var(--muted-foreground)'}} width={85} tickFormatter={(val) => formatCurrency(val).replace(",00", "")} />
               <Tooltip 
-                contentStyle={{ borderRadius: '8px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+                contentStyle={{ borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--popover)', color: 'var(--popover-foreground)', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+                labelStyle={{ color: 'var(--popover-foreground)' }}
+                itemStyle={{ color: 'var(--popover-foreground)' }}
                 formatter={(value: unknown, name?: unknown) => {
                   if (value === undefined || value === null) return ''
                   const label = name === 'balance' ? 'Saldo Berjalan' : name === 'income' ? 'Pemasukan' : 'Pengeluaran'
@@ -270,7 +272,7 @@ export function TransactionChart({ transactions }: { transactions: DashboardCash
           </figure>
         ) : (
           <div className="h-80 flex flex-col items-center justify-center text-muted-foreground p-8 text-center space-y-4">
-            <div className="bg-slate-100 dark:bg-muted p-4 rounded-full">
+            <div className="bg-muted p-4 rounded-full">
               <TrendingUp className="w-8 h-8 text-muted-foreground" />
             </div>
             <div>

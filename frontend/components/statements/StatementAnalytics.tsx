@@ -59,7 +59,7 @@ function OverviewCards({ data }: { data: StatementAnalyticsData }) {
         </CardContent>
       </Card>
 
-      <Card className="shadow-sm border border-slate-200 rounded-xl bg-card hover:border-emerald-200 transition-colors">
+      <Card className="shadow-sm border border-border rounded-xl bg-card hover:border-emerald-200 transition-colors">
         <CardContent className="p-5">
           <p className="font-semibold flex items-center text-muted-foreground text-xs tracking-wider uppercase mb-1">
             <TrendingUp className="w-4 h-4 mr-2 text-emerald-500" />
@@ -74,7 +74,7 @@ function OverviewCards({ data }: { data: StatementAnalyticsData }) {
         </CardContent>
       </Card>
 
-      <Card className="shadow-sm border border-slate-200 rounded-xl bg-card hover:border-rose-200 transition-colors">
+      <Card className="shadow-sm border border-border rounded-xl bg-card hover:border-rose-200 transition-colors">
         <CardContent className="p-5">
           <p className="font-semibold flex items-center text-muted-foreground text-xs tracking-wider uppercase mb-1">
             <TrendingDown className="w-4 h-4 mr-2 text-rose-500" />
@@ -207,7 +207,7 @@ function BalanceChart({ data }: { data: StatementAnalyticsData }) {
       day: '2-digit', month: 'long', year: 'numeric',
     })
     return (
-      <div className="bg-card rounded-lg border border-slate-200 shadow-lg p-3 text-xs max-w-65">
+      <div className="bg-popover text-popover-foreground rounded-lg border border-border shadow-lg p-3 text-xs max-w-65">
         <p className="font-bold text-foreground mb-2">{dateStr}</p>
         {payload.filter(p => p.value != null && visibleBanks.has(p.name)).map(p => {
           const txs = txLookup.get(`${label}|${p.name}`)
@@ -270,7 +270,7 @@ function BalanceChart({ data }: { data: StatementAnalyticsData }) {
             <Landmark className="w-4 h-4 text-primary" aria-hidden="true" />
             Balance History
           </h2>
-          <div className="flex flex-wrap items-center gap-1 bg-slate-100 dark:bg-muted p-1 rounded-lg border border-slate-200">
+          <div className="flex flex-wrap items-center gap-1 bg-muted p-1 rounded-lg border border-border">
             {RANGE_OPTIONS.map(r => (
               <button
                 key={r}
@@ -291,12 +291,12 @@ function BalanceChart({ data }: { data: StatementAnalyticsData }) {
         <div className="h-75" role="img" aria-label={balanceSummary}>
           <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
             <LineChart data={chartData} margin={{ top: 10, right: 20, left: 20, bottom: 20 }}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
               <XAxis
                 dataKey="date"
                 axisLine={false}
                 tickLine={false}
-                tick={{ fontSize: 10, fill: '#64748b' }}
+                tick={{ fontSize: 10, fill: 'var(--muted-foreground)' }}
                 tickFormatter={(val: string) => {
                   const d = new Date(val)
                   return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' })
@@ -305,13 +305,14 @@ function BalanceChart({ data }: { data: StatementAnalyticsData }) {
               <YAxis
                 axisLine={false}
                 tickLine={false}
-                tick={{ fontSize: 11, fill: '#64748b' }}
+                tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
                 tickFormatter={(val: number) => formatCurrency(val)}
               />
               <Tooltip content={renderTooltip} />
               <Legend
                 onClick={handleLegendClick}
                 wrapperStyle={{ fontSize: '11px', cursor: 'pointer', paddingTop: '8px' }}
+                formatter={(value) => <span className="text-foreground">{String(value)}</span>}
               />
               {banks.map(bank => (
                 <Line
@@ -377,7 +378,7 @@ function TotalSaldoChart({ data }: { data: StatementAnalyticsData }) {
             <Wallet className="w-4 h-4 text-primary" aria-hidden="true" />
             Total Saldo
           </h2>
-          <div className="flex flex-wrap items-center gap-1 bg-slate-100 dark:bg-muted p-1 rounded-lg border border-slate-200">
+          <div className="flex flex-wrap items-center gap-1 bg-muted p-1 rounded-lg border border-border">
             {RANGE_OPTIONS.map(r => (
               <button
                 key={r}
@@ -404,12 +405,12 @@ function TotalSaldoChart({ data }: { data: StatementAnalyticsData }) {
                   <stop offset="95%" stopColor="#6366f1" stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
               <XAxis
                 dataKey="date"
                 axisLine={false}
                 tickLine={false}
-                tick={{ fontSize: 10, fill: '#64748b' }}
+                tick={{ fontSize: 10, fill: 'var(--muted-foreground)' }}
                 tickFormatter={(val: string) => {
                   const d = new Date(val)
                   return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' })
@@ -418,15 +419,19 @@ function TotalSaldoChart({ data }: { data: StatementAnalyticsData }) {
               <YAxis
                 axisLine={false}
                 tickLine={false}
-                tick={{ fontSize: 11, fill: '#64748b' }}
+                tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
                 tickFormatter={(val: number) => formatCurrency(val)}
               />
               <Tooltip
                 contentStyle={{
                   borderRadius: '8px',
-                  border: '1px solid #e2e8f0',
+                  border: '1px solid var(--border)',
+                  background: 'var(--popover)',
+                  color: 'var(--popover-foreground)',
                   boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)',
                 }}
+                labelStyle={{ color: 'var(--popover-foreground)' }}
+                itemStyle={{ color: 'var(--popover-foreground)' }}
                 labelFormatter={(label) => {
                   const d = new Date(label as string)
                   return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' })
@@ -463,7 +468,7 @@ function BankSummaryGrid({ data }: { data: StatementAnalyticsData }) {
       {data.bankSummaries.map(bank => (
         <Card
           key={bank.accountId ?? bank.bankName}
-          className="shadow-sm border-slate-200 rounded-xl bg-card hover:shadow-md transition-shadow"
+          className="shadow-sm border-border rounded-xl bg-card hover:shadow-md transition-shadow"
         >
           <CardContent className="p-4">
             <div className="flex items-center gap-2 mb-3">
@@ -486,7 +491,7 @@ function BankSummaryGrid({ data }: { data: StatementAnalyticsData }) {
             <p className="text-lg font-bold text-foreground font-mono">
               {formatCurrency(bank.latestBalance)}
             </p>
-            <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-100">
+            <div className="flex items-center justify-between mt-2 pt-2 border-t border-border">
               <span className="text-[10px] text-muted-foreground font-medium">
                 {bank.statementsCount} statement{bank.statementsCount !== 1 ? 's' : ''}
               </span>
