@@ -14,7 +14,7 @@ ADR-076 and ADR-077 established the browser extension that captures the Bibit po
 
 Browsers enforce the CORS protocol for such calls. With a `Content-Type: application/json` body, the browser first sends a preflight `OPTIONS` request. The shipped endpoint had no `OPTIONS` handler and returned no `Access-Control-Allow-*` headers, so every sync attempt failed in the browser with:
 
-```
+```text
 Access to fetch at 'https://fintrek.web.id/api/investments/sync/bibit'
 from origin 'https://app.bibit.id' has been blocked by CORS policy:
 Response to preflight request doesn't pass access control check:

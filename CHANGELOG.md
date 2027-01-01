@@ -1,3 +1,10 @@
+## [1.39.4-rc.1](https://github.com/Andi-IM/fintrack-saas/compare/v1.39.3...v1.39.4-rc.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **dashboard:** end balance zone shading exactly at the Rp0 line ([6b3f20f](https://github.com/Andi-IM/fintrack-saas/commit/6b3f20f3e253d69b25d14e56a154e7bc8edbe986))
+
 ## [1.39.3](https://github.com/Andi-IM/fintrack-saas/compare/v1.39.2...v1.39.3) (2026-12-26)
 
 
@@ -12,6 +19,13 @@
 
 * reset scan request session after tombstoned save ([5d73609](https://github.com/Andi-IM/fintrack-saas/commit/5d73609ce9d5e6f439de03e857d709f1ace85ce0))
 * **scan:** reject direct insert of tombstoned scan requests ([af30ae5](https://github.com/Andi-IM/fintrack-saas/commit/af30ae5c4ae5a313252fd215ebcffa13665be244))
+
+## [1.39.2-rc.2](https://github.com/Andi-IM/fintrack-saas/compare/v1.39.2-rc.1...v1.39.2-rc.2) (2027-01-01)
+
+
+### Bug Fixes
+
+* **dashboard:** end balance zone shading exactly at the Rp0 line ([6b3f20f](https://github.com/Andi-IM/fintrack-saas/commit/6b3f20f3e253d69b25d14e56a154e7bc8edbe986))
 
 ## [1.39.2-rc.1](https://github.com/Andi-IM/fintrack-saas/compare/v1.39.1...v1.39.2-rc.1) (2026-12-25)
 

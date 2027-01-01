@@ -57,6 +57,27 @@ The platform follows a feature-based architecture pattern:
    ```
 4. Access the application at `http://localhost:3000`.
 
+## Markdown linting
+
+From the repository root, install dependencies and check Markdown files:
+
+```bash
+npm ci
+npm run lint:md
+```
+
+Use `npm run lint:md:fix` to apply automatic fixes. Node.js 22 or newer is required.
+
+## Local Product Owner and Specialists
+
+For feature requests written in user or business language, use the project-local `product-owner` through named-agent task dispatch when available. It translates the request and returns `NEEDS_CLARIFICATION` with questions only when material ambiguity blocks implementation; otherwise it proceeds with explicit harmless assumptions. It coordinates specialists after the main agent gets answers when clarification is needed. Use `frontend-specialist` for presentation under `frontend/app/**`, UI, components, and hooks, excluding all Route Handler files (`route.ts` and `route.js`). Use `backend-specialist` for all such handlers anywhere under `frontend/app/**`, including `frontend/app/api/**` and auth callbacks outside `app/api`, plus Server Actions, server data/validation/auth modules, `supabase/**`, `backend/**`, and `mcp-server/**`. Keep ownership non-overlapping and contract-first.
+
+Example Indonesian request:
+
+> Gunakan subagent product-owner untuk merencanakan fitur impor transaksi dari CSV.
+
+If vibe mode is active, run `/vibe` to leave it before requesting a named local agent. `/agents` lists available definitions; it is not a `/product-owner` slash command. Vibe mode supports only its bundled workers, and local agent discovery refreshes when a task is dispatched.
+
 ## Documentation & Decisions
 
 We maintain a strict record of architectural decisions using Architecture Decision Records (ADRs). You can explore the project's history, design choices, and technical evolution in the [docs/decisions](docs/decisions) directory.

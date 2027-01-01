@@ -22,7 +22,7 @@ Apply the same Strategy Pattern abstraction used for bank statements to receipt 
 
 ### Architecture
 
-```
+```text
 lib/ocr/receipt-parser.ts              # Thin delegator (IParser), ~30 lines
   ├── lib/ocr/receipts/atm-parser.ts       # IReceiptParser — ATM receipts
   └── lib/ocr/receipts/shopping-parser.ts  # IReceiptParser — Shopping receipts (fallback)

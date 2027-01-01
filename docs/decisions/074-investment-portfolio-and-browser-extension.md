@@ -155,13 +155,14 @@ All tables: `user_id = auth.uid()` for SELECT/INSERT/UPDATE/DELETE. Enable RLS o
 ### 7. Net Worth Redefinition
 
 Update `getStatementAnalytics()` (ADR-019) and dashboard overview to include investment portfolio value:
-```
+```text
 Total Net Worth = Sum(Bank closing_balances) + Investment Portfolio Total Value
 ```
 
 ### 8. Testing
 
 - Unit tests for calculation helpers: `calculateXIRR()`, `calculateTWR()`, `calculateAvgBuyPrice()`
+
 - Integration tests for server actions with fake Supabase
 - E2E tests for CRUD flows (Playwright)
 - Extension tests: popup rendering, auth flow, API fetch (Vitest + webextension-polyfill mock)

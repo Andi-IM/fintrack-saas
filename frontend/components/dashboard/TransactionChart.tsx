@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useSyncExternalStore } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from "recharts"
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, usePlotArea, useYAxisScale, type RechartsFill, type RechartsFillDefinitionProps } from "recharts"
 import { TrendingUp, ShieldCheck, Activity } from "lucide-react"
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useQueryState } from 'nuqs'
@@ -12,6 +12,49 @@ import Link from 'next/link'
 import { formatCurrency } from '@/lib/utils/transaction'
 import { summarizeEntries } from '@/lib/utils/dashboard-summary'
 import { ChartDataTable, type ChartDataRow } from '@/components/charts/ChartDataTable'
+
+const BALANCE_POSITIVE = '#6366f1'
+const BALANCE_NEGATIVE = '#f43f5e'
+
+// Painted in chart pixels so the sign split lands on the real y=0 axis line
+// instead of the Area's data bounding box, which faded the fill out near zero.
+function BalanceFill({ id }: RechartsFillDefinitionProps) {
+  const yScale = useYAxisScale()
+  const plotArea = usePlotArea()
+  const zeroY = yScale?.(0)
+
+  if (!plotArea || plotArea.height <= 0 || typeof zeroY !== 'number' || !Number.isFinite(zeroY)) {
+    return (
+      <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor={BALANCE_POSITIVE} stopOpacity={0.35} />
+        <stop offset="1" stopColor={BALANCE_POSITIVE} stopOpacity={0.16} />
+      </linearGradient>
+    )
+  }
+
+  const top = plotArea.y
+  const bottom = plotArea.y + plotArea.height
+  const zeroOffset = Math.min(1, Math.max(0, (zeroY - top) / plotArea.height))
+
+  return (
+    <linearGradient id={id} gradientUnits="userSpaceOnUse" x1={plotArea.x} y1={top} x2={plotArea.x} y2={bottom}>
+      {zeroOffset > 0 && (
+        <>
+          <stop offset={0} stopColor={BALANCE_POSITIVE} stopOpacity={0.35} />
+          <stop offset={zeroOffset} stopColor={BALANCE_POSITIVE} stopOpacity={0.16} />
+        </>
+      )}
+      {zeroOffset < 1 && (
+        <>
+          <stop offset={zeroOffset} stopColor={BALANCE_NEGATIVE} stopOpacity={0.16} />
+          <stop offset={1} stopColor={BALANCE_NEGATIVE} stopOpacity={0.32} />
+        </>
+      )}
+    </linearGradient>
+  )
+}
+
+const balanceFill: RechartsFill = { color: BALANCE_POSITIVE, definition: BalanceFill }
 
 export function TransactionChart({ transactions }: { transactions: DashboardCashFlowEntry[] }) {
   const router = useRouter()
@@ -166,10 +209,6 @@ export function TransactionChart({ transactions }: { transactions: DashboardCash
           <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
             <AreaChart data={chartData} margin={{ top: 15, right: 25, left: 15, bottom: 0 }} onClick={handleChartClick} style={{ cursor: 'pointer' }}>
               <defs>
-                <linearGradient id="colorBalance" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#6366f1" stopOpacity={0.35}/>
-                  <stop offset="95%" stopColor="#6366f1" stopOpacity={0.02}/>
-                </linearGradient>
                 <linearGradient id="colorIncome" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="#10b981" stopOpacity={0.3}/>
                   <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
@@ -211,10 +250,11 @@ export function TransactionChart({ transactions }: { transactions: DashboardCash
                     type="monotone" 
                     dataKey="balance" 
                     name="balance" 
+                    baseValue={0}
                     stroke="#6366f1" 
                     strokeWidth={2.5} 
                     fillOpacity={1} 
-                    fill="url(#colorBalance)" 
+                    fill={balanceFill} 
                   />
                 </>
               ) : (

@@ -16,7 +16,7 @@ Adopt the **Strategy Pattern with a Registry** to decouple OCR extraction, docum
 
 ### Architecture
 
-```
+```text
 lib/actions/ocr.ts                     # Thin server action, delegates to DocumentProcessor
   └── lib/ocr/processor.ts             # Registry: registers extractors & parsers
         ├── lib/ocr/vision.ts          # IExtractor — Google Cloud Vision (images)

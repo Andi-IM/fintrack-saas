@@ -17,7 +17,7 @@ You are working on a project that utilizes Architectural Decision Records (ADRs)
      - `## Consequences` (Positive impacts, trade-offs, risks, and implications)
      - `## Related Notes` (Optional, links to related files or components)
 
-# Semantic Release & Commit Rules
+## Semantic Release & Commit Rules
 
 To support automated versioning and releases, you MUST follow these standards for all commits and pull requests:
 
@@ -31,7 +31,13 @@ To support automated versioning and releases, you MUST follow these standards fo
    - `test: ...` for adding/updating tests (does not trigger a release).
    - `chore: ...` for package/build changes (does not trigger a release).
    - Use `BREAKING CHANGE:` or `!` after the type/scope for breaking changes (triggers a major version bump).
+
+
 2. **Release Workflows**:
    - Pushes to the `dev` branch trigger automatic Semantic Pre-releases (`rc` prerelease versions).
    - Pushes/merges to the `main` branch trigger production releases (stable versions).
    - The release workflow generates release tags, updates `CHANGELOG.md`, updates versioning files, and publishes release info to GitHub.
+
+## Local Product Owner and Specialists
+
+For feature requests phrased in user or business language, when named-agent task dispatch is available, delegate clarification and coordination to the project-local `product-owner`. It should return `NEEDS_CLARIFICATION` with questions only when material ambiguity blocks implementation; otherwise proceed with explicit harmless assumptions. Ask the user when clarification is returned, then resume the same agent with the answers. Route presentation under `frontend/app/**`, UI, components, and hooks to `frontend-specialist`, excluding all Route Handler files (`route.ts` and `route.js`, including `frontend/app/api/**` and `frontend/app/auth/callback/route.ts`). Route all such handlers, Server Actions, server data/validation/auth modules, `supabase/**`, `backend/**`, and `mcp-server/**` to `backend-specialist`. Keep ownership non-overlapping and contract-first. Do not use this routing for every trivial maintenance request. In vibe mode, obey director tool limitations; do not invent or fake agent names.

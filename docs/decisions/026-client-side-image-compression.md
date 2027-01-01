@@ -20,7 +20,7 @@ Adopt a **hybrid approach**: client-side compression via Canvas API as the prima
 
 ### Architecture
 
-```
+```text
 Browser (compression layer)
   onDrop handler
     → compressImageIfNeeded(file)     # Canvas API, JPEG quality loop
