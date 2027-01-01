@@ -1,3 +1,18 @@
+## [1.39.3](https://github.com/Andi-IM/fintrack-saas/compare/v1.39.2...v1.39.3) (2026-12-26)
+
+
+### Bug Fixes
+
+* **ui:** improve light/dark contrast and focus rings ([0072ac8](https://github.com/Andi-IM/fintrack-saas/commit/0072ac82a0a49686c16858254ba36b1d83894039)), closes [#92](https://github.com/Andi-IM/fintrack-saas/issues/92)
+
+## [1.39.2](https://github.com/Andi-IM/fintrack-saas/compare/v1.39.1...v1.39.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* reset scan request session after tombstoned save ([5d73609](https://github.com/Andi-IM/fintrack-saas/commit/5d73609ce9d5e6f439de03e857d709f1ace85ce0))
+* **scan:** reject direct insert of tombstoned scan requests ([af30ae5](https://github.com/Andi-IM/fintrack-saas/commit/af30ae5c4ae5a313252fd215ebcffa13665be244))
+
 ## [1.39.2-rc.2](https://github.com/Andi-IM/fintrack-saas/compare/v1.39.2-rc.1...v1.39.2-rc.2) (2027-01-01)
 
 

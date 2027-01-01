@@ -289,7 +289,7 @@ function AccountForm({ initialData, onDone }: { initialData?: Account; onDone: (
   }
 
   const selectClass =
-    'h-11 w-full rounded-lg border border-slate-200 bg-card px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600'
+    'h-11 w-full rounded-lg border border-slate-200 bg-card px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-ring'
   const labelClass = 'text-xs font-bold text-muted-foreground uppercase tracking-wider'
 
   return (

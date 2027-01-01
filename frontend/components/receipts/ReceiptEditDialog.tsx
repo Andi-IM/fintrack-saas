@@ -289,7 +289,7 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
                 <select
                   id="type"
                   {...register('type')}
-                  className="w-full h-11 px-3 rounded-lg border border-border text-sm bg-card text-card-foreground focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-500"
+                  className="w-full h-11 px-3 rounded-lg border border-border text-sm bg-card text-card-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-ring"
                 >
                   <option value="shopping">Belanja (Shopping)</option>
                   <option value="atm">Struk ATM</option>
@@ -566,7 +566,7 @@ export function ReceiptEditDialog({ receipt, open, onOpenChange, onSuccess }: Re
                   <select
                     id="transactionType"
                     {...register('transactionType')}
-                    className="w-full h-11 px-3 rounded-lg border border-border text-sm bg-card text-card-foreground focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-500"
+                    className="w-full h-11 px-3 rounded-lg border border-border text-sm bg-card text-card-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-ring"
                   >
                     <option value="">Pilih Jenis Transaksi</option>
                     <option value="withdrawal">Tarik Tunai</option>
