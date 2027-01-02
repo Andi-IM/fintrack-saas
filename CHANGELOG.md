@@ -1,3 +1,10 @@
+# [1.40.0-rc.3](https://github.com/Andi-IM/fintrack-saas/compare/v1.40.0-rc.2...v1.40.0-rc.3) (2027-01-02)
+
+
+### Bug Fixes
+
+* address CodeRabbit findings on GoPay import ([0880d96](https://github.com/Andi-IM/fintrack-saas/commit/0880d96b32b46492e38be34333efb274609ae7ec))
+
 # [1.40.0-rc.2](https://github.com/Andi-IM/fintrack-saas/compare/v1.40.0-rc.1...v1.40.0-rc.2) (2027-01-02)
 
 
