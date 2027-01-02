@@ -158,7 +158,7 @@ export function ImportRecordDetail({ record, accounts, onUpdated }: ImportRecord
   }
 
   const handleAttach = async () => {
-    if (!attachFile) return
+    if (!attachFile || saving) return
     const validation = validateEvidenceFile(attachFile)
     if (validation) {
       setAttachError(validation)
@@ -323,7 +323,7 @@ export function ImportRecordDetail({ record, accounts, onUpdated }: ImportRecord
                     id="attach-evidence"
                     type="file"
                     accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
-                    disabled={attaching}
+                    disabled={attaching || saving}
                     onChange={(event) => {
                       setAttachFile(event.target.files?.[0] ?? null)
                       setAttachError(null)
@@ -333,7 +333,7 @@ export function ImportRecordDetail({ record, accounts, onUpdated }: ImportRecord
                   <Button
                     type="button"
                     size="sm"
-                    disabled={!attachFile || attaching}
+                    disabled={!attachFile || attaching || saving}
                     onClick={handleAttach}
                   >
                     {attaching ? (

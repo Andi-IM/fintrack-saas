@@ -480,6 +480,30 @@ function extensionForMime(mime: 'image/png' | 'image/jpeg' | 'image/webp'): stri
   return 'webp'
 }
 
+// Probing a mapping's value shows whether a record reads that key, even when
+// the saved value is a cleared topup_source that plans the same as an absent one.
+const MAPPING_PROBE_ACCOUNT_ID = '00000000-0000-4000-8000-000000000000'
+const MAPPING_PROBE_CATEGORY = '__wallet_import_probe__'
+
+function probeMapping(mapping: Mapping): Mapping {
+  if (mapping.kind === 'merchant_category') {
+    const probe = (value: string | null | undefined) =>
+      value === MAPPING_PROBE_CATEGORY ? `${MAPPING_PROBE_CATEGORY}_` : MAPPING_PROBE_CATEGORY
+    return {
+      ...mapping,
+      mainCategory: probe(mapping.mainCategory),
+      subCategory: probe(mapping.subCategory),
+    }
+  }
+  return {
+    ...mapping,
+    accountId:
+      mapping.accountId === MAPPING_PROBE_ACCOUNT_ID
+        ? `${MAPPING_PROBE_ACCOUNT_ID}_`
+        : MAPPING_PROBE_ACCOUNT_ID,
+  }
+}
+
 function classificationPlanKey(classification: ClassifyResult): string {
   return stableStringify({
     status: classification.status,
@@ -1337,14 +1361,24 @@ export async function changeWalletMapping(
     const existingUnit = units.find((unit) => unit.unitCode === 'GOPAY_COIN') ?? null
     const result: ChangeWalletMappingResult = { affected: 0, updated: 0, failed: [] }
 
-    // A record depends on this change if the old mappings, or the new ones without
-    // the incoming keys, plan it differently. The latter still finds the record when
-    // the same change is re-run after its mapping has already been saved.
+    // A record depends on this change when the old mappings or the new ones
+    // without the incoming keys plan it differently, when a value probe shows it
+    // reads an incoming key, or when it is an unlinked needs_review record whose
+    // stored reasons may be stale. The probe still finds records after the key
+    // was saved as a cleared topup_source, which plans the same as an absent one.
     const incomingKeys = new Set(incomingMappings.map((mapping) => `${mapping.kind}:${mapping.key}`))
     const otherMappings = newMappings.filter(
       (mapping) => !incomingKeys.has(`${mapping.kind}:${mapping.key}`)
     )
+    const probes = incomingMappings.map((incomingMapping) =>
+      newMappings.map((mapping) =>
+        mapping.kind === incomingMapping.kind && mapping.key === incomingMapping.key
+          ? probeMapping(mapping)
+          : mapping
+      )
+    )
     const candidates = records.flatMap((record) => {
+      const recordLinks = links.filter((link) => link.recordId === record.id)
       const classify = (mappings: Mapping[]) =>
         classifyGopayRow(record.raw, {
           mappings,
@@ -1353,12 +1387,16 @@ export async function changeWalletMapping(
         })
       const after = classify(newMappings)
       const afterKey = classificationPlanKey(after)
+      // Unlinked needs_review rows only hold derived review reasons, and
+      // postedStateDiffers skips the ones whose reasons are already current.
       const depends =
+        (record.status === 'needs_review' && recordLinks.length === 0) ||
         classificationPlanKey(classify(oldMappings)) !== afterKey ||
-        classificationPlanKey(classify(otherMappings)) !== afterKey
-      return depends
-        ? [{ record, after, recordLinks: links.filter((link) => link.recordId === record.id) }]
-        : []
+        classificationPlanKey(classify(otherMappings)) !== afterKey ||
+        probes.some(
+          (probedMappings) => classificationPlanKey(classify(probedMappings)) !== afterKey
+        )
+      return depends ? [{ record, after, recordLinks }] : []
     })
     const postedRows = await loadLinkedCashFlows(candidates.flatMap((item) => item.recordLinks))
     // Saved before applying so later edits use the new mappings; records that fail

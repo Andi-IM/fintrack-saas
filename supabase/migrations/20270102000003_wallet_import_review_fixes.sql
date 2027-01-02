@@ -920,6 +920,11 @@ BEGIN
         FROM public.cash_flow cf
         WHERE cf.id = v_target_cf_id AND cf.user_id = p_user_id
         FOR UPDATE;
+        IF NOT FOUND OR NOT private.wallet_import_leg_matches(
+          v_cf, v_account_id, v_direction, (v_plan_leg->>'amount')::numeric, v_leg_date
+        ) THEN
+          RAISE EXCEPTION 'wallet_import_link_invalid' USING ERRCODE = 'P0001';
+        END IF;
         v_prior := jsonb_build_object(
           'main_category', v_cf.main_category,
           'sub_category', v_cf.sub_category,
@@ -1040,6 +1045,7 @@ SET search_path = ''
 AS $$
 DECLARE
   v_match_count INTEGER;
+  v_replacement_count INTEGER;
   v_link public.wallet_import_links%ROWTYPE;
   v_old public.cash_flow%ROWTYPE;
 BEGIN
@@ -1086,6 +1092,24 @@ BEGIN
   FROM public.cash_flow cf
   WHERE cf.id = v_link.cash_flow_id
   FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN NULL;
+  END IF;
+
+  SELECT count(*)
+    INTO v_replacement_count
+  FROM public.cash_flow cf
+  WHERE cf.source_item_id IS NOT NULL
+    AND cf.user_id = NEW.user_id
+    AND cf.account_id IS NOT DISTINCT FROM v_old.account_id
+    AND cf.income IS NOT DISTINCT FROM v_old.income
+    AND cf.expense IS NOT DISTINCT FROM v_old.expense
+    AND (cf.date AT TIME ZONE 'Asia/Jakarta')::date
+        = (v_old.date AT TIME ZONE 'Asia/Jakarta')::date;
+
+  IF v_replacement_count <> 1 THEN
+    RETURN NULL;
+  END IF;
 
   UPDATE public.wallet_import_links
   SET cash_flow_id = NEW.id,

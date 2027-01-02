@@ -1002,6 +1002,38 @@ describe('wallet import server actions', () => {
     expect(importedFlipRows()).toHaveLength(2)
   })
 
+  it('reprocesses a failed topup source removal into a one-sided record on re-run', async () => {
+    const repo = new FakeWalletImportRepository()
+    setWalletImportRepository(repo)
+    const mapping = { kind: 'topup_source', key: 'Flip', accountId: TEST_ACCOUNT_IDS.flip } as const
+    await saveWalletMappings([...testMappings(), mapping])
+    const topup = rawRows.find((row) => row.title === 'GoPay Top Up')!
+    const committed = await commitWalletImportRecord(
+      makeCommitForm(topup, { viaSource: 'Flip' })
+    )
+    if (!committed.success) throw new Error(committed.error)
+    expect(db().cashFlows).toHaveLength(2)
+
+    const removal = { mapping: { ...mapping, accountId: null } }
+    vi.spyOn(repo, 'postRecord').mockRejectedValueOnce(new Error('temporary failure'))
+    const failed = await changeWalletMapping(removal)
+    if (!failed.success) throw new Error(failed.error)
+    expect(failed.data).toMatchObject({
+      affected: 1,
+      updated: 0,
+      failed: [{ recordId: committed.data.recordId }],
+    })
+    expect(db().cashFlows).toHaveLength(2)
+
+    const retried = await changeWalletMapping(removal)
+    if (!retried.success) throw new Error(retried.error)
+    expect(retried.data).toMatchObject({ affected: 1, updated: 1, failed: [] })
+    expect(db().cashFlows).toEqual([
+      expect.objectContaining({ account_id: TEST_ACCOUNT_IDS.gopay, income: 10_000 }),
+    ])
+    expect(db().walletImportRecords[0]).toMatchObject({ status: 'posted', revision: 2 })
+  })
+
   it('stores opening-balance-unset in metadata and maps the import transfer guard', async () => {
     const created = await insertAccount({
       type: 'cash',

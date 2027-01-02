@@ -601,6 +601,9 @@ export class FakeWalletImportRepository implements WalletImportRepository {
       ) {
         throw rpcError('transfer legs must use two different accounts', '23514')
       }
+      if (transferOut.amount !== transferIn.amount) {
+        throw rpcError('transfer legs must use the same amount', '23514')
+      }
     }
 
     const groupId =
