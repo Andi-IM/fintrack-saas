@@ -8,13 +8,19 @@ output:
   properties:
     summary:
       type: string
-    docs_changed:
+    artifacts:
+      elements:
+        type: string
+    verification:
       elements:
         type: string
     open_questions:
       elements:
         type: string
   optionalProperties:
+    docs_changed:
+      elements:
+        type: string
     pr_draft:
       properties:
         title:
