@@ -1,3 +1,10 @@
+## [1.40.2-rc.1](https://github.com/Andi-IM/fintrack-saas/compare/v1.40.1...v1.40.2-rc.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* stop transaction table from scrolling sideways ([4999723](https://github.com/Andi-IM/fintrack-saas/commit/4999723313c1c12e78075a867fb4923338050480))
+
 ## [1.40.1](https://github.com/Andi-IM/fintrack-saas/compare/v1.40.0...v1.40.1) (2027-01-02)
 
 
