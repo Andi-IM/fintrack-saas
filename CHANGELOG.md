@@ -1,3 +1,10 @@
+## [1.39.6-rc.1](https://github.com/Andi-IM/fintrack-saas/compare/v1.39.5...v1.39.6-rc.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* **docs:** address CodeRabbit minor findings from [#151](https://github.com/Andi-IM/fintrack-saas/issues/151) ([8f9d076](https://github.com/Andi-IM/fintrack-saas/commit/8f9d0765aeb585588fd11460c95c587b42a36457)), closes [#2](https://github.com/Andi-IM/fintrack-saas/issues/2)
+
 ## [1.39.5](https://github.com/Andi-IM/fintrack-saas/compare/v1.39.4...v1.39.5) (2027-01-01)
 
 
