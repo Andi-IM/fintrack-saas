@@ -416,7 +416,7 @@ describe('wallet import server actions', () => {
     expect(ledger.data.items[0].evidencePath).toBe(`${USER_ID}/gopay/${PNG_SHA}.png`)
   })
 
-  it('cleans up an uploaded object after a rolled-back RPC error and keeps it on unknown outcome', async () => {
+  it('keeps the uploaded object after a rolled-back RPC error and on unknown outcome', async () => {
     await saveWalletMappings(testMappings())
     const repo = new FakeWalletImportRepository()
     setWalletImportRepository(repo)
@@ -428,13 +428,52 @@ describe('wallet import server actions', () => {
     const failed = await commitWalletImportRecord(makeCommitForm(raw73))
     expect(failed.success).toBe(false)
     if (!failed.success) expect(failed.error).toBe('wallet_import_link_invalid')
-    expect(db().walletEvidenceObjects).toEqual({})
+    expect(Object.keys(db().walletEvidenceObjects)).toEqual([`${USER_ID}/gopay/${PNG_SHA}.png`])
 
     postSpy.mockRejectedValueOnce(new Error('network down'))
     const unknown = await commitWalletImportRecord(makeCommitForm(raw73))
     expect(unknown.success).toBe(false)
     if (!unknown.success) expect(unknown.unknownOutcome).toBe(true)
     expect(Object.keys(db().walletEvidenceObjects)).toHaveLength(1)
+  })
+
+  it('keeps the shared object when one of two concurrent commits of a file rolls back', async () => {
+    await saveWalletMappings(testMappings())
+    const repo = new FakeWalletImportRepository()
+    setWalletImportRepository(repo)
+    const raw73 = rawByNo.get(73)!
+    const aAtPost = Promise.withResolvers<void>()
+    const bAtPost = Promise.withResolvers<void>()
+    const failA = Promise.withResolvers<void>()
+    const releaseB = Promise.withResolvers<void>()
+    const realPost = repo.postRecord.bind(repo)
+    vi.spyOn(repo, 'postRecord')
+      .mockImplementationOnce(async () => {
+        aAtPost.resolve()
+        await failA.promise
+        throw Object.assign(new Error('wallet_import_link_invalid'), { code: 'P0001' })
+      })
+      .mockImplementationOnce(async (...args) => {
+        bAtPost.resolve()
+        await releaseB.promise
+        return realPost(...args)
+      })
+
+    const commitA = commitWalletImportRecord(makeCommitForm(raw73))
+    await aAtPost.promise
+    const commitB = commitWalletImportRecord(makeCommitForm(raw73))
+    await bAtPost.promise
+    failA.resolve()
+    const a = await commitA
+    releaseB.resolve()
+    const b = await commitB
+
+    expect(a.success).toBe(false)
+    expect(b.success).toBe(true)
+    expect(db().walletImportRecords).toHaveLength(1)
+    const evidencePath = `${USER_ID}/gopay/${PNG_SHA}.png`
+    expect(db().walletImportRecords[0].evidence_path).toBe(evidencePath)
+    expect(Object.keys(db().walletEvidenceObjects)).toContain(evidencePath)
   })
 
   it('rejects bad file magic bytes, sha mismatch and history-changing commits', async () => {
