@@ -50,6 +50,13 @@ const accountSchema = z.object({
       message: 'Tanggal saldo awal tidak valid',
     })
   }
+  if (data.openingBalanceUnset && data.opening_balance !== 0) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['opening_balance'],
+      message: 'Saldo awal harus 0 saat ditandai belum diisi',
+    })
+  }
 })
 
 export type AccountInput = z.input<typeof accountSchema>
@@ -128,8 +135,11 @@ export async function updateAccount(id: string, input: AccountInput): Promise<Ac
   const { openingBalanceUnset, ...rest } = parsed.data
 
   try {
-    const existing = await getAccountRepository().findById(id)
-    const metadata = withOpeningBalanceUnsetMetadata(existing?.metadata, openingBalanceUnset)
+    let metadata: Account['metadata'] | undefined
+    if (openingBalanceUnset !== undefined) {
+      const existing = await getAccountRepository().findById(id)
+      metadata = withOpeningBalanceUnsetMetadata(existing?.metadata, openingBalanceUnset)
+    }
     const updated = await getAccountRepository().update(id, {
       ...rest,
       institution_name: rest.type === 'cash' ? null : rest.institution_name || null,

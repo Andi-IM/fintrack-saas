@@ -424,7 +424,7 @@ function AccountForm({ initialData, onDone }: { initialData?: Account; onDone: (
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="account-opening-date" className={labelClass}>Tanggal Saldo Awal</Label>
+          <Label htmlFor="account-opening-date" className={labelClass}>Tanggal Saldo Awal (WIB, UTC+07:00)</Label>
           <Input
             id="account-opening-date"
             name="opening_balance_at"
@@ -440,10 +440,7 @@ function AccountForm({ initialData, onDone }: { initialData?: Account; onDone: (
           <input
             type="checkbox"
             checked={openingBalanceUnset}
-            onChange={(event) => {
-              setOpeningBalanceUnset(event.target.checked)
-              if (event.target.checked) setOpeningBalanceInvalid(false)
-            }}
+            onChange={(event) => setOpeningBalanceUnset(event.target.checked)}
           />
           Saldo awal belum diisi (pakai saldo 0)
         </label>

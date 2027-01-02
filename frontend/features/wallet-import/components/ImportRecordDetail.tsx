@@ -99,6 +99,24 @@ export function ImportRecordDetail({ record, accounts, onUpdated }: ImportRecord
   }, [record])
 
   const handleSave = async () => {
+    let rupiahAmount: number | undefined
+    if (rupiahText.trim().length > 0) {
+      const parsed = Number(rupiahText.trim().replace(',', '.'))
+      if (!Number.isFinite(parsed) || parsed < 0) {
+        setError('Porsi Rupiah harus angka 0 atau lebih.')
+        return
+      }
+      rupiahAmount = parsed
+    }
+    let coinAmount: number | undefined
+    if (coinText.trim().length > 0) {
+      const parsed = Number(coinText.trim().replace(',', '.'))
+      if (!Number.isInteger(parsed) || parsed < 0) {
+        setError('Porsi Coins harus bilangan bulat 0 atau lebih.')
+        return
+      }
+      coinAmount = parsed
+    }
     setSaving(true)
     setError(null)
     const links: Partial<Record<LegKey, string | null>> = { ...(record.overrides.links ?? {}) }
@@ -116,14 +134,8 @@ export function ImportRecordDetail({ record, accounts, onUpdated }: ImportRecord
     if (draft.viaSource !== undefined) {
       next.viaSource = viaSource.length > 0 ? viaSource : null
     }
-    if (rupiahText.trim().length > 0) {
-      const parsed = Number(rupiahText.replace(',', '.'))
-      if (Number.isFinite(parsed) && parsed >= 0) next.rupiahAmount = parsed
-    }
-    if (coinText.trim().length > 0) {
-      const parsed = Number(coinText.replace(',', '.'))
-      if (Number.isInteger(parsed) && parsed >= 0) next.coinAmount = parsed
-    }
+    if (rupiahAmount !== undefined) next.rupiahAmount = rupiahAmount
+    if (coinAmount !== undefined) next.coinAmount = coinAmount
     if (Object.keys(links).length > 0) next.links = links
     try {
       const result = await updateWalletImportRecord({

@@ -25,6 +25,8 @@ export type ReviewReason =
   | 'unmapped_account'
   | 'unmapped_cash_account'
   | 'coins_split_unknown'
+  | 'same_account_transfer'
+  | 'withdrawal_total_exceeds_debit'
 
 export type ClassifyOutcome = 'post' | 'evidence_only' | 'needs_review'
 
@@ -310,7 +312,8 @@ export function classifyGopayRow(raw: RawRow, context: ClassifyContext = {}): Cl
     if (
       !(rupiahAmount > 0) ||
       !(coinAmount > 0) ||
-      rupiahAmount > totalAbs + 0.0001
+      rupiahAmount > totalAbs + 0.0001 ||
+      Math.abs(rupiahAmount + coinAmount - totalAbs) > 0.0001
     ) {
       return needsReview(['coins_split_unknown'])
     }
@@ -410,6 +413,9 @@ export function classifyGopayRow(raw: RawRow, context: ClassifyContext = {}): Cl
     const counterpart = hasCounterpartOverride
       ? overrides?.counterpartAccountId ?? null
       : own.accountId
+    if (counterpart && counterpart === primaryAccount) {
+      return needsReview(['same_account_transfer'])
+    }
     if (counterpart && counterpart !== primaryAccount) {
       const legs = incoming
         ? [
@@ -445,6 +451,9 @@ export function classifyGopayRow(raw: RawRow, context: ClassifyContext = {}): Cl
       if (cashAccount === sourceAccount) cashAccount = null
     }
     const principal = raw.total !== null && raw.total > 0 ? Math.abs(raw.total) : amountAbs
+    if (principal > amountAbs + 0.0001) {
+      return needsReview(['withdrawal_total_exceeds_debit'])
+    }
     const fee = Math.max(0, amountAbs - principal)
     const legs: ClassifiedLeg[] = []
     if (sourceAccount || reasons.length === 0) {
@@ -487,12 +496,15 @@ export function classifyGopayRow(raw: RawRow, context: ClassifyContext = {}): Cl
     const via = overrides?.viaSource?.trim() || null
     const sourceAccount = resolveTopupSourceAccount(mappings, via)
     const legDescription = via ? `${title} via ${via}` : description
+    const sameAccount =
+      Boolean(sourceAccount) && sourceAccount === destinationAccount
+    if (sameAccount) reasons.push('same_account_transfer')
 
     const legs: ClassifiedLeg[] = []
     if (sourceAccount && sourceAccount !== destinationAccount) {
       legs.push(transferLeg('transfer_out', sourceAccount, amountAbs, date, legDescription))
       legs.push(transferLeg('transfer_in', destinationAccount, amountAbs, date, legDescription))
-    } else {
+    } else if (!sameAccount) {
       legs.push(transferLeg('transfer_in', destinationAccount, amountAbs, date, legDescription))
     }
     if (reasons.length > 0) return needsReview(reasons, legs)
@@ -553,6 +565,11 @@ export function classifyGopayRow(raw: RawRow, context: ClassifyContext = {}): Cl
     }
 
     if (isOwnTransfer) {
+      const sameAccount =
+        Boolean(counterpartAccount) &&
+        Boolean(primaryAccount) &&
+        counterpartAccount === primaryAccount
+      if (sameAccount) reasons.push('same_account_transfer')
       const legs: ClassifiedLeg[] = []
       if (counterpartAccount && primaryAccount && counterpartAccount !== primaryAccount) {
         if (outgoing) {
@@ -562,7 +579,7 @@ export function classifyGopayRow(raw: RawRow, context: ClassifyContext = {}): Cl
           legs.push(transferLeg('transfer_out', counterpartAccount, amountAbs, date, description))
           legs.push(transferLeg('transfer_in', primaryAccount, amountAbs, date, description))
         }
-      } else {
+      } else if (!sameAccount) {
         legs.push(
           outgoing
             ? transferLeg('transfer_out', primaryAccount, amountAbs, date, description)

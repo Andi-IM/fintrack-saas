@@ -248,7 +248,13 @@ export class FakeAccountRepository implements AccountRepositoryWithBalance {
     if (linkedExistingImport) {
       throw new Error('transfer_managed_by_import')
     }
-    db.cashFlows = (db.cashFlows || []).filter((row) => !existing.includes(row))
+    const deletedIds = new Set(existing.map((row) => row.id))
+    db.cashFlows = (db.cashFlows || []).filter((row) => !deletedIds.has(row.id))
+    if (db.walletImportLinks) {
+      db.walletImportLinks = db.walletImportLinks.filter(
+        (link) => !deletedIds.has(link.cash_flow_id)
+      )
+    }
     writeDB(db)
     return { transfer_group_id: transferGroupId, deleted_rows: existing.length }
   }

@@ -82,6 +82,8 @@ export const REASON_LABELS: Record<string, string> = {
   unmapped_cash_account: 'Akun tujuan atau akun Kas belum dipetakan.',
   coins_split_unknown: 'Porsi Rupiah dari gabungan Coins belum diketahui.',
   ambiguous_match: 'Pencocokan mutasi ambigu; pilih mutasi secara manual.',
+  same_account_transfer: 'Akun sumber dan akun tujuan sama.',
+  withdrawal_total_exceeds_debit: 'Total penarikan tunai melebihi nominal yang didebit.',
 }
 
 export const WARNING_TITLES: Record<PreviewWarningCode, string> = {

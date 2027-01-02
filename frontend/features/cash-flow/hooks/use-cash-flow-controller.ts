@@ -2,7 +2,15 @@ import { useMemo, useState } from 'react'
 import { useQueryState } from 'nuqs'
 import { Tables } from '@/lib/database.types'
 import { deleteCashFlow } from '@/features/cash-flow/actions/cash_flow'
+import { WALLET_IMPORT_ERROR_CODES } from '@/lib/wallet-import/constants'
 import { toast } from 'sonner'
+
+const DELETE_ERROR_MESSAGES: Record<string, string> = {
+  [WALLET_IMPORT_ERROR_CODES.transferManagedByImport]:
+    'Transfer ini dikelola catatan impor dan tidak dapat dihapus dari sini.',
+}
+
+const DEFAULT_DELETE_ERROR_MESSAGE = 'Gagal menghapus transaksi. Coba lagi.'
 
 export interface UseCashFlowControllerProps {
   initialTransactions: Tables<'cash_flow'>[]
@@ -75,7 +83,7 @@ export function useCashFlowController({ initialTransactions, serverTotalItems, t
 
     const result = await deleteCashFlow(id)
     if (!result.success) {
-      toast.error('Could not delete the transaction. Try again.')
+      toast.error(DELETE_ERROR_MESSAGES[result.error] || result.error || DEFAULT_DELETE_ERROR_MESSAGE)
       setLocalTransactions(previousTransactions)
     }
   }

@@ -116,6 +116,7 @@ export function CoinAccountSection({ unitAccounts }: CoinAccountSectionProps) {
                     key={account.id}
                     type="button"
                     onClick={() => {
+                      if (active) return
                       setSelectedAccountId(account.id)
                       setEntries([])
                       setNextCursor(null)

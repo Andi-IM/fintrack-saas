@@ -8,12 +8,19 @@ export default async function AccountsPage() {
     getAccountsWithBalance({ status: 'all' }),
     getUnitAccounts(),
   ])
-  const unitAccounts = unitAccountsResponse.success ? unitAccountsResponse.data ?? [] : []
-
   return (
     <div className="space-y-6">
       <AccountList accounts={accounts} />
-      <CoinAccountSection unitAccounts={unitAccounts} />
+      {unitAccountsResponse.success ? (
+        <CoinAccountSection unitAccounts={unitAccountsResponse.data ?? []} />
+      ) : (
+        <p
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm font-semibold text-rose-700"
+        >
+          {unitAccountsResponse.error || 'Gagal memuat akun GoPay Coins. Silakan muat ulang halaman.'}
+        </p>
+      )}
     </div>
   )
 }

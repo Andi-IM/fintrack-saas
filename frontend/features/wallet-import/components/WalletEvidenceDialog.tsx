@@ -92,7 +92,7 @@ export function WalletEvidenceDialog({
         <DialogHeader>
           <DialogTitle>Bukti transaksi</DialogTitle>
           <DialogDescription>
-            Tautan bukti berlaku 5 menit dan hanya bisa dibuka oleh pemilik akun.
+            Tautan bukti dibuat khusus untuk akun Anda dan berlaku 5 menit. Siapa pun yang memiliki tautan ini dapat membukanya hingga masa berlaku berakhir.
           </DialogDescription>
         </DialogHeader>
         {target && (

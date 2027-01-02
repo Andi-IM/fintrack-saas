@@ -126,7 +126,19 @@ function legMatches(
 }
 
 function rawConflicts(existing: RawRow, incoming: RawRow): boolean {
-  if (existing.cancelled !== incoming.cancelled) return false
+  const existingCancelled: unknown = existing.cancelled
+  const incomingCancelled: unknown = incoming.cancelled
+  if (
+    existingCancelled !== null &&
+    existingCancelled !== undefined &&
+    existingCancelled !== '' &&
+    incomingCancelled !== null &&
+    incomingCancelled !== undefined &&
+    incomingCancelled !== '' &&
+    Boolean(existingCancelled) !== Boolean(incomingCancelled)
+  ) {
+    return true
+  }
   const stringFields: (keyof RawRow)[] = ['occurredAt', 'title', 'method']
   for (const field of stringFields) {
     const a = String(existing[field] ?? '').trim()
@@ -378,8 +390,18 @@ export class FakeWalletImportRepository implements WalletImportRepository {
   async listStatementCashFlows(userId: string | null): Promise<MatchableCashFlow[]> {
     const db = readDB()
     const ownerId = this.owner(userId)
+    const linkedCashFlowIds = new Set(
+      (db.walletImportLinks ?? [])
+        .filter((row) => row.user_id === ownerId)
+        .map((row) => row.cash_flow_id)
+    )
     return (db.cashFlows ?? [])
-      .filter((row) => row.user_id === ownerId && Boolean(row.source_item_id))
+      .filter(
+        (row) =>
+          row.user_id === ownerId &&
+          Boolean(row.source_item_id) &&
+          !linkedCashFlowIds.has(row.id)
+      )
       .map((row) => ({
         id: row.id,
         account_id: row.account_id,
@@ -778,24 +800,36 @@ export class FakeWalletImportRepository implements WalletImportRepository {
 
     const planSig = canonical(
       planLegs
-        .map((leg) => ({
-          key: leg.key,
-          linked_existing: leg.linkedExisting,
-          link_target: leg.effectiveCfId,
-          account_id: leg.linkedExisting ? undefined : leg.accountId,
-          income: leg.linkedExisting ? undefined : leg.income,
-          expense: leg.linkedExisting ? undefined : leg.expense,
-          main_category: leg.mainCategory,
-          sub_category: leg.subCategory,
-          counterpart_account_id: leg.linkedExisting ? undefined : leg.counterpartAccountId,
-          group_id: leg.linkedExisting
-            ? leg.kind === 'transfer' || leg.kind === 'fee'
-              ? leg.groupId
-              : undefined
-            : leg.groupId,
-          date: leg.linkedExisting ? undefined : leg.date,
-          description: leg.linkedExisting ? undefined : leg.description,
-        }))
+        .map((leg) => {
+          if (leg.linkedExisting) {
+            return {
+              key: leg.key,
+              linked_existing: true,
+              link_target: leg.effectiveCfId,
+              main_category: leg.mainCategory,
+              sub_category: leg.subCategory,
+              ...(leg.kind === 'transfer' || leg.kind === 'fee'
+                ? {
+                    group_id: leg.groupId,
+                    counterpart_account_id: leg.counterpartAccountId,
+                  }
+                : {}),
+            }
+          }
+          return {
+            key: leg.key,
+            linked_existing: false,
+            account_id: leg.accountId,
+            income: leg.income,
+            expense: leg.expense,
+            main_category: leg.mainCategory,
+            sub_category: leg.subCategory,
+            counterpart_account_id: leg.counterpartAccountId,
+            group_id: leg.groupId,
+            date: leg.date,
+            description: leg.description,
+          }
+        })
         .sort((a, b) => a.key.localeCompare(b.key))
     )
     const planUnitSig = unitPlan
@@ -811,27 +845,33 @@ export class FakeWalletImportRepository implements WalletImportRepository {
       existingLinks
         .map((link) => {
           const cf = cashFlows.find((item) => item.id === link.cash_flow_id)
+          if (link.linked_existing) {
+            return {
+              key: link.leg_key,
+              linked_existing: true,
+              link_target: link.cash_flow_id,
+              main_category: cf?.main_category,
+              sub_category: cf?.sub_category,
+              ...(['transfer_out', 'transfer_in', 'fee'].includes(link.leg_key)
+                ? {
+                    group_id: cf?.transfer_group_id ?? null,
+                    counterpart_account_id: cf?.counterpart_account_id ?? null,
+                  }
+                : {}),
+            }
+          }
           return {
             key: link.leg_key,
-            linked_existing: link.linked_existing,
-            link_target: link.linked_existing ? link.cash_flow_id : undefined,
-            account_id: link.linked_existing ? undefined : cf?.account_id,
-            income: link.linked_existing ? undefined : Number(cf?.income ?? 0),
-            expense: link.linked_existing ? undefined : Number(cf?.expense ?? 0),
+            linked_existing: false,
+            account_id: cf?.account_id,
+            income: Number(cf?.income ?? 0),
+            expense: Number(cf?.expense ?? 0),
             main_category: cf?.main_category,
             sub_category: cf?.sub_category,
-            counterpart_account_id: link.linked_existing
-              ? link.leg_key === 'transfer_out' || link.leg_key === 'transfer_in'
-                ? cf?.counterpart_account_id ?? null
-                : undefined
-              : cf?.counterpart_account_id ?? null,
-            group_id: link.linked_existing
-              ? ['transfer_out', 'transfer_in', 'fee'].includes(link.leg_key)
-                ? cf?.transfer_group_id ?? null
-                : undefined
-              : cf?.transfer_group_id ?? null,
-            date: link.linked_existing ? undefined : cf?.date,
-            description: link.linked_existing ? undefined : cf?.description,
+            counterpart_account_id: cf?.counterpart_account_id ?? null,
+            group_id: cf?.transfer_group_id ?? null,
+            date: cf?.date,
+            description: cf?.description,
           }
         })
         .sort((a, b) => a.key.localeCompare(b.key))
@@ -1023,8 +1063,8 @@ export class FakeWalletImportRepository implements WalletImportRepository {
           const cf = cfIndex >= 0 ? cashFlows[cfIndex] : undefined
           const prior = link.prior as unknown as PriorShape | null
           if (cf && prior) {
-            cf.main_category = prior.main_category ?? cf.main_category
-            cf.sub_category = prior.sub_category ?? cf.sub_category
+            cf.main_category = prior.main_category as unknown as string
+            cf.sub_category = prior.sub_category
             cf.transfer_group_id = prior.transfer_group_id ?? null
             cf.counterpart_account_id = prior.counterpart_account_id ?? null
           }

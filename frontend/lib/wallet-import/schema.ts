@@ -26,10 +26,32 @@ const linksSchema = z
     'Kunci tautan tidak valid'
   )
 
+const ISO_TIMESTAMP_PATTERN =
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/
+
+function isRealIsoTimestamp(value: string): boolean {
+  const match = ISO_TIMESTAMP_PATTERN.exec(value)
+  if (!match) return false
+
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const hour = Number(match[4])
+  const minute = Number(match[5])
+  const second = match[6] ? Number(match[6]) : 0
+  if (month < 1 || month > 12 || hour > 23 || minute > 59 || second > 59) return false
+
+  const isLeapYear = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0
+  const daysInMonth = [31, isLeapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][
+    month - 1
+  ]
+  return day >= 1 && day <= daysInMonth
+}
+
 const isoDateString = z
   .string()
   .min(1)
-  .refine((value) => !Number.isNaN(new Date(value).getTime()), 'Tanggal tidak valid')
+  .refine(isRealIsoTimestamp, 'Tanggal tidak valid')
 
 export const fileMetaSchema = z.object({
   name: z.string().trim().min(1).max(500),

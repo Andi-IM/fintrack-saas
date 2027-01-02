@@ -4,6 +4,22 @@ import { getWalletImportLinksForCashFlows } from '@/features/wallet-import/actio
 import Link from 'next/link'
 import { Plus } from 'lucide-react'
 
+/** Matches the maximum number of ids accepted by linkIdsSchema per lookup. */
+const LINK_LOOKUP_BATCH_SIZE = 500
+
+async function fetchImportLinks(ids: string[]): Promise<Record<string, string>> {
+  const importLinks: Record<string, string> = {}
+  for (let start = 0; start < ids.length; start += LINK_LOOKUP_BATCH_SIZE) {
+    const response = await getWalletImportLinksForCashFlows(
+      ids.slice(start, start + LINK_LOOKUP_BATCH_SIZE)
+    )
+    if (response.success && response.data) {
+      Object.assign(importLinks, response.data)
+    }
+  }
+  return importLinks
+}
+
 export default async function TransactionsPage({
   searchParams,
 }: {
@@ -29,10 +45,9 @@ export default async function TransactionsPage({
     page: parseInt(page, 10) || 1,
     limit: parseInt(pageSize, 10) || 15
   })
-  const linkResponse = result.data.length > 0
-    ? await getWalletImportLinksForCashFlows(result.data.map((row) => row.id))
-    : null
-  const importLinks = linkResponse?.success ? linkResponse.data ?? {} : {}
+  const importLinks = result.data.length > 0
+    ? await fetchImportLinks(result.data.map((row) => row.id))
+    : {}
 
   return (
     <div className="space-y-6">

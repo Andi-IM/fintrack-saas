@@ -22,6 +22,7 @@ import type {
   ChangeWalletMappingResult,
   CommitWalletImportPayload,
   CommitWalletImportResult,
+  LegKey,
   ListUnitLedgerInput,
   ListUnitLedgerResult,
   ListWalletImportRecordsInput,
@@ -52,6 +53,7 @@ import {
   WALLET_IMPORT_LIST_PAGE_SIZE,
   WALLET_IMPORT_MAX_ROWS,
   WALLET_IMPORT_MAX_TSV_BYTES,
+  jakartaDateKey,
   normalizeMappingKey,
 } from '@/lib/wallet-import/constants'
 import { classifyGopayRow, type ClassifyResult } from '@/lib/wallet-import/classify'
@@ -187,36 +189,31 @@ function hasOwn<T extends object>(value: T, key: PropertyKey): boolean {
 }
 
 /**
- * A posted row that matches an existing bank statement row must resolve each
- * IDR leg explicitly: either link to a matching candidate or choose null to
- * create a separate row. Unresolved candidates stay in review and never post
- * as duplicates through a stale or direct action call.
+ * A posted row that matches an existing bank statement row must decide each
+ * unmatched IDR leg: an explicit link choice (null or id, validated by the RPC)
+ * or an unchanged import-created leg needs no resolution; a retained inherited
+ * statement link arrives in `links`. Otherwise a matching candidate stays
+ * unresolved and must not post as a duplicate through a stale or direct call.
  */
 function hasUnresolvedStatementMatch(
   classification: ClassifyResult,
-  links: Overrides['links'],
+  links: Overrides['links'] | Partial<Record<string, string | null>> | undefined,
   statementRows: MatchableCashFlow[],
-  existingLinks: WalletImportLinkRow[] = []
+  existingLinks: WalletImportLinkRow[] = [],
+  previousClassification?: ClassifyResult
 ): boolean {
   if (classification.status !== 'posted') return false
   const candidatesByLeg = collectLegCandidates(classification.legs, statementRows)
   for (const leg of classification.legs) {
     if (leg.key === 'coins' || leg.unit !== 'IDR') continue
-    const candidates = candidatesByLeg[leg.key] ?? []
-    const hasIncomingChoice = links !== undefined && hasOwn(links, leg.key)
-    let choice: string | null | undefined
-    if (hasIncomingChoice) {
-      choice = links?.[leg.key] ?? null
-    } else {
-      const existing = existingLinks.find(
-        (link) => link.legKey === leg.key && link.linkedExisting
-      )
-      choice = existing?.cashFlowId
+    if (links && hasOwn(links, leg.key)) continue
+    if (
+      existingLinks.some((link) => link.legKey === leg.key && !link.linkedExisting) &&
+      legMatchUnchanged(leg.key, previousClassification, classification)
+    ) {
+      continue
     }
-    if (choice === null) continue
-    if (candidates.length === 0) continue
-    if (choice === undefined) return true
-    if (!candidates.some((candidate) => candidate.cashFlowId === choice)) return true
+    if ((candidatesByLeg[leg.key]?.length ?? 0) > 0) return true
   }
   return false
 }
@@ -265,17 +262,43 @@ function classificationDate(overrides: Overrides, raw: PreviewItem['raw']): stri
   return canonicalDate(overrides.occurredAt) ?? canonicalDate(raw.occurredAt)
 }
 
+function legMatchUnchanged(
+  key: LegKey,
+  previousClassification: ClassifyResult | undefined,
+  nextClassification: ClassifyResult
+): boolean {
+  if (!previousClassification) return false
+  const previousLeg = previousClassification.legs.find((leg) => leg.key === key)
+  const nextLeg = nextClassification.legs.find((leg) => leg.key === key)
+  if (!previousLeg || !nextLeg || nextLeg.kind === 'refund') return false
+  if (!previousLeg.accountId || previousLeg.accountId !== nextLeg.accountId) return false
+  if (previousLeg.direction !== nextLeg.direction || previousLeg.amount !== nextLeg.amount) return false
+  if (!previousLeg.date || !nextLeg.date) return false
+  // The linked statement row was within one Jakarta day of the previous leg.
+  // Only the same Jakarta day guarantees the RPC still accepts it for the next leg.
+  const previousDay = jakartaDateKey(previousLeg.date)
+  const nextDay = jakartaDateKey(nextLeg.date)
+  return previousDay !== null && nextDay !== null && previousDay === nextDay
+}
+
 function balanceLinksForLegs(
   links: Overrides['links'],
-  existingLinks?: WalletImportLinkRow[]
+  existingLinks?: WalletImportLinkRow[],
+  previousClassification?: ClassifyResult,
+  nextClassification?: ClassifyResult
 ): Partial<Record<string, string | null>> {
   const result: Partial<Record<string, string | null>> = {}
   for (const key of ['spend:1', 'spend:2', 'income', 'refund', 'transfer_out', 'transfer_in', 'fee'] as const) {
     if (links && hasOwn(links, key)) {
       result[key] = links[key] ?? null
-    } else if (existingLinks) {
+    } else if (existingLinks && nextClassification) {
       const existing = existingLinks.find((link) => link.legKey === key)
-      if (existing?.linkedExisting) result[key] = existing.cashFlowId
+      if (
+        existing?.linkedExisting &&
+        legMatchUnchanged(key, previousClassification, nextClassification)
+      ) {
+        result[key] = existing.cashFlowId
+      }
     }
   }
   return result
@@ -1144,10 +1167,28 @@ export async function updateWalletImportRecord(
     ) {
       return { success: false, error: 'unmapped_account' }
     }
-    if (hasUnresolvedStatementMatch(classification, overrides.links, statementRows, existingLinks)) {
+    const previousClassification = classifyGopayRow(record.raw, {
+      mappings,
+      overrides: record.overrides,
+      unitAccountId: unitAccount?.id ?? null,
+    })
+    const balanceLinks = balanceLinksForLegs(
+      overrides.links,
+      existingLinks,
+      previousClassification,
+      classification
+    )
+    if (
+      hasUnresolvedStatementMatch(
+        classification,
+        balanceLinks,
+        statementRows,
+        existingLinks,
+        previousClassification
+      )
+    ) {
       return { success: false, error: 'ambiguous_match' }
     }
-    const balanceLinks = balanceLinksForLegs(overrides.links, existingLinks)
     if (await isHistoryBlocked(classification, balanceLinks, unitAccount)) {
       return { success: false, error: WALLET_IMPORT_ERROR_CODES.historyChangesBalance }
     }
@@ -1204,9 +1245,9 @@ export async function changeWalletMapping(
   try {
     const incoming =
       'mapping' in parsed.data ? [parsed.data.mapping as Mapping] : (parsed.data.mappings as Mapping[])
+    const incomingMappings = normalizeMappings(incoming)
     const oldMappings = normalizeMappings(await repo.listMappings(userId))
-    await repo.saveMappings(userId, normalizeMappings(incoming))
-    const newMappings = normalizeMappings(await repo.listMappings(userId))
+    const newMappings = normalizeMappings([...oldMappings, ...incomingMappings])
     const records = await repo.listAllRecords(userId)
     const ids = records.map((record) => record.id)
     const [links, units, accounts, statementRows] = await Promise.all([
@@ -1215,6 +1256,10 @@ export async function changeWalletMapping(
       getAccountRepository().findAllWithBalance({ status: 'all' }),
       repo.listStatementCashFlows(userId),
     ])
+    const accountIds = new Set(accounts.map((account) => account.id))
+    if (incomingMappings.some((mapping) => mapping.accountId && !accountIds.has(mapping.accountId))) {
+      throw new Error('wallet import mapping account must belong to the mapping user')
+    }
     const mappedAccounts = accounts.map((account) =>
       balanceAccountFromRow({
         id: account.id,
@@ -1249,18 +1294,24 @@ export async function changeWalletMapping(
           continue
         }
         const recordLinks = links.filter((link) => link.recordId === record.id)
+        const balanceLinks = balanceLinksForLegs(
+          record.overrides.links,
+          recordLinks,
+          before,
+          after
+        )
         if (
           hasUnresolvedStatementMatch(
             after,
-            record.overrides.links,
+            balanceLinks,
             statementRows,
-            recordLinks
+            recordLinks,
+            before
           )
         ) {
           result.failed.push({ recordId: record.id, error: 'ambiguous_match' })
           continue
         }
-        const balanceLinks = balanceLinksForLegs(record.overrides.links, recordLinks)
         const blocked = await isHistoryBlocked(
           after,
           balanceLinks,
@@ -1294,6 +1345,10 @@ export async function changeWalletMapping(
         const mapped = mapRpcError(error)
         result.failed.push({ recordId: record.id, error: mapped.message })
       }
+    }
+    // Save only after every affected record applied so a failed application can be retried with the same mapping.
+    if (result.failed.length === 0 && incomingMappings.length > 0) {
+      await repo.saveMappings(userId, incomingMappings)
     }
     if (result.updated > 0) invalidateCache(CACHE_PATHS)
     return { success: true, data: result }

@@ -63,6 +63,8 @@ export function ImportItemEditor({
   const [coinText, setCoinText] = useState(
     overrides?.coinAmount !== undefined ? String(overrides.coinAmount) : ''
   )
+  const [rupiahError, setRupiahError] = useState<string | null>(null)
+  const [coinError, setCoinError] = useState<string | null>(null)
 
   const legKeysWithCandidates = useMemo(() => {
     if (!item) return [] as LegKey[]
@@ -86,6 +88,17 @@ export function ImportItemEditor({
   const itemCurrencyAccounts = accounts.filter((account) => account.currency === 'IDR')
 
   const handleSave = () => {
+    const trimmedRupiah = rupiahText.trim()
+    const parsedRupiah = trimmedRupiah.length > 0 ? Number(trimmedRupiah.replace(',', '.')) : null
+    const rupiahInvalid =
+      parsedRupiah !== null && (!Number.isFinite(parsedRupiah) || parsedRupiah < 0)
+    const trimmedCoin = coinText.trim()
+    const parsedCoin = trimmedCoin.length > 0 ? Number(trimmedCoin.replace(',', '.')) : null
+    const coinInvalid = parsedCoin !== null && (!Number.isInteger(parsedCoin) || parsedCoin < 0)
+    setRupiahError(rupiahInvalid ? 'Porsi Rupiah harus berupa angka 0 atau lebih.' : null)
+    setCoinError(coinInvalid ? 'Porsi Coins harus berupa bilangan bulat 0 atau lebih.' : null)
+    if (rupiahInvalid || coinInvalid) return
+
     const next: Overrides = {}
     if (draft.disposition) next.disposition = draft.disposition
     if (draft.accountId) next.accountId = draft.accountId
@@ -94,14 +107,8 @@ export function ImportItemEditor({
       const trimmed = draft.viaSource?.trim() ?? ''
       next.viaSource = trimmed.length > 0 ? trimmed : null
     }
-    if (rupiahText.trim().length > 0) {
-      const parsed = Number(rupiahText.replace(',', '.'))
-      if (Number.isFinite(parsed) && parsed >= 0) next.rupiahAmount = parsed
-    }
-    if (coinText.trim().length > 0) {
-      const parsed = Number(coinText.replace(',', '.'))
-      if (Number.isInteger(parsed) && parsed >= 0) next.coinAmount = parsed
-    }
+    if (parsedRupiah !== null) next.rupiahAmount = parsedRupiah
+    if (parsedCoin !== null) next.coinAmount = parsedCoin
     if (draft.occurredAt) next.occurredAt = draft.occurredAt
     if (draft.mainCategory) next.mainCategory = draft.mainCategory
     if (draft.subCategory) next.subCategory = draft.subCategory
@@ -271,10 +278,20 @@ export function ImportItemEditor({
                 min={0}
                 step={1}
                 value={rupiahText}
-                onChange={(event) => setRupiahText(event.target.value)}
+                onChange={(event) => {
+                  setRupiahText(event.target.value)
+                  setRupiahError(null)
+                }}
                 placeholder="Kosongkan bila tidak relevan"
+                aria-invalid={rupiahError ? true : undefined}
+                aria-describedby={rupiahError ? 'import-editor-rupiah-error' : undefined}
                 className="h-11 rounded-lg border-slate-200"
               />
+              {rupiahError && (
+                <p id="import-editor-rupiah-error" role="alert" className="text-xs font-semibold text-rose-700 dark:text-rose-400">
+                  {rupiahError}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -289,12 +306,22 @@ export function ImportItemEditor({
                   min={0}
                   step={1}
                   value={coinText}
-                  onChange={(event) => setCoinText(event.target.value)}
+                  onChange={(event) => {
+                    setCoinText(event.target.value)
+                    setCoinError(null)
+                  }}
                   placeholder="Kosongkan bila tidak relevan"
+                  aria-invalid={coinError ? true : undefined}
+                  aria-describedby={coinError ? 'import-editor-coin-error' : undefined}
                   className="h-11 rounded-lg border-slate-200"
                 />
                 <span className="shrink-0 text-xs font-bold text-muted-foreground">coin</span>
               </div>
+              {coinError && (
+                <p id="import-editor-coin-error" role="alert" className="text-xs font-semibold text-rose-700 dark:text-rose-400">
+                  {coinError}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">

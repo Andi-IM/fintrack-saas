@@ -449,7 +449,7 @@ export function ImportPreviewList({
               variant="outline"
               size="sm"
               disabled={validPage <= 1}
-              onClick={() => setPage((previous) => Math.max(1, previous - 1))}
+              onClick={() => setPage(Math.max(1, validPage - 1))}
             >
               Sebelumnya
             </Button>
@@ -458,7 +458,7 @@ export function ImportPreviewList({
               variant="outline"
               size="sm"
               disabled={validPage >= totalPages}
-              onClick={() => setPage((previous) => Math.min(totalPages, previous + 1))}
+              onClick={() => setPage(Math.min(totalPages, validPage + 1))}
             >
               Berikutnya
             </Button>

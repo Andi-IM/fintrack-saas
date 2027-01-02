@@ -66,6 +66,8 @@ export function WalletImportScreen({ accounts }: WalletImportScreenProps) {
     setDirtyToken((value) => value + 1)
   }
 
+  const previewStale = dirtyToken > 0 || Boolean(previewHook.error)
+
   const buildPreviewInput = () => {
     if (!tsvCache) return null
     return {
@@ -81,9 +83,13 @@ export function WalletImportScreen({ accounts }: WalletImportScreenProps) {
     if (phase !== 'preview' || dirtyToken === 0 || commitActive || evidence.hashing) return
     const input = buildPreviewInput()
     if (!input) return
+    const token = dirtyToken
     const timer = setTimeout(() => {
-      setDirtyToken(0)
-      void previewHook.run(input)
+      void previewHook.run(input).then((result) => {
+        if (result) {
+          setDirtyToken((current) => (current === token ? 0 : current))
+        }
+      })
     }, 700)
     return () => clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -162,8 +168,11 @@ export function WalletImportScreen({ accounts }: WalletImportScreenProps) {
   const handleRefreshPreview = async () => {
     const input = buildPreviewInput()
     if (!input) return
-    setDirtyToken(0)
-    await previewHook.run(input)
+    const token = dirtyToken
+    const result = await previewHook.run(input)
+    if (result) {
+      setDirtyToken((current) => (current === token ? 0 : current))
+    }
   }
 
   const upsertMapping = (mapping: Mapping) => {
@@ -282,16 +291,8 @@ export function WalletImportScreen({ accounts }: WalletImportScreenProps) {
   ).length
 
   const handleConfirm = async () => {
-    if (commit.running) return
-    setDirtyToken(0)
-    let fresh: PreviewResult | null = preview
-    const input = buildPreviewInput()
-    if (dirtyToken > 0 || !fresh) {
-      if (!input) return
-      fresh = await previewHook.run(input)
-    }
-    if (!fresh) return
-    const tasks = buildCommitTasks(fresh)
+    if (commit.running || previewHook.pending || previewStale || !preview) return
+    const tasks = buildCommitTasks(preview)
     if (tasks.length === 0) {
       setSetupError('Tidak ada bukti yang perlu diimpor dari pratinjau ini.')
       return
@@ -391,7 +392,9 @@ export function WalletImportScreen({ accounts }: WalletImportScreenProps) {
                   <CardDescription>
                     {previewHook.pending
                       ? 'Memperbarui pratinjau setelah koreksi...'
-                      : 'Koreksi baris atau massal sebelum konfirmasi. Belum ada data yang tersimpan.'}
+                      : previewStale
+                        ? 'Pratinjau perlu diperbarui sebelum konfirmasi.'
+                        : 'Koreksi baris atau massal sebelum konfirmasi. Belum ada data yang tersimpan.'}
                   </CardDescription>
                 </div>
                 <Button
@@ -513,6 +516,7 @@ export function WalletImportScreen({ accounts }: WalletImportScreenProps) {
                       disabled={
                         commit.running ||
                         previewHook.pending ||
+                        previewStale ||
                         evidence.hashing ||
                         committableCount === 0
                       }

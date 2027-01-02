@@ -166,8 +166,8 @@ export function ImportFilePicker({
                     {rejectedScreenshots.length} file ditolak
                   </p>
                   <ul className="list-inside list-disc space-y-0.5">
-                    {rejectedScreenshots.slice(0, 8).map((entry) => (
-                      <li key={entry.name}>
+                    {rejectedScreenshots.slice(0, 8).map((entry, index) => (
+                      <li key={`${entry.name}-${index}`}>
                         {entry.name}: {entry.error}
                       </li>
                     ))}

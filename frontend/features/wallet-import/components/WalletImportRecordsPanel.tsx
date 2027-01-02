@@ -50,8 +50,14 @@ export function WalletImportRecordsPanel({
   accounts,
   initialSelectedId = null,
 }: WalletImportRecordsPanelProps) {
-  const [records, setRecords] = useState<WalletImportRecordItem[]>(initialRecords)
-  const [nextCursor, setNextCursor] = useState<string | null>(initialNextCursor)
+  // `source` is the initialRecords snapshot this list belongs to, so responses
+  // started before a server refresh cannot overwrite the refreshed list.
+  const [list, setList] = useState(() => ({
+    records: initialRecords,
+    nextCursor: initialNextCursor,
+    source: initialRecords,
+  }))
+  const { records, nextCursor } = list
   const [statusFilter, setStatusFilter] = useState<WalletImportStatus | ''>('')
   const [onlyCandidates, setOnlyCandidates] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -73,8 +79,10 @@ export function WalletImportRecordsPanel({
   const [syncedInitial, setSyncedInitial] = useState(initialRecords)
   if (syncedInitial !== initialRecords) {
     setSyncedInitial(initialRecords)
-    setRecords(initialRecords)
-    setNextCursor(initialNextCursor)
+    setList({ records: initialRecords, nextCursor: initialNextCursor, source: initialRecords })
+    setStatusFilter('')
+    setOnlyCandidates(false)
+    setLoading(false)
   }
 
   const [syncedSelectedId, setSyncedSelectedId] = useState(initialSelectedId)
@@ -93,6 +101,7 @@ export function WalletImportRecordsPanel({
     }
   }, [])
 
+  const { source } = list
   const fetchFirstPage = useCallback(
     async (status: WalletImportStatus | '', candidates: boolean) => {
       const requestId = ++requestIdRef.current
@@ -108,8 +117,11 @@ export function WalletImportRecordsPanel({
           setError(response.error || 'Gagal memuat catatan impor.')
           return
         }
-        setRecords(response.data?.items ?? [])
-        setNextCursor(response.data?.nextCursor ?? null)
+        const items = response.data?.items ?? []
+        const cursor = response.data?.nextCursor ?? null
+        setList((current) =>
+          current.source === source ? { records: items, nextCursor: cursor, source } : current
+        )
       } catch {
         if (requestIdRef.current !== requestId) return
         setError('Terjadi kesalahan saat memuat catatan impor. Coba lagi.')
@@ -117,7 +129,7 @@ export function WalletImportRecordsPanel({
         if (requestIdRef.current === requestId) setLoading(false)
       }
     },
-    []
+    [source]
   )
 
   const applyFilter = (nextStatus: WalletImportStatus | '', nextCandidates: boolean) => {
@@ -129,6 +141,7 @@ export function WalletImportRecordsPanel({
   const loadMore = async () => {
     if (!nextCursor || loadingMore) return
     const requestId = requestIdRef.current
+    const requestSource = source
     setLoadingMore(true)
     setError(null)
     try {
@@ -143,11 +156,16 @@ export function WalletImportRecordsPanel({
         return
       }
       const more = response.data?.items ?? []
-      setRecords((previous) => {
-        const known = new Set(previous.map((item) => item.id))
-        return [...previous, ...more.filter((item) => !known.has(item.id))]
+      const cursor = response.data?.nextCursor ?? null
+      setList((current) => {
+        if (current.source !== requestSource) return current
+        const known = new Set(current.records.map((item) => item.id))
+        return {
+          records: [...current.records, ...more.filter((item) => !known.has(item.id))],
+          nextCursor: cursor,
+          source: requestSource,
+        }
       })
-      setNextCursor(response.data?.nextCursor ?? null)
     } catch {
       if (requestIdRef.current !== requestId) return
       setError('Terjadi kesalahan saat memuat catatan impor berikutnya.')
@@ -190,10 +208,12 @@ export function WalletImportRecordsPanel({
   const handleDetailUpdated = () => {
     void fetchFirstPage(statusFilter, onlyCandidates)
     if (!selectedId) return
-    void listWalletImportRecords({ recordId: selectedId })
+    const requestedId = selectedId
+    void listWalletImportRecords({ recordId: requestedId })
       .then((response) => {
         const updated = response.success ? response.data?.items[0] : undefined
-        if (updated) setSelectedRecord(updated)
+        if (!updated) return
+        setSelectedRecord((current) => (current?.id === requestedId ? updated : current))
       })
       .catch(() => {})
   }

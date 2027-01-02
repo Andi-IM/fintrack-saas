@@ -161,7 +161,7 @@ describe('AccountList', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit Tabungan by Jago' }))
     const dialog = screen.getByRole('dialog')
-    expect(within(dialog).getByLabelText('Tanggal Saldo Awal')).toHaveValue('2026-01-01T07:00')
+    expect(within(dialog).getByLabelText('Tanggal Saldo Awal (WIB, UTC+07:00)')).toHaveValue('2026-01-01T07:00')
     const checkbox = within(dialog).getByRole('checkbox', { name: /Saldo awal belum diisi/ })
     expect(checkbox).toBeChecked()
 

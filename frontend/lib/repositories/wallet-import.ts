@@ -384,6 +384,21 @@ export class SupabaseWalletImportRepository implements WalletImportRepository {
   async listStatementCashFlows(userId: string | null): Promise<MatchableCashFlow[]> {
     const ownerId = this.requireUserId(userId)
     const supabase = await createClient()
+    // Rows already linked to an import record are occupied and cannot be linked again.
+    const linkedCashFlowIds = new Set<string>()
+    const linkPageSize = 1000
+    for (let offset = 0; ; offset += linkPageSize) {
+      const { data, error } = await supabase
+        .from('wallet_import_links')
+        .select('cash_flow_id')
+        .eq('user_id', ownerId)
+        .order('cash_flow_id', { ascending: true })
+        .range(offset, offset + linkPageSize - 1)
+      if (error) throw new Error(error.message)
+      const chunkRows = data ?? []
+      for (const row of chunkRows) linkedCashFlowIds.add(row.cash_flow_id)
+      if (chunkRows.length < linkPageSize) break
+    }
     const rows: MatchableCashFlow[] = []
     const pageSize = 1000
     for (let offset = 0; ; offset += pageSize) {
@@ -398,15 +413,17 @@ export class SupabaseWalletImportRepository implements WalletImportRepository {
       if (error) throw new Error(error.message)
       const chunkRows = data ?? []
       rows.push(
-        ...chunkRows.map((row) => ({
-          id: row.id,
-          account_id: row.account_id,
-          income: row.income === null ? null : Number(row.income),
-          expense: row.expense === null ? null : Number(row.expense),
-          date: row.date,
-          description: row.description,
-          source_item_id: row.source_item_id,
-        }))
+        ...chunkRows
+          .filter((row) => !linkedCashFlowIds.has(row.id))
+          .map((row) => ({
+            id: row.id,
+            account_id: row.account_id,
+            income: row.income === null ? null : Number(row.income),
+            expense: row.expense === null ? null : Number(row.expense),
+            date: row.date,
+            description: row.description,
+            source_item_id: row.source_item_id,
+          }))
       )
       if (chunkRows.length < pageSize) break
     }

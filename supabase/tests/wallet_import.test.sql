@@ -275,7 +275,7 @@ SELECT public.post_wallet_import_record(
      "direction":"out","amount":1000,"date":"2024-08-10T03:00:00Z","description":"Sha only"}]'::jsonb
 );
 SELECT is(
-  (SELECT result->>'result' FROM public.post_wallet_import_record(
+  (SELECT (public.post_wallet_import_record(
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid,
     '{"source":"gopay","externalId":null,"fileSha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "raw":{"title":"Sha only","nominal":-1000,"total":1000,"occurredAt":"2024-08-10T03:00:00Z","cancelled":false},
@@ -283,7 +283,7 @@ SELECT is(
     '[{"key":"spend:1","kind":"spend","accountId":"60000000-0000-4000-8000-000000000001",
        "direction":"out","amount":1000,"date":"2024-08-10T03:00:00Z","description":"Sha only"}]'::jsonb,
     null, null
-  )),
+  ))->>'result'),
   'replayed',
   'record without external id is keyed by sha256'
 );
@@ -354,7 +354,7 @@ SELECT public.post_wallet_import_record(
   2
 );
 SELECT is(
-  (SELECT result->>'result' FROM public.post_wallet_import_record(
+  (SELECT (public.post_wallet_import_record(
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid,
     '{"source":"gopay","externalId":"EXT039","raw":{"title":"GoPulsa","nominal":-101500,"total":101500,"occurredAt":"2024-05-17T13:24:00Z","cancelled":false},
       "overrides":{"rupiahAmount":90000},"occurredAt":"2024-05-17T13:24:00Z","status":"posted","reviewReasons":[]}'::jsonb,
@@ -363,7 +363,7 @@ SELECT is(
     '{"unitAccountId":"70000000-0000-4000-8000-000000000001","amount":-11500,
       "occurredAt":"2024-05-17T13:24:00Z","description":"GoPulsa"}'::jsonb,
     2
-  )),
+  ))->>'result'),
   'replayed',
   'same plan with matching revision/duplicate revision replays'
 );

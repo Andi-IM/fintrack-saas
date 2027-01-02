@@ -55,9 +55,10 @@ export function useWalletImportCommit() {
     setRunning(true)
     setSaveError(null)
     stopRef.current = false
-    setStates(() =>
-      Object.fromEntries(tasks.map((task) => [task.rowKey, { status: 'queued' as const }]))
-    )
+    setStates((previous) => ({
+      ...previous,
+      ...Object.fromEntries(tasks.map((task) => [task.rowKey, { status: 'queued' as const }])),
+    }))
 
     try {
       if (mappings.length > 0) {
@@ -115,6 +116,9 @@ export function useWalletImportCommit() {
     async (tasks: CommitTask[], mappings: Mapping[]): Promise<void> => {
       tasksRef.current = tasks
       mappingsRef.current = mappings
+      setStates(
+        Object.fromEntries(tasks.map((task) => [task.rowKey, { status: 'queued' as const }]))
+      )
       await execute(tasks, mappings)
     },
     [execute]

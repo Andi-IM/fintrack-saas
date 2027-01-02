@@ -615,35 +615,147 @@ describe('wallet import server actions', () => {
     })
   })
 
-  it('rejects updating a record when its posted row has unresolved statement candidates', async () => {
+  it('updates an import-created row in place when statement candidates appear later', async () => {
     await saveWalletMappings(testMappings())
     const raw105 = rawByNo.get(105)!
     const created = await commitWalletImportRecord(makeCommitForm(raw105))
     expect(created.success).toBe(true)
     if (!created.success) return
     expect(db().cashFlows).toHaveLength(1)
+    const importRowId = db().cashFlows[0].id as string
 
+    const firstStatementId = 'c1111111-1111-4111-8111-111111111111'
+    const secondStatementId = 'c2222222-2222-4222-8222-222222222222'
     db().cashFlows.push(
-      makeStatementRow('c1111111-1111-4111-8111-111111111111'),
-      makeStatementRow('c2222222-2222-4222-8222-222222222222', {
-        source_item_id: 'item-2',
+      makeStatementRow(firstStatementId),
+      makeStatementRow(secondStatementId, { source_item_id: 'item-2' })
+    )
+
+    const updated = await updateWalletImportRecord({
+      recordId: created.data.recordId,
+      expectedRevision: 1,
+      overrides: { mainCategory: 'Keinginan (Wants)', subCategory: 'Hiburan' },
+    })
+    expect(updated.success).toBe(true)
+    if (!updated.success) return
+    expect(updated.data).toMatchObject({ status: 'posted', revision: 2, result: 'replaced' })
+    expect(db().cashFlows).toHaveLength(3)
+    expect(db().cashFlows.find((row) => row.id === importRowId)).toMatchObject({
+      account_id: TEST_ACCOUNT_IDS.jago,
+      expense: 30_950,
+      main_category: 'Keinginan (Wants)',
+      sub_category: 'Hiburan',
+    })
+    expect(db().walletImportLinks.find((link) => link.leg_key === 'spend:1')).toMatchObject({
+      linked_existing: false,
+      cash_flow_id: importRowId,
+    })
+  })
+
+  it('rejects changing an import-created leg account when a statement candidate exists there', async () => {
+    await saveWalletMappings(testMappings())
+    const raw105 = rawByNo.get(105)!
+    const created = await commitWalletImportRecord(makeCommitForm(raw105))
+    expect(created.success).toBe(true)
+    if (!created.success) return
+    expect(db().cashFlows).toHaveLength(1)
+    const importRowId = db().cashFlows[0].id as string
+    expect(db().cashFlows[0]).toMatchObject({ account_id: TEST_ACCOUNT_IDS.jago })
+
+    const occurredAt = raw105.occurredAt ?? '2024-08-05T05:00:00.000Z'
+    db().cashFlows.push(
+      makeStatementRow('c4444444-4444-4444-8444-444444444444', {
+        account_id: TEST_ACCOUNT_IDS.gopay,
+        date: occurredAt,
+        transaction_time: occurredAt,
+        created_at: occurredAt,
+        payment_method: 'GoPay Saldo',
+        source_item_id: 'item-gopay',
       })
     )
 
     const updated = await updateWalletImportRecord({
       recordId: created.data.recordId,
       expectedRevision: 1,
-      overrides: { mainCategory: 'Keinginan (Wants)' },
+      overrides: { accountId: TEST_ACCOUNT_IDS.gopay },
     })
     expect(updated.success).toBe(false)
     if (!updated.success) expect(updated.error).toBe('ambiguous_match')
     expect(db().walletImportRecords[0]).toMatchObject({ status: 'posted', revision: 1 })
-    expect(db().cashFlows).toHaveLength(3)
+    expect(db().cashFlows.find((row) => row.id === importRowId)).toMatchObject({
+      account_id: TEST_ACCOUNT_IDS.jago,
+    })
+    expect(db().cashFlows).toHaveLength(2)
   })
 
-  it('preserves an existing linked statement row when updating without incoming links', async () => {
+  it('rejects posting a needs_review record when its resolved row matches a statement candidate', async () => {
+    await saveWalletMappings(testMappings())
+    const raw39 = rawByNo.get(39)!
+    const created = await commitWalletImportRecord(makeCommitForm(raw39))
+    expect(created.success).toBe(true)
+    if (!created.success) return
+    expect(created.data.status).toBe('needs_review')
+    expect(db().cashFlows).toHaveLength(0)
+
+    const occurredAt = raw39.occurredAt ?? '2024-05-17T13:24:00.000Z'
+    db().cashFlows.push(
+      makeStatementRow('c5555555-5555-4555-8555-555555555555', {
+        account_id: TEST_ACCOUNT_IDS.gopay,
+        expense: 100_000,
+        income: 0,
+        date: occurredAt,
+        transaction_time: occurredAt,
+        created_at: occurredAt,
+        payment_method: 'GoPay Saldo',
+        description: 'GoPulsa - Token',
+        source_item_id: 'item-gopulsa',
+      })
+    )
+
+    const updated = await updateWalletImportRecord({
+      recordId: created.data.recordId,
+      expectedRevision: 1,
+      overrides: { rupiahAmount: 100_000 },
+    })
+    expect(updated.success).toBe(false)
+    if (!updated.success) expect(updated.error).toBe('ambiguous_match')
+    expect(db().walletImportRecords[0]).toMatchObject({ status: 'needs_review', revision: 1 })
+    expect(db().cashFlows).toHaveLength(1)
+  })
+
+  it('does not create another cash flow when re-committing a posted record while candidates exist', async () => {
+    await saveWalletMappings(testMappings())
+    const raw105 = rawByNo.get(105)!
+    const created = await commitWalletImportRecord(makeCommitForm(raw105))
+    expect(created.success).toBe(true)
+    if (!created.success) return
+    expect(db().cashFlows).toHaveLength(1)
+    const importRowId = db().cashFlows[0].id as string
+
+    db().cashFlows.push(
+      makeStatementRow('c6666666-6666-4666-8666-666666666666'),
+      makeStatementRow('c7777777-7777-4777-8777-777777777777', {
+        source_item_id: 'item-2',
+      })
+    )
+
+    const recommitted = await commitWalletImportRecord(makeCommitForm(raw105))
+    expect(recommitted.success).toBe(false)
+    if (!recommitted.success) expect(recommitted.error).toBe('ambiguous_match')
+    expect(db().cashFlows).toHaveLength(3)
+    expect(db().cashFlows.filter((row) => row.id === importRowId)).toHaveLength(1)
+    expect(db().walletImportRecords).toHaveLength(1)
+  })
+
+  it('keeps a linked statement row when another matching candidate exists and links are resent', async () => {
     const linkedId = 'c1111111-1111-4111-8111-111111111111'
-    seedDb({ cashFlows: [makeStatementRow(linkedId)] })
+    const unlinkedCandidateId = 'c2222222-2222-4222-8222-222222222222'
+    seedDb({
+      cashFlows: [
+        makeStatementRow(linkedId),
+        makeStatementRow(unlinkedCandidateId, { source_item_id: 'item-2' }),
+      ],
+    })
     await saveWalletMappings(testMappings())
     const raw105 = rawByNo.get(105)!
     const committed = await commitWalletImportRecord(
@@ -660,11 +772,33 @@ describe('wallet import server actions', () => {
     expect(updated.success).toBe(true)
     if (!updated.success) return
     expect(updated.data).toMatchObject({ status: 'posted', revision: 2, result: 'replaced' })
-    expect(db().cashFlows).toHaveLength(1)
-    expect(db().cashFlows[0]).toMatchObject({
-      id: linkedId,
+    expect(db().cashFlows).toHaveLength(2)
+    expect(db().cashFlows.find((row) => row.id === linkedId)).toMatchObject({
       main_category: 'Keinginan (Wants)',
       sub_category: 'Hiburan',
+    })
+    expect(db().cashFlows.some((row) => row.id === unlinkedCandidateId)).toBe(true)
+    expect(db().walletImportLinks.find((link) => link.leg_key === 'spend:1')).toMatchObject({
+      linked_existing: true,
+      cash_flow_id: linkedId,
+    })
+
+    const resent = await updateWalletImportRecord({
+      recordId: committed.data.recordId,
+      expectedRevision: 2,
+      overrides: {
+        mainCategory: 'Kebutuhan (Needs)',
+        subCategory: 'Lainnya',
+        links: { 'spend:1': linkedId },
+      },
+    })
+    expect(resent.success).toBe(true)
+    if (!resent.success) return
+    expect(resent.data).toMatchObject({ status: 'posted', revision: 3, result: 'replaced' })
+    expect(db().cashFlows).toHaveLength(2)
+    expect(db().cashFlows.find((row) => row.id === linkedId)).toMatchObject({
+      main_category: 'Kebutuhan (Needs)',
+      sub_category: 'Lainnya',
     })
     expect(db().walletImportLinks.find((link) => link.leg_key === 'spend:1')).toMatchObject({
       linked_existing: true,

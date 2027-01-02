@@ -201,7 +201,7 @@ export function parsePaymentMethod(rawMethod: string | null | undefined): Parsed
   }
   if (!raw) return empty
 
-  const cancelled = /dibatalkan/i.test(raw)
+  const cancelled = /dibatalkan|di-refund/i.test(raw)
   const flaggedReview = /perlu-tinjau/i.test(raw)
 
   let body = raw
@@ -226,10 +226,14 @@ export function parsePaymentMethod(rawMethod: string | null | undefined): Parsed
     }
   }
 
-  // Drop any remaining trailing status wrapper, e.g. `(Status: ...)`.
-  body = body.replace(/\s*\([^()]*\)\s*$/, (match) =>
-    /GoPay\s+Coins|Rp/i.test(match) ? match : ''
-  ).trim()
+  // Drop a remaining trailing status wrapper, e.g. `(Status: ...)`, but keep
+  // amount wrappers such as `(Rp19.998)` or `(2)` for the split parsers.
+  body = body
+    .replace(
+      /\s*\(\s*(?:status\b[^()]*|(?:dibatalkan|di-refund|perlu-tinjau)\b[^()]*)\s*\)\s*$/i,
+      ''
+    )
+    .trim()
 
   if (!body) return { ...empty, cancelled, flaggedReview, instruction }
 
