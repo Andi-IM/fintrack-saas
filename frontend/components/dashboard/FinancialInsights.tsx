@@ -15,7 +15,7 @@ import {
 } from "lucide-react"
 import { DashboardCashFlowEntry } from "@/lib/repositories/types"
 import { formatCurrency } from "@/lib/utils/transaction"
-import { summarizeEntries, emergencyFundRange } from "@/lib/utils/dashboard-summary"
+import { isFundTransfer, summarizeEntries, emergencyFundRange } from "@/lib/utils/dashboard-summary"
 import { cn } from "@/lib/utils"
 import { logError } from "@/lib/logging/log-error"
 
@@ -53,10 +53,13 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
     localStorage.setItem('fintrack_advisor_checklist', JSON.stringify(updated))
   }
 
+  // Transfer legs are internal movement and never income or expense.
+  const realTransactions = useMemo(() => transactions.filter(t => !isFundTransfer(t)), [transactions])
+
   // Monthly summary aggregation
   const monthlyData = useMemo(() => {
     const months: Record<string, { income: number; expense: number; net: number }> = {}
-    transactions.forEach(t => {
+    realTransactions.forEach(t => {
       const month = t.date.substring(0, 7) // YYYY-MM
       if (!months[month]) {
         months[month] = { income: 0, expense: 0, net: 0 }
@@ -66,7 +69,7 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
       months[month].net = months[month].income - months[month].expense
     })
     return months
-  }, [transactions])
+  }, [realTransactions])
 
   // Key monthly stats
   const { peakMonth, peakNet, worstMonth, worstNet, deficitMonths } = useMemo(() => {
@@ -104,16 +107,16 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
 
   // Top 5 Expenses
   const topExpenses = useMemo(() => {
-    return [...transactions]
+    return [...realTransactions]
       .filter(t => Number(t.expense || 0) > 0)
       .sort((a, b) => Number(b.expense || 0) - Number(a.expense || 0))
       .slice(0, 5)
-  }, [transactions])
+  }, [realTransactions])
 
   // Needs Category Ratio
   const needsStats = useMemo(() => {
-    const totalExp = transactions.reduce((acc, t) => acc + Number(t.expense || 0), 0)
-    const needsExp = transactions
+    const totalExp = realTransactions.reduce((acc, t) => acc + Number(t.expense || 0), 0)
+    const needsExp = realTransactions
       .filter(t => t.main_category === 'Needs' || t.main_category === 'Kebutuhan (Needs)')
       .reduce((acc, t) => acc + Number(t.expense || 0), 0)
     return {
@@ -121,11 +124,11 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
       totalExp,
       needsExp
     }
-  }, [transactions])
+  }, [realTransactions])
 
   // Receipts change collected
   const changeStats = useMemo(() => {
-    const changeTx = transactions.filter(t => 
+    const changeTx = realTransactions.filter(t => 
       t.description?.toLowerCase().includes('kembalian') && Number(t.income || 0) > 0
     )
     const total = changeTx.reduce((acc, t) => acc + Number(t.income || 0), 0)
@@ -133,7 +136,7 @@ export function FinancialInsights({ transactions }: { transactions: DashboardCas
       count: changeTx.length,
       total
     }
-  }, [transactions])
+  }, [realTransactions])
 
   const emergencyFund = useMemo(() => {
     const { avgMonthlyRealExpense } = summarizeEntries(transactions)

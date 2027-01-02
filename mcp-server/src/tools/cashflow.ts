@@ -363,7 +363,7 @@ export function registerCashFlowTools(server: McpServer, config: ServerConfig) {
         // 1. Verify existence and ownership
         const { data: existing, error: existErr } = await client
           .from('cash_flow')
-          .select('id, user_id, date, transaction_time, account_id, payment_method, transfer_group_id')
+          .select('id, user_id, date, transaction_time, account_id, payment_method, transfer_group_id, expense')
           .eq('id', args.id)
           .eq('user_id', targetUserId)
           .single();
@@ -372,6 +372,11 @@ export function registerCashFlowTools(server: McpServer, config: ServerConfig) {
           throw new Error(`Cash flow entry not found or not owned by user: ${args.id}`);
         }
         assertNotTransferRow(existing, 'update');
+        if (Number(existing.expense) < 0) {
+          throw new Error(
+            'Pengembalian dana tidak dapat diedit lewat formulir arus kas manual. Kelola dari catatan impor atau hapus transaksi.'
+          );
+        }
         if (args.main_category?.trim() === TRANSFER_MAIN_CATEGORY) {
           throw new Error(
             'Manual "Transfer Antar Akun" entries are not allowed; use create_account_transfer so both legs and the fee stay atomic and analytics exclude the legs'

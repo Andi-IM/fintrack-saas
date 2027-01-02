@@ -16,7 +16,7 @@ PR title MUST follow Conventional Commits: <type>(<scope>): <summary>.
 
 ## Type of change
 
-Mark exactly one primary type (drives Semantic Release versioning):
+Mark exactly one primary type. This checkbox records intent only — Semantic Release versioning is determined by the commit messages (Conventional Commits), not by this checkbox. The checked type must match the type in the relevant commit or squash commit message.
 
 - [ ] `feat` — new feature (minor)
 - [ ] `fix` — bug fix (patch)
@@ -27,7 +27,7 @@ Mark exactly one primary type (drives Semantic Release versioning):
 - [ ] `test` — tests only
 - [ ] `chore` — build, package, CI, tooling
 
-- [ ] `BREAKING CHANGE` — incompatible change (major); migration steps are in Summary
+- [ ] `BREAKING CHANGE` — incompatible change (major); migration steps are in Summary. Checking this box alone does not make a major release: the relevant commit or squash commit must carry a `BREAKING CHANGE: ...` footer or `!` after the type (e.g. `feat!: ...`).
 
 ## Scope
 

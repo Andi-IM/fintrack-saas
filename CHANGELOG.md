@@ -1,3 +1,66 @@
+# [1.40.0-rc.8](https://github.com/Andi-IM/fintrack-saas/compare/v1.40.0-rc.7...v1.40.0-rc.8) (2027-01-02)
+
+
+### Bug Fixes
+
+* keep refresh from showing a stale wallet preview ([176e0b0](https://github.com/Andi-IM/fintrack-saas/commit/176e0b09422804a38c50a48aa3b7542e90cc6272))
+
+# [1.40.0-rc.7](https://github.com/Andi-IM/fintrack-saas/compare/v1.40.0-rc.6...v1.40.0-rc.7) (2027-01-02)
+
+
+### Bug Fixes
+
+* guard needs_review replay and keep mapping load errors ([81e2007](https://github.com/Andi-IM/fintrack-saas/commit/81e2007250f0a37e0fe7874da27c2422cfc56cba))
+
+# [1.40.0-rc.6](https://github.com/Andi-IM/fintrack-saas/compare/v1.40.0-rc.5...v1.40.0-rc.6) (2027-01-02)
+
+
+### Bug Fixes
+
+* delete saved wallet mappings and allow exact re-import ([8ebbb53](https://github.com/Andi-IM/fintrack-saas/commit/8ebbb53f61f262dc653d342add54272ff74b68a8))
+
+# [1.40.0-rc.5](https://github.com/Andi-IM/fintrack-saas/compare/v1.40.0-rc.4...v1.40.0-rc.5) (2027-01-02)
+
+
+### Bug Fixes
+
+* address second CodeRabbit review on wallet import ([29bb2da](https://github.com/Andi-IM/fintrack-saas/commit/29bb2daf3a27326ced40d160e63bfa401f12a873))
+
+# [1.40.0-rc.4](https://github.com/Andi-IM/fintrack-saas/compare/v1.40.0-rc.3...v1.40.0-rc.4) (2027-01-02)
+
+
+### Bug Fixes
+
+* guard refund edits in MCP and keep wallet mappings consistent ([7efe4db](https://github.com/Andi-IM/fintrack-saas/commit/7efe4db819cc0b68a160194f6e06c3be60be6cfc))
+
+# [1.40.0-rc.3](https://github.com/Andi-IM/fintrack-saas/compare/v1.40.0-rc.2...v1.40.0-rc.3) (2027-01-02)
+
+
+### Bug Fixes
+
+* address CodeRabbit findings on GoPay import ([0880d96](https://github.com/Andi-IM/fintrack-saas/commit/0880d96b32b46492e38be34333efb274609ae7ec))
+
+# [1.40.0-rc.2](https://github.com/Andi-IM/fintrack-saas/compare/v1.40.0-rc.1...v1.40.0-rc.2) (2027-01-02)
+
+
+### Bug Fixes
+
+* enforce server-side wallet import and refund guards ([6f8e1a1](https://github.com/Andi-IM/fintrack-saas/commit/6f8e1a14c050f603bc4f38189663e62e43bb5784))
+
+# [1.40.0-rc.1](https://github.com/Andi-IM/fintrack-saas/compare/v1.39.6-rc.1...v1.40.0-rc.1) (2027-01-02)
+
+
+### Features
+
+* add GoPay evidence import and coins ledger ([82bcb65](https://github.com/Andi-IM/fintrack-saas/commit/82bcb65f19c192a1281af1e52ef8ee4aeb7b9c84))
+
+## [1.39.6-rc.1](https://github.com/Andi-IM/fintrack-saas/compare/v1.39.5...v1.39.6-rc.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* **docs:** address CodeRabbit minor findings from [#151](https://github.com/Andi-IM/fintrack-saas/issues/151) ([8f9d076](https://github.com/Andi-IM/fintrack-saas/commit/8f9d0765aeb585588fd11460c95c587b42a36457)), closes [#2](https://github.com/Andi-IM/fintrack-saas/issues/2)
+
 ## [1.39.5](https://github.com/Andi-IM/fintrack-saas/compare/v1.39.4...v1.39.5) (2027-01-01)
 
 

@@ -2,6 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { CashFlowList } from '@/features/cash-flow/components/CashFlowList'
 import { useCashFlowController } from '@/features/cash-flow/hooks/use-cash-flow-controller'
+import { getWalletEvidenceUrl } from '@/features/wallet-import/actions/wallet-import'
+
+vi.mock('@/features/wallet-import/actions/wallet-import', () => ({
+  getWalletEvidenceUrl: vi.fn(),
+}))
 
 
 // Mock next/navigation
@@ -307,6 +312,53 @@ describe('CashFlowList Component', () => {
     const incomeEls = screen.getAllByText(/\+\s*(Rp\.?\s*)?10\.000\.000/)
     expect(incomeEls.length).toBeGreaterThan(0)
     expect(incomeEls[0].className).toContain('text-emerald-700')
+  })
+
+  it('renders a negative expense refund as money coming back', () => {
+    const refundTx = {
+      ...mockTransactions[0],
+      id: 'tx-refund',
+      description: 'Pengembalian Dana',
+      income: 0,
+      expense: -605,
+      main_category: 'Lainnya',
+    }
+    vi.mocked(useCashFlowController).mockReturnValue({
+      ...mockControllerReturn,
+      paginatedTransactions: [refundTx],
+    })
+    render(<CashFlowList transactions={[refundTx]} totalItems={1} timeRange="ALL" />)
+
+    const labels = screen.getAllByText('Pengembalian dana')
+    expect(labels.length).toBeGreaterThan(0)
+    const amounts = screen.getAllByText(/\+\s*(Rp\.?\s*)?605/)
+    expect(amounts.length).toBeGreaterThan(0)
+    expect(amounts[0].className).not.toContain('text-rose-700')
+  })
+
+  it('routes imported rows to import detail and opens evidence from the row', async () => {
+    vi.mocked(getWalletEvidenceUrl).mockResolvedValue({
+      success: true,
+      data: { url: 'https://example.test/evidence.png' },
+    })
+    render(
+      <CashFlowList
+        transactions={mockTransactions}
+        totalItems={mockTransactions.length}
+        timeRange="ALL"
+        importLinks={{ 'tx-1': 'record-1' }}
+      />
+    )
+
+    const detailBtn = screen.getByRole('button', { name: 'Detail impor Beli Kopi Susu' })
+    fireEvent.click(detailBtn)
+    expect(mockPush).toHaveBeenCalledWith('/import?record=record-1')
+
+    const evidenceBtn = screen.getByRole('button', { name: 'Lihat bukti Beli Kopi Susu' })
+    fireEvent.click(evidenceBtn)
+    await waitFor(() =>
+      expect(getWalletEvidenceUrl).toHaveBeenCalledWith({ cashFlowId: 'tx-1' })
+    )
   })
 
   it('does not call handleDelete if window.confirm returns false in mobile drawer', () => {

@@ -115,6 +115,13 @@ export async function updateCashFlow(
   try {
     const repo = getCashFlowRepository()
     const existingRow = await repo.findById(id)
+    if (existingRow && Number(existingRow.expense) < 0) {
+      return {
+        success: false,
+        error:
+          'Pengembalian dana tidak dapat diedit lewat formulir arus kas manual. Kelola dari catatan impor atau hapus transaksi.',
+      }
+    }
     if (existingRow?.transfer_group_id) {
       return {
         success: false,
@@ -163,6 +170,9 @@ export async function deleteCashFlow(id: string): Promise<ActionResponse<void>> 
     return { success: true }
   } catch (error: any) {
     logError("Error deleting cash flow:", error)
+    if (String(error?.message ?? '').includes('transfer_managed_by_import')) {
+      return { success: false, error: 'transfer_managed_by_import' }
+    }
     return { success: false, error: error.message || 'Database error occurred' }
   }
 }

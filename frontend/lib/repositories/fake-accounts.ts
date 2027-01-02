@@ -205,6 +205,12 @@ export class FakeAccountRepository implements AccountRepositoryWithBalance {
     if (existing.length === 0) {
       throw new Error('transfer group not found for this user')
     }
+    const linkedImport = (db.walletImportLinks ?? []).some((link) =>
+      existing.some((row) => row.id === link.cash_flow_id)
+    )
+    if (linkedImport) {
+      throw new Error('transfer_managed_by_import')
+    }
     const legs = buildTransferLegs(ownerId, transferGroupId, from, to, input)
     db.cashFlows = [
       ...(db.cashFlows || []).filter((row) => !existing.includes(row)),
@@ -235,7 +241,20 @@ export class FakeAccountRepository implements AccountRepositoryWithBalance {
     if (existing.length === 0) {
       throw new Error('transfer group not found for this user')
     }
-    db.cashFlows = (db.cashFlows || []).filter((row) => !existing.includes(row))
+    const linkedExistingImport = (db.walletImportLinks ?? []).some(
+      (link) =>
+        link.linked_existing && existing.some((row) => row.id === link.cash_flow_id)
+    )
+    if (linkedExistingImport) {
+      throw new Error('transfer_managed_by_import')
+    }
+    const deletedIds = new Set(existing.map((row) => row.id))
+    db.cashFlows = (db.cashFlows || []).filter((row) => !deletedIds.has(row.id))
+    if (db.walletImportLinks) {
+      db.walletImportLinks = db.walletImportLinks.filter(
+        (link) => !deletedIds.has(link.cash_flow_id)
+      )
+    }
     writeDB(db)
     return { transfer_group_id: transferGroupId, deleted_rows: existing.length }
   }

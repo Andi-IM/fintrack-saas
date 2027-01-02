@@ -15,12 +15,13 @@ import {
 } from '@/components/ui/dialog'
 import { getNavigationContext, NAV_ITEMS, type NavigationSection } from './navigation'
 
-const IMPORT_SECTIONS: NavigationSection[] = ['receipts', 'statements']
+const IMPORT_SECTIONS: NavigationSection[] = ['receipts', 'statements', 'import']
 const MOBILE_NAV_ITEMS = NAV_ITEMS.filter((item) => !IMPORT_SECTIONS.includes(item.section))
 
 const IMPORT_LINKS = [
   { href: '/add?scan=Receipt', label: 'Pindai struk' },
   { href: '/add?scan=BankStatement', label: 'Unggah mutasi bank' },
+  { href: '/import', label: 'Impor bukti GoPay' },
   { href: '/receipts', label: 'Riwayat struk' },
   { href: '/statements', label: 'Riwayat bank' },
 ]
@@ -47,7 +48,7 @@ function ImportMenu({ active }: { active: boolean }) {
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Impor data</DialogTitle>
-          <DialogDescription>Pindai struk atau unggah mutasi bank, atau buka riwayatnya.</DialogDescription>
+          <DialogDescription>Pindai struk, unggah mutasi bank, impor bukti GoPay, atau buka riwayatnya.</DialogDescription>
         </DialogHeader>
         <nav aria-label="Pilihan impor" className="flex flex-col gap-1">
           {IMPORT_LINKS.map((link) => (

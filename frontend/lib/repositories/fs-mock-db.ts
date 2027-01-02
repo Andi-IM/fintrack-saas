@@ -9,6 +9,12 @@ export interface MockDatabase {
   statementItems: Tables<'bank_statement_items'>[]
   receipts: Tables<'receipts'>[]
   accounts: Tables<'accounts'>[]
+  walletImportRecords?: Tables<'wallet_import_records'>[]
+  walletImportLinks?: Tables<'wallet_import_links'>[]
+  walletImportMappings?: Tables<'wallet_import_mappings'>[]
+  unitAccounts?: Tables<'unit_accounts'>[]
+  unitLedgerEntries?: Tables<'unit_ledger_entries'>[]
+  walletEvidenceObjects?: Record<string, { contentType: string; size: number }>
 }
 
 const DB_PATH = path.join(process.cwd(), '.e2e-db.json')

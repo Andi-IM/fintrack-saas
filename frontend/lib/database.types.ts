@@ -640,6 +640,195 @@ export type Database = {
           },
         ]
       }
+      unit_accounts: {
+        Row: {
+          created_at: string
+          display_name: string
+          id: string
+          opening_balance: number
+          opening_balance_at: string
+          unit_code: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          display_name: string
+          id?: string
+          opening_balance?: number
+          opening_balance_at: string
+          unit_code: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          display_name?: string
+          id?: string
+          opening_balance?: number
+          opening_balance_at?: string
+          unit_code?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      unit_ledger_entries: {
+        Row: {
+          amount: number
+          created_at: string
+          description: string | null
+          id: string
+          occurred_at: string
+          record_id: string
+          unit_account_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          description?: string | null
+          id?: string
+          occurred_at: string
+          record_id: string
+          unit_account_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          description?: string | null
+          id?: string
+          occurred_at?: string
+          record_id?: string
+          unit_account_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      wallet_import_links: {
+        Row: {
+          cash_flow_id: string
+          created_at: string
+          leg_key: string
+          linked_existing: boolean
+          prior: Json | null
+          record_id: string
+          user_id: string
+        }
+        Insert: {
+          cash_flow_id: string
+          created_at?: string
+          leg_key: string
+          linked_existing?: boolean
+          prior?: Json | null
+          record_id: string
+          user_id: string
+        }
+        Update: {
+          cash_flow_id?: string
+          created_at?: string
+          leg_key?: string
+          linked_existing?: boolean
+          prior?: Json | null
+          record_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      wallet_import_mappings: {
+        Row: {
+          account_id: string | null
+          created_at: string
+          id: string
+          key: string
+          kind: string
+          main_category: string | null
+          source: string
+          sub_category: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          account_id?: string | null
+          created_at?: string
+          id?: string
+          key: string
+          kind: string
+          main_category?: string | null
+          source?: string
+          sub_category?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          account_id?: string | null
+          created_at?: string
+          id?: string
+          key?: string
+          kind?: string
+          main_category?: string | null
+          source?: string
+          sub_category?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      wallet_import_records: {
+        Row: {
+          created_at: string
+          evidence_path: string | null
+          external_id: string | null
+          file_sha256: string | null
+          id: string
+          occurred_at: string | null
+          overrides: Json
+          raw: Json
+          review_reasons: string[]
+          revision: number
+          source: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          evidence_path?: string | null
+          external_id?: string | null
+          file_sha256?: string | null
+          id?: string
+          occurred_at?: string | null
+          overrides?: Json
+          raw: Json
+          review_reasons?: string[]
+          revision?: number
+          source?: string
+          status: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          evidence_path?: string | null
+          external_id?: string | null
+          file_sha256?: string | null
+          id?: string
+          occurred_at?: string | null
+          overrides?: Json
+          raw?: Json
+          review_reasons?: string[]
+          revision?: number
+          source?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       account_balances: {
@@ -738,6 +927,36 @@ export type Database = {
         }
         Relationships: []
       }
+      unit_account_balances: {
+        Row: {
+          current_balance: number | null
+          display_name: string | null
+          opening_balance: number | null
+          opening_balance_at: string | null
+          unit_account_id: string | null
+          unit_code: string | null
+          user_id: string | null
+        }
+        Insert: {
+          current_balance?: number | null
+          display_name?: string | null
+          opening_balance?: number | null
+          opening_balance_at?: string | null
+          unit_account_id?: string | null
+          unit_code?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          current_balance?: number | null
+          display_name?: string | null
+          opening_balance?: number | null
+          opening_balance_at?: string | null
+          unit_account_id?: string | null
+          unit_code?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       create_account_transfer: {
@@ -821,6 +1040,16 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      post_wallet_import_record: {
+        Args: {
+          p_expected_revision?: number
+          p_legs?: Json
+          p_record: Json
+          p_unit_entry?: Json
+          p_user_id: string
+        }
+        Returns: Json
       }
       verify_and_use_api_key: {
         Args: { p_key_hash: string; p_required_scope: string }

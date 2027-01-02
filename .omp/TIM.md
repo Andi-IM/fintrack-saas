@@ -1,7 +1,7 @@
 # Orkestrasi Tim Multi-Agent (`omp`)
 
 Dokumen ini mengatur cara kerja tim pengembangan produk multi-agent di repositori `fintrack-saas` menggunakan `omp`.
-Keputusan routing `product-owner`, `frontend-specialist`, dan `backend-specialist` merujuk pada [ADR-114](file:///D:/01_Projects/digital-wellness/fintrack-saas/docs/decisions/114-local-product-owner-and-specialists.md).
+Keputusan routing `product-owner`, `frontend-specialist`, dan `backend-specialist` merujuk pada [ADR-114](../docs/decisions/114-local-product-owner-and-specialists.md).
 
 ## 1. Susunan Tim
 
@@ -29,9 +29,9 @@ architect
    │
    ▼  [Gerbang Persetujuan #1: Arsitektur & Kontrak]
    │
-   ├──► frontend-specialist ∥ backend-specialist   (isolated: true)
+   ▼  [Gerbang Persetujuan #2: Sebelum Implementasi Paralel]
    │
-   ▼  [Gerbang Persetujuan #2: Sebelum Implementasi Paralel / Sebelum Merge]
+   ├──► frontend-specialist ∥ backend-specialist   (isolated: true)
    │
   qa ──► reviewer-tim ──► docs-writer (changelog / draf PR, atau sesuai kebutuhan) ──► [Gerbang Persetujuan #3: Sebelum Merge & Rilis] ──► release
 ```

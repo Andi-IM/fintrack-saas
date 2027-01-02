@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Account, AccountType } from '@/lib/repositories/types'
 import type { AccountWithBalance } from '@/features/accounts/types'
 import { formatMoney, totalsByCurrency } from '@/features/accounts/money'
+import { jakartaDateTimeInputToIso, toJakartaDateTimeInput } from '@/lib/utils/date'
 import { archiveAccount, insertAccount, updateAccount } from '@/features/accounts/actions/accounts'
 
 const TYPE_LABELS: Record<AccountType, string> = {
@@ -166,6 +167,17 @@ function AccountTotals({ accounts }: { accounts: AccountWithBalance[] }) {
   )
 }
 
+function isOpeningBalanceUnset(account: Account): boolean {
+  const metadata = account.metadata
+  return (
+    !!metadata &&
+    typeof metadata === 'object' &&
+    !Array.isArray(metadata) &&
+    (metadata as Record<string, unknown>).opening_balance_unset === true &&
+    Number(account.opening_balance) === 0
+  )
+}
+
 function AccountCard({
   account,
   onEdit,
@@ -222,6 +234,9 @@ function AccountCard({
             <span className="rounded-full bg-slate-100 dark:bg-muted px-2 py-0.5 text-muted-foreground">Di luar net worth</span>
           )}
           {account.is_default && <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-indigo-700">Default</span>}
+          {isOpeningBalanceUnset(account) && (
+            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800">Saldo awal belum diisi</span>
+          )}
           {account.status === 'closed' && <span className="rounded-full bg-slate-200 px-2 py-0.5 text-muted-foreground">Arsip</span>}
         </div>
         <div className="pt-2 border-t space-y-0.5">
@@ -253,12 +268,22 @@ function AccountForm({ initialData, onDone }: { initialData?: Account; onDone: (
   const [currency, setCurrency] = useState(initialData?.currency ?? 'IDR')
   const [openingBalance, setOpeningBalance] = useState(String(initialData?.opening_balance ?? 0))
   const [openingBalanceInvalid, setOpeningBalanceInvalid] = useState(false)
+  const [openingBalanceUnset, setOpeningBalanceUnset] = useState(() => {
+    const metadata = initialData?.metadata
+    return (
+      !!metadata &&
+      typeof metadata === 'object' &&
+      !Array.isArray(metadata) &&
+      (metadata as Record<string, unknown>).opening_balance_unset === true
+    )
+  })
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setServerError(null)
     const form = new FormData(event.currentTarget)
     const openingDate = String(form.get('opening_balance_at') || '')
+    const parsedOpeningDate = openingDate ? jakartaDateTimeInputToIso(openingDate) : undefined
     const payload = {
       type,
       institution_name: type === 'cash' ? null : String(form.get('institution_name') || '').trim() || null,
@@ -268,8 +293,9 @@ function AccountForm({ initialData, onDone }: { initialData?: Account; onDone: (
       ownership,
       owner_label: String(form.get('owner_label') || '').trim() || null,
       include_in_net_worth: includeInNetWorth,
-      opening_balance: Number(openingBalance || 0),
-      opening_balance_at: openingDate ? new Date(openingDate).toISOString() : undefined,
+      opening_balance: openingBalanceUnset ? 0 : Number(openingBalance || 0),
+      opening_balance_at: parsedOpeningDate,
+      openingBalanceUnset,
       status: initialData?.status ?? 'active',
       is_default: form.get('is_default') === 'on',
       sort_order: Number(form.get('sort_order') || 0),
@@ -389,27 +415,35 @@ function AccountForm({ initialData, onDone }: { initialData?: Account; onDone: (
           <Label htmlFor="account-opening-balance" className={labelClass}>Saldo Awal</Label>
           <MoneyInput
             id="account-opening-balance"
-            value={openingBalance}
+            value={openingBalanceUnset ? '0' : openingBalance}
             onValueChange={setOpeningBalance}
             onErrorChange={setOpeningBalanceInvalid}
             allowNegative
             currency={currency.toUpperCase()}
-            disabled={isPending}
+            disabled={isPending || openingBalanceUnset}
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="account-opening-date" className={labelClass}>Tanggal Saldo Awal</Label>
+          <Label htmlFor="account-opening-date" className={labelClass}>Tanggal Saldo Awal (WIB, UTC+07:00)</Label>
           <Input
             id="account-opening-date"
             name="opening_balance_at"
             type="datetime-local"
-            defaultValue={initialData?.opening_balance_at?.slice(0, 16) ?? ''}
+            defaultValue={toJakartaDateTimeInput(initialData?.opening_balance_at)}
             className="h-11 rounded-lg font-mono"
           />
         </div>
       </div>
 
       <div className="flex flex-wrap gap-5 text-sm">
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={openingBalanceUnset}
+            onChange={(event) => setOpeningBalanceUnset(event.target.checked)}
+          />
+          Saldo awal belum diisi (pakai saldo 0)
+        </label>
         <label className="flex items-center gap-2">
           <input
             type="checkbox"
@@ -427,7 +461,7 @@ function AccountForm({ initialData, onDone }: { initialData?: Account; onDone: (
       <input type="hidden" name="sort_order" value={initialData?.sort_order ?? 0} />
 
       <DialogFooter>
-        <Button type="submit" disabled={isPending || openingBalanceInvalid} className="bg-indigo-600 text-white hover:bg-indigo-700">
+        <Button type="submit" disabled={isPending || (openingBalanceInvalid && !openingBalanceUnset)} className="bg-indigo-600 text-white hover:bg-indigo-700">
           {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           {initialData ? 'Simpan' : 'Buat Akun'}
         </Button>

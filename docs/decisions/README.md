@@ -118,3 +118,4 @@ Setiap keputusan desain yang signifikan dan berpengaruh besar terhadap struktur 
 - [ADR-112](112-reject-tombstoned-direct-insert.md) - Reject direct inserts of tombstoned scan requests
 - [ADR-113](113-markdown-linting.md) - Repository Markdown Linting
 - [ADR-114](114-local-product-owner-and-specialists.md) - Project-Local Product Owner and Specialist Agents
+- [ADR-115](115-gopay-evidence-import.md) - GoPay Evidence Import with Atomic, Idempotent Posting

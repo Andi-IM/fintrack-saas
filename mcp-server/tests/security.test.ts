@@ -1773,3 +1773,24 @@ test('cash wallet tools are a deprecated alias over cash accounts with account_b
   expectSuccess(deletedAgain);
   assert.equal((deletedAgain.data as Row).already_archived, true);
 });
+
+test('update_cash_flow_entry rejects a refund row and leaves it unchanged', async () => {
+  const fake = new FakeSupabase();
+  const tools = registerAll(fake);
+  const refund = fake.addRow('cash_flow', {
+    user_id: USER_A,
+    date: '2026-12-24T08:00:00.000Z',
+    main_category: 'Kebutuhan (Needs)',
+    description: 'Refund kopi',
+    income: 0,
+    expense: -605,
+    transfer_group_id: null,
+  });
+  const before = { ...refund };
+
+  expectError(
+    await tools.call('update_cash_flow_entry', { id: refund.id, expense: 605, description: 'Diubah' }),
+    /Pengembalian dana tidak dapat diedit/,
+  );
+  assert.deepEqual(fake.table('cash_flow'), [before]);
+});
