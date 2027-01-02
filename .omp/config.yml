@@ -1,3 +1,4 @@
 # Let product-owner (depth 1) delegate to specialists (depth 2); specialists cannot spawn further.
 task:
   maxRecursionDepth: 2
+  maxConcurrency: 4
