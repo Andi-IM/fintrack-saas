@@ -101,7 +101,10 @@ blocks the commit until the account's opening date or statements are fixed.
 
 Private bucket `wallet-evidence`, path `<user_id>/gopay/<sha256>.<ext>`,
 access limited to the owner who is also a vault member, 300-second signed
-URLs. A failed commit removes its upload only under the ADR-099 rule.
+URLs. Wallet evidence is never deleted automatically: the path is
+content-addressed, so another commit of the same file may depend on the
+object, and a retry reuses it. The ADR-099 compensating delete does not apply
+here; it still applies to receipts and statements, whose paths are per request.
 
 ### 8. Bank statement matching
 
@@ -159,8 +162,9 @@ change.
 - Two transfer RPCs and the statement sync trigger change and need regression
   tests.
 - Resuming requires selecting the files again; unconfirmed edits are lost.
-- A crash between upload and RPC can leave an orphan object; the
-  content-addressed path is reused on retry.
+- A failed or interrupted commit can leave a screenshot with no record in the
+  private bucket until someone removes it by hand; a retry reuses the
+  content-addressed path.
 - Trust boundary (ADR-091): TSV, files and client payloads are untrusted. The
   RPC validates ownership, vault membership, path and amounts itself.
   Screenshots and raw fields contain personal data and must never be logged.

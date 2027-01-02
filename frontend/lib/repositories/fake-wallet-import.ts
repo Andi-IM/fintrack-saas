@@ -1249,34 +1249,16 @@ export class FakeWalletImportRepository implements WalletImportRepository {
     path: string,
     bytes: Buffer,
     contentType: string
-  ): Promise<{ created: boolean }> {
+  ): Promise<void> {
     const ownerId = this.owner(userId)
     if (!path.startsWith(`${ownerId}/gopay/`)) {
       throw rpcError('evidencePath must be under the owner folder', '42501')
     }
     const db = readDB()
     db.walletEvidenceObjects ??= {}
-    if (db.walletEvidenceObjects[path]) return { created: false }
+    if (db.walletEvidenceObjects[path]) return
     db.walletEvidenceObjects[path] = { contentType, size: bytes.length }
     writeDB(db)
-    return { created: true }
-  }
-
-  async removeEvidence(userId: string | null, path: string): Promise<void> {
-    this.owner(userId)
-    const db = readDB()
-    if (db.walletEvidenceObjects) {
-      delete db.walletEvidenceObjects[path]
-      writeDB(db)
-    }
-  }
-
-  async countRecordsByEvidencePath(userId: string | null, path: string): Promise<number> {
-    const db = readDB()
-    const ownerId = this.owner(userId)
-    return (db.walletImportRecords ?? []).filter(
-      (row) => row.user_id === ownerId && row.evidence_path === path
-    ).length
   }
 
   async createEvidenceSignedUrl(userId: string | null, path: string): Promise<string> {
