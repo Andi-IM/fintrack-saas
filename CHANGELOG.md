@@ -1,3 +1,11 @@
+## [1.40.4-rc.2](https://github.com/Andi-IM/fintrack-saas/compare/v1.40.4-rc.1...v1.40.4-rc.2) (2027-01-02)
+
+
+### Bug Fixes
+
+* **wallet-import:** move focus to the opened record detail ([8e21d21](https://github.com/Andi-IM/fintrack-saas/commit/8e21d2124ba4873c21dd86f0395454d9cb120e68))
+* **wallet-import:** name the focused record detail region ([fd5b31d](https://github.com/Andi-IM/fintrack-saas/commit/fd5b31d55ab3dc1c89660d937f54ac0ef6135899))
+
 ## [1.40.4-rc.1](https://github.com/Andi-IM/fintrack-saas/compare/v1.40.3...v1.40.4-rc.1) (2027-01-02)
 
 
