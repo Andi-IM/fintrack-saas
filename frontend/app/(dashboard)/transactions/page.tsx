@@ -1,5 +1,6 @@
 import { getCashFlow } from '@/features/cash-flow/actions/cash_flow'
 import { CashFlowList } from '@/features/cash-flow/components/CashFlowList'
+import { getWalletImportLinksForCashFlows } from '@/features/wallet-import/actions/wallet-import'
 import Link from 'next/link'
 import { Plus } from 'lucide-react'
 
@@ -28,6 +29,10 @@ export default async function TransactionsPage({
     page: parseInt(page, 10) || 1,
     limit: parseInt(pageSize, 10) || 15
   })
+  const linkResponse = result.data.length > 0
+    ? await getWalletImportLinksForCashFlows(result.data.map((row) => row.id))
+    : null
+  const importLinks = linkResponse?.success ? linkResponse.data ?? {} : {}
 
   return (
     <div className="space-y-6">
@@ -52,6 +57,7 @@ export default async function TransactionsPage({
         transactions={result.data} 
         totalItems={result.count}
         timeRange={range} 
+        importLinks={importLinks}
       />
     </div>
   )

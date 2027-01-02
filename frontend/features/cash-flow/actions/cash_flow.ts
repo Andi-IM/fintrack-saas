@@ -163,6 +163,9 @@ export async function deleteCashFlow(id: string): Promise<ActionResponse<void>> 
     return { success: true }
   } catch (error: any) {
     logError("Error deleting cash flow:", error)
+    if (String(error?.message ?? '').includes('transfer_managed_by_import')) {
+      return { success: false, error: 'transfer_managed_by_import' }
+    }
     return { success: false, error: error.message || 'Database error occurred' }
   }
 }

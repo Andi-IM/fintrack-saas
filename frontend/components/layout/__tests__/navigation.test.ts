@@ -28,6 +28,15 @@ describe('getNavigationContext', () => {
     expect(editContext.breadcrumbs.at(-1)).toEqual({ label: 'Ubah Transaksi' })
   })
 
+  it('puts the GoPay import route under Impor navigation', () => {
+    const context = getNavigationContext('/import')
+    expect(context.activeSection).toBe('import')
+    expect(context.breadcrumbs).toEqual([
+      { label: 'Dashboard', href: '/' },
+      { label: 'Impor' },
+    ])
+  })
+
   it('shows only the Transaksi breadcrumb on the transactions list route', () => {
     expect(getNavigationContext('/transactions').breadcrumbs).toEqual([
       { label: 'Dashboard', href: '/' },

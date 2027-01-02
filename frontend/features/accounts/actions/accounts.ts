@@ -31,6 +31,7 @@ const accountSchema = z.object({
   include_in_net_worth: z.boolean().optional(),
   opening_balance: z.coerce.number().finite().optional().default(0),
   opening_balance_at: z.string().optional(),
+  openingBalanceUnset: z.boolean().optional(),
   status: z.enum(['active', 'closed']).optional().default('active'),
   is_default: z.boolean().optional().default(false),
   sort_order: z.coerce.number().int().optional().default(0),
@@ -85,17 +86,33 @@ export async function getAccountById(id: string): Promise<Account | null> {
   }
 }
 
+function withOpeningBalanceUnsetMetadata(
+  metadata: Account['metadata'] | undefined,
+  flag: boolean | undefined
+): Account['metadata'] | undefined {
+  if (flag === undefined) return metadata
+  const base =
+    metadata && typeof metadata === 'object' && !Array.isArray(metadata)
+      ? { ...metadata }
+      : {}
+  if (flag) base.opening_balance_unset = true
+  else delete base.opening_balance_unset
+  return base
+}
+
 export async function insertAccount(input: AccountInput): Promise<ActionResponse<Account>> {
   const parsed = accountSchema.safeParse(input)
   if (!parsed.success) return validationError(parsed.error)
+  const { openingBalanceUnset, ...rest } = parsed.data
 
   try {
     const inserted = await getAccountRepository().create({
-      ...parsed.data,
-      institution_name: parsed.data.type === 'cash' ? null : parsed.data.institution_name || null,
-      currency: parsed.data.currency.toUpperCase(),
+      ...rest,
+      institution_name: rest.type === 'cash' ? null : rest.institution_name || null,
+      currency: rest.currency.toUpperCase(),
       include_in_net_worth:
-        parsed.data.include_in_net_worth ?? parsed.data.ownership !== 'custodial',
+        rest.include_in_net_worth ?? rest.ownership !== 'custodial',
+      metadata: withOpeningBalanceUnsetMetadata({}, openingBalanceUnset) ?? {},
     })
     invalidateCache(CACHE_PATHS)
     return { success: true, data: inserted }
@@ -108,14 +125,18 @@ export async function insertAccount(input: AccountInput): Promise<ActionResponse
 export async function updateAccount(id: string, input: AccountInput): Promise<ActionResponse<Account>> {
   const parsed = accountSchema.safeParse(input)
   if (!parsed.success) return validationError(parsed.error)
+  const { openingBalanceUnset, ...rest } = parsed.data
 
   try {
+    const existing = await getAccountRepository().findById(id)
+    const metadata = withOpeningBalanceUnsetMetadata(existing?.metadata, openingBalanceUnset)
     const updated = await getAccountRepository().update(id, {
-      ...parsed.data,
-      institution_name: parsed.data.type === 'cash' ? null : parsed.data.institution_name || null,
-      currency: parsed.data.currency.toUpperCase(),
+      ...rest,
+      institution_name: rest.type === 'cash' ? null : rest.institution_name || null,
+      currency: rest.currency.toUpperCase(),
       include_in_net_worth:
-        parsed.data.include_in_net_worth ?? parsed.data.ownership !== 'custodial',
+        rest.include_in_net_worth ?? rest.ownership !== 'custodial',
+      ...(metadata !== undefined ? { metadata } : {}),
     })
     invalidateCache(CACHE_PATHS)
     return { success: true, data: updated }
@@ -251,6 +272,9 @@ export async function updateTransfer(
     return { success: true, data: result }
   } catch (error: any) {
     logError('Error updating transfer:', error)
+    if (String(error?.message ?? '').includes('transfer_managed_by_import')) {
+      return { success: false, error: 'transfer_managed_by_import' }
+    }
     return { success: false, error: error.message || 'Database error occurred' }
   }
 }
@@ -271,6 +295,9 @@ export async function deleteTransfer(
     return { success: true, data: result }
   } catch (error: any) {
     logError('Error deleting transfer:', error)
+    if (String(error?.message ?? '').includes('transfer_managed_by_import')) {
+      return { success: false, error: 'transfer_managed_by_import' }
+    }
     return { success: false, error: error.message || 'Database error occurred' }
   }
 }

@@ -23,6 +23,18 @@ export default async function AddTransactionPage({
     ? await getAccountTransfer(transferGroupId)
     : null
   const isTransferMode = !scan && (mode === 'transfer' || transferGroupId !== null)
+  // One-leg transfer groups (imported top-ups) and refund rows (negative
+  // expense) are owned by the import flow; the manual forms cannot represent
+  // them without corrupting the transfer group or the refund sign.
+  const blockedEditMessage = !scan && initialData
+    ? transferGroupId
+      ? transferInitialData
+        ? null
+        : 'Transfer ini memiliki satu sisi atau tidak lengkap, jadi tidak dapat diedit lewat formulir transfer. Kelola dari catatan impor.'
+      : Number(initialData.expense) < 0
+        ? 'Pengembalian dana tidak dapat diedit lewat formulir arus kas manual. Kelola dari catatan impor atau hapus transaksi.'
+        : null
+    : null
 
   const accounts = await getAccounts({ status: 'active' })
 
@@ -47,15 +59,12 @@ export default async function AddTransactionPage({
       <div className="grid gap-6 grid-cols-1">
         {scan ? (
           <ScanDialog scanContext={scan as 'BankStatement' | 'Receipt'} accounts={accounts} />
+        ) : blockedEditMessage ? (
+          <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm font-semibold text-rose-700">
+            {blockedEditMessage}
+          </p>
         ) : isTransferMode ? (
-          transferGroupId && !transferInitialData ? (
-            <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm font-semibold text-rose-700">
-              Transfer ini tidak dapat dimuat secara utuh, jadi tidak dapat diedit per transaksi.
-              Periksa kembali dari daftar transaksi.
-            </p>
-          ) : (
-            <TransferForm accounts={accounts} initialData={transferInitialData} />
-          )
+          <TransferForm accounts={accounts} initialData={transferInitialData} />
         ) : (
           <CashFlowForm initialData={initialData} accounts={accounts} />
         )}

@@ -206,6 +206,40 @@ describe('TransactionChart balance fill', () => {
     ])
   })
 
+  it('excludes transfer legs (transfer group + Transfer Antar Akun) from income and expense', () => {
+    const transferOut: DashboardCashFlowEntry = {
+      ...tx('tr-out', '2026-12-02', 0, 500000),
+      main_category: 'Transfer Antar Akun',
+      sub_category: 'Transfer Keluar',
+      transfer_group_id: 'group-1',
+      description: 'Top up GoPay',
+    }
+    const transferIn: DashboardCashFlowEntry = {
+      ...tx('tr-in', '2026-12-02', 500000, 0),
+      main_category: 'Transfer Antar Akun',
+      sub_category: 'Transfer Masuk',
+      transfer_group_id: 'group-1',
+      description: 'Top up GoPay',
+    }
+    const fee: DashboardCashFlowEntry = {
+      ...tx('tr-fee', '2026-12-02', 0, 5000),
+      main_category: 'Kebutuhan (Needs)',
+      sub_category: 'Biaya Transfer',
+      transfer_group_id: 'group-1',
+    }
+    const spend = tx('spend', '2026-12-03', 0, 12000)
+    render(<TransactionChart transactions={[transferOut, transferIn, fee, spend]} />)
+
+    const chartData = JSON.parse(
+      screen.getByTestId('area-chart').getAttribute('data-points') ?? '[]'
+    ) as Array<{ date: string; income: number; expense: number; balance: number }>
+
+    expect(chartData).toEqual([
+      { date: '2026-12-02', income: 0, expense: 5000, balance: -5000 },
+      { date: '2026-12-03', income: 0, expense: 12000, balance: -17000 },
+    ])
+  })
+
   it('leaves flow mode areas and income/expense gradients unchanged', () => {
     const { container } = render(<TransactionChart transactions={mixedTransactions} />)
 

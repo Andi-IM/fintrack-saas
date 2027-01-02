@@ -10,7 +10,7 @@ import { DashboardCashFlowEntry } from "@/lib/repositories/types"
 import { cn } from '@/lib/utils'
 import Link from 'next/link'
 import { formatCurrency } from '@/lib/utils/transaction'
-import { summarizeEntries } from '@/lib/utils/dashboard-summary'
+import { isFundTransfer, summarizeEntries } from '@/lib/utils/dashboard-summary'
 import { ChartDataTable, type ChartDataRow } from '@/components/charts/ChartDataTable'
 
 const BALANCE_POSITIVE = '#6366f1'
@@ -82,6 +82,9 @@ export function TransactionChart({ transactions }: { transactions: DashboardCash
 
   const chartData = useMemo(() => {
     const chartDataMap = transactions.reduce((acc, tx) => {
+      // Transfer legs are internal movement; keep the chart on real cash flow
+      // like summarizeEntries does.
+      if (isFundTransfer(tx)) return acc
       const dateKey = tx.date.split('T')[0]
       if (!acc[dateKey]) acc[dateKey] = { date: dateKey, income: 0, expense: 0 }
       acc[dateKey].income += Number(tx.income || 0)
