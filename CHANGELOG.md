@@ -1,3 +1,10 @@
+# [1.40.0-rc.7](https://github.com/Andi-IM/fintrack-saas/compare/v1.40.0-rc.6...v1.40.0-rc.7) (2027-01-02)
+
+
+### Bug Fixes
+
+* guard needs_review replay and keep mapping load errors ([81e2007](https://github.com/Andi-IM/fintrack-saas/commit/81e2007250f0a37e0fe7874da27c2422cfc56cba))
+
 # [1.40.0-rc.6](https://github.com/Andi-IM/fintrack-saas/compare/v1.40.0-rc.5...v1.40.0-rc.6) (2027-01-02)
 
 
