@@ -1,3 +1,10 @@
+# [1.40.0-rc.1](https://github.com/Andi-IM/fintrack-saas/compare/v1.39.6-rc.1...v1.40.0-rc.1) (2027-01-02)
+
+
+### Features
+
+* add GoPay evidence import and coins ledger ([82bcb65](https://github.com/Andi-IM/fintrack-saas/commit/82bcb65f19c192a1281af1e52ef8ee4aeb7b9c84))
+
 ## [1.39.6-rc.1](https://github.com/Andi-IM/fintrack-saas/compare/v1.39.5...v1.39.6-rc.1) (2027-01-02)
 
 
