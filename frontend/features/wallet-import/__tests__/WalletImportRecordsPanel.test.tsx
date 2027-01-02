@@ -119,6 +119,55 @@ describe('WalletImportRecordsPanel', () => {
     expect(coinRow!.textContent).not.toMatch(/Rp/)
   })
 
+  it('scrolls to and focuses the detail panel once when a record is opened', async () => {
+    const scrolled: Element[] = []
+    const spy = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
+      scrolled.push(this)
+    })
+    render(
+      <WalletImportRecordsPanel
+        initialRecords={[flaggedRecord, coinRecord]}
+        initialNextCursor={null}
+        accounts={accounts}
+      />
+    )
+    expect(scrolled).toHaveLength(0)
+
+    const row = screen.getByText('Pembayaran VISA').closest('li')!
+    fireEvent.click(within(row).getByRole('button', { name: /Tinjau/ }))
+    const heading = await screen.findByRole('heading', { name: 'Pembayaran VISA' })
+
+    expect(scrolled).toHaveLength(1)
+    expect(scrolled[0]).toContainElement(heading)
+    expect(scrolled[0]).toHaveFocus()
+    expect(scrolled[0]).toBe(screen.getByRole('region', { name: 'Detail catatan Pembayaran VISA' }))
+    spy.mockRestore()
+  })
+
+  it('scrolls to a deep-linked record that has to be looked up', async () => {
+    const scrolled: Element[] = []
+    const spy = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
+      scrolled.push(this)
+    })
+    vi.mocked(listWalletImportRecords).mockResolvedValue({
+      success: true,
+      data: { items: [flaggedRecord], nextCursor: null },
+    })
+    render(
+      <WalletImportRecordsPanel
+        initialRecords={[coinRecord]}
+        initialNextCursor={null}
+        accounts={accounts}
+        initialSelectedId="rec-189"
+      />
+    )
+
+    const heading = await screen.findByRole('heading', { name: 'Pembayaran VISA' })
+    expect(scrolled).toHaveLength(1)
+    expect(scrolled[0]).toContainElement(heading)
+    spy.mockRestore()
+  })
+
   it('completes a flagged record and posts it through updateWalletImportRecord', async () => {
     render(
       <WalletImportRecordsPanel
