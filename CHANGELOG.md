@@ -1,3 +1,10 @@
+# [1.40.0-rc.2](https://github.com/Andi-IM/fintrack-saas/compare/v1.40.0-rc.1...v1.40.0-rc.2) (2027-01-02)
+
+
+### Bug Fixes
+
+* enforce server-side wallet import and refund guards ([6f8e1a1](https://github.com/Andi-IM/fintrack-saas/commit/6f8e1a14c050f603bc4f38189663e62e43bb5784))
+
 # [1.40.0-rc.1](https://github.com/Andi-IM/fintrack-saas/compare/v1.39.6-rc.1...v1.40.0-rc.1) (2027-01-02)
 
 
