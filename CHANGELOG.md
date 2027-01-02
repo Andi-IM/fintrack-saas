@@ -1,3 +1,10 @@
+# [1.40.0-rc.6](https://github.com/Andi-IM/fintrack-saas/compare/v1.40.0-rc.5...v1.40.0-rc.6) (2027-01-02)
+
+
+### Bug Fixes
+
+* delete saved wallet mappings and allow exact re-import ([8ebbb53](https://github.com/Andi-IM/fintrack-saas/commit/8ebbb53f61f262dc653d342add54272ff74b68a8))
+
 # [1.40.0-rc.5](https://github.com/Andi-IM/fintrack-saas/compare/v1.40.0-rc.4...v1.40.0-rc.5) (2027-01-02)
 
 
