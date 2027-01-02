@@ -356,6 +356,31 @@ describe('wallet import server actions', () => {
     expect(db().cashFlows).toHaveLength(1)
   })
 
+  it('does not treat a needs_review re-commit as a replay once a statement row matches', async () => {
+    const raw73 = rawByNo.get(73)!
+    const first = await commitWalletImportRecord(makeCommitForm(raw73))
+    expect(first.success).toBe(true)
+    if (!first.success) return
+    expect(first.data.status).toBe('needs_review')
+
+    await saveWalletMappings(testMappings())
+    db().cashFlows.push(
+      makeStatementRow('cf-statement-73', {
+        date: '2024-06-30T05:35:00.000Z',
+        transaction_time: '2024-06-30T05:35:00.000Z',
+        expense: 605,
+        account_id: TEST_ACCOUNT_IDS.gopay,
+      })
+    )
+
+    const again = await commitWalletImportRecord(makeCommitForm(raw73))
+    expect(again.success).toBe(false)
+    if (!again.success) expect(again.error).toBe('ambiguous_match')
+    expect(db().cashFlows.map((row) => row.id)).toEqual(['cf-statement-73'])
+    expect(db().walletImportRecords).toHaveLength(1)
+    expect(db().walletImportRecords[0]).toMatchObject({ status: 'needs_review', revision: 1 })
+  })
+
   it('commits a split proof with a separate coin unit entry, then reports coin balance and history', async () => {
     await saveWalletMappings(testMappings())
     const raw105 = rawByNo.get(105)!

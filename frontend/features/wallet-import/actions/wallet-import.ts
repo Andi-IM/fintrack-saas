@@ -222,6 +222,7 @@ async function isExactReplay(
   if (matches.length !== 1) return false
   const existing = matches[0]
   return (
+    existing.status === 'posted' &&
     stableStringify(existing.raw) === stableStringify(raw) &&
     stableStringify(existing.overrides) === stableStringify(overrides)
   )

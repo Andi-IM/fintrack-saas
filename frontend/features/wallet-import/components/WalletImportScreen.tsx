@@ -41,6 +41,19 @@ interface TsvCache {
 
 const COMMITTABLE_OUTCOMES: PreviewOutcome[] = ['post', 'evidence_only', 'needs_review']
 
+function mergeMappings(previous: Mapping[], saved: Mapping[]): Mapping[] {
+  if (saved.length === 0) return previous
+  if (previous.length === 0) return saved
+  const merged = new Map(
+    previous.map((mapping) => [`${mapping.kind}:${mapping.key}`, mapping])
+  )
+  for (const mapping of saved) {
+    const mapKey = `${mapping.kind}:${mapping.key}`
+    if (!merged.has(mapKey)) merged.set(mapKey, mapping)
+  }
+  return [...merged.values()]
+}
+
 export function WalletImportScreen({ accounts }: WalletImportScreenProps) {
   const router = useRouter()
   const evidence = useEvidenceFileSelection()
@@ -54,6 +67,7 @@ export function WalletImportScreen({ accounts }: WalletImportScreenProps) {
   const [setupError, setSetupError] = useState<string | null>(null)
   const [mappings, setMappings] = useState<Mapping[]>([])
   const [mappingError, setMappingError] = useState<string | null>(null)
+  const [mappingLoadError, setMappingLoadError] = useState<string | null>(null)
   const [mappingBusy, setMappingBusy] = useState(false)
   const [overrides, setOverrides] = useState<Record<string, Overrides>>({})
   const [activeOutcome, setActiveOutcome] = useState<PreviewOutcome | 'all'>('all')
@@ -73,7 +87,11 @@ export function WalletImportScreen({ accounts }: WalletImportScreenProps) {
   }
 
   const previewStale =
-    dirtyToken > 0 || Boolean(previewHook.error) || mappingBusy || Boolean(mappingError)
+    dirtyToken > 0 ||
+    Boolean(previewHook.error) ||
+    mappingBusy ||
+    Boolean(mappingError) ||
+    Boolean(mappingLoadError)
 
   useEffect(() => {
     let cancelled = false
@@ -81,30 +99,37 @@ export function WalletImportScreen({ accounts }: WalletImportScreenProps) {
       .then((response) => {
         if (cancelled) return
         if (!response.success) {
-          setMappingError(response.error || 'Gagal memuat pemetaan tersimpan.')
+          setMappingLoadError(response.error || 'Gagal memuat pemetaan tersimpan.')
           return
         }
         const saved = response.data ?? []
-        if (saved.length === 0) return
-        setMappings((previous) => {
-          if (previous.length === 0) return saved
-          const merged = new Map(
-            previous.map((mapping) => [`${mapping.kind}:${mapping.key}`, mapping])
-          )
-          for (const mapping of saved) {
-            const mapKey = `${mapping.kind}:${mapping.key}`
-            if (!merged.has(mapKey)) merged.set(mapKey, mapping)
-          }
-          return [...merged.values()]
-        })
+        setMappings((previous) => mergeMappings(previous, saved))
+        setMappingLoadError(null)
       })
       .catch(() => {
-        if (!cancelled) setMappingError('Gagal memuat pemetaan tersimpan.')
+        if (!cancelled) setMappingLoadError('Gagal memuat pemetaan tersimpan.')
       })
     return () => {
       cancelled = true
     }
   }, [])
+
+  const reloadMappings = async (): Promise<Mapping[] | null> => {
+    try {
+      const response = await listWalletMappings()
+      if (!response.success) {
+        setMappingLoadError(response.error || 'Gagal memuat pemetaan tersimpan.')
+        return null
+      }
+      const merged = mergeMappings(mappings, response.data ?? [])
+      setMappings(merged)
+      setMappingLoadError(null)
+      return merged
+    } catch {
+      setMappingLoadError('Gagal memuat pemetaan tersimpan.')
+      return null
+    }
+  }
 
   const buildPreviewInput = () => {
     if (!tsvCache) return null
@@ -207,8 +232,12 @@ export function WalletImportScreen({ accounts }: WalletImportScreenProps) {
     const input = buildPreviewInput()
     if (!input) return
     setMappingError(null)
+    const loadedMappings = await reloadMappings()
     const token = dirtyToken
-    const result = await previewHook.run(input)
+    const result = await previewHook.run({
+      ...input,
+      mappings: loadedMappings ?? input.mappings,
+    })
     if (result) {
       setDirtyToken((current) => (current === token ? 0 : current))
     }
@@ -415,6 +444,11 @@ export function WalletImportScreen({ accounts }: WalletImportScreenProps) {
                 {previewHook.error}
               </p>
             )}
+            {mappingLoadError && (
+              <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm font-semibold text-rose-700">
+                {mappingLoadError}
+              </p>
+            )}
             <Button
               type="button"
               onClick={handlePreview}
@@ -472,6 +506,11 @@ export function WalletImportScreen({ accounts }: WalletImportScreenProps) {
               {previewHook.error && (
                 <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm font-semibold text-rose-700">
                   {previewHook.error}
+                </p>
+              )}
+              {mappingLoadError && (
+                <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm font-semibold text-rose-700">
+                  {mappingLoadError}
                 </p>
               )}
               {setupError && (

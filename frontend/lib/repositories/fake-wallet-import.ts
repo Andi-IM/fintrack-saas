@@ -300,13 +300,13 @@ export class FakeWalletImportRepository implements WalletImportRepository {
     userId: string | null,
     target: { kind: MappingKind; key: string }
   ): Promise<void> {
-    if (!userId) throw new Error('Unauthorized')
+    const ownerId = this.owner(userId)
     const key = normalizeMappingKey(target.key)
     if (!key) return
     const db = readDB()
     const mappings = db.walletImportMappings ?? []
     const remaining = mappings.filter(
-      (row) => !(row.user_id === userId && row.kind === target.kind && row.key === key)
+      (row) => !(row.user_id === ownerId && row.kind === target.kind && row.key === key)
     )
     if (remaining.length === mappings.length) return
     db.walletImportMappings = remaining

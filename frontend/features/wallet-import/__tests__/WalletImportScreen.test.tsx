@@ -268,6 +268,43 @@ describe('WalletImportScreen', () => {
     )
   })
 
+  it('keeps confirm blocked after a failed mapping load until refresh reloads it', async () => {
+    vi.mocked(listWalletMappings).mockResolvedValue({
+      success: false,
+      error: 'Gagal memuat pemetaan tersimpan.',
+    })
+    render(<WalletImportScreen accounts={accounts} />)
+    fireEvent.change(screen.getByLabelText('index.tsv'), {
+      target: { files: [tsvFile('index.tsv', 'idx\tfile\n1\t1.png')] },
+    })
+    fireEvent.change(screen.getByLabelText('jenis_pembayaran_bukti.tsv'), {
+      target: { files: [tsvFile('jenis_pembayaran_bukti.tsv', 'idx\tteks\n1\tx')] },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /Buat pratinjau/ }))
+
+    const select = await screen.findByLabelText<HTMLSelectElement>('Jago')
+    const confirm = screen.getByRole('button', { name: /Konfirmasi impor 3 bukti/ })
+    expect(screen.getByText(/Gagal memuat pemetaan tersimpan/)).toBeInTheDocument()
+    expect(confirm).toBeDisabled()
+    vi.mocked(previewWalletImport).mockClear()
+
+    fireEvent.change(select, { target: { value: 'acc-gopay' } })
+
+    // The debounced re-preview succeeds, yet saved mappings are still unknown.
+    await waitFor(() => expect(previewWalletImport).toHaveBeenCalled(), { timeout: 2000 })
+    await waitFor(() =>
+      expect(screen.queryByText(/Memperbarui pratinjau/)).not.toBeInTheDocument()
+    )
+    expect(screen.getByText(/Gagal memuat pemetaan tersimpan/)).toBeInTheDocument()
+    expect(confirm).toBeDisabled()
+
+    vi.mocked(listWalletMappings).mockResolvedValue({ success: true, data: [] })
+    fireEvent.click(screen.getByRole('button', { name: /Perbarui pratinjau/ }))
+
+    await waitFor(() => expect(confirm).toBeEnabled())
+    expect(screen.queryByText(/Gagal memuat pemetaan tersimpan/)).not.toBeInTheDocument()
+  })
+
   it('keeps the mapping and blocks confirm when deleting it fails', async () => {
     vi.mocked(deleteWalletMapping).mockResolvedValue({
       success: false,
