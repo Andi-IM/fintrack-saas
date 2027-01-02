@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { Json, Tables } from '@/lib/database.types'
 import type {
   LegKey,
@@ -73,7 +74,7 @@ interface PlanLeg extends PreviewLeg {
 }
 
 function newId(): string {
-  return globalThis.crypto?.randomUUID?.() || `id-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
+  return globalThis.crypto?.randomUUID?.() ?? randomUUID()
 }
 
 function rpcError(message: string, code = 'P0001'): Error {
