@@ -79,8 +79,11 @@ export function WalletImportRecordsPanel({
 
   // The detail renders below the whole list, so bring it into view once per
   // selection (button or ?record= link). Saving keeps the id, so no re-scroll.
+  // Focus moves too, so the next Tab continues inside the detail, not the list.
   useEffect(() => {
-    if (selectedId) detailRef.current?.scrollIntoView({ block: 'start' })
+    if (!selectedId) return
+    detailRef.current?.scrollIntoView({ block: 'start' })
+    detailRef.current?.focus({ preventScroll: true })
   }, [selectedId])
 
   const [syncedInitial, setSyncedInitial] = useState(initialRecords)
@@ -397,7 +400,7 @@ export function WalletImportRecordsPanel({
         )}
 
         {selectedRecord && (
-          <div ref={detailRef} className="border-t border-slate-100 pt-6">
+          <div ref={detailRef} tabIndex={-1} className="border-t border-slate-100 pt-6">
             <ImportRecordDetail
               key={`${selectedRecord.id}:${selectedRecord.revision}`}
               record={selectedRecord}

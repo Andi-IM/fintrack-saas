@@ -119,7 +119,7 @@ describe('WalletImportRecordsPanel', () => {
     expect(coinRow!.textContent).not.toMatch(/Rp/)
   })
 
-  it('scrolls to the detail panel once when a record is opened', async () => {
+  it('scrolls to and focuses the detail panel once when a record is opened', async () => {
     const scrolled: Element[] = []
     const spy = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
       scrolled.push(this)
@@ -139,6 +139,7 @@ describe('WalletImportRecordsPanel', () => {
 
     expect(scrolled).toHaveLength(1)
     expect(scrolled[0]).toContainElement(heading)
+    expect(scrolled[0]).toHaveFocus()
     spy.mockRestore()
   })
 
