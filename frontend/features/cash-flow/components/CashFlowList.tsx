@@ -317,10 +317,10 @@ export function CashFlowList({
           <Table className="w-full text-left">
             <TableHeader className="bg-slate-50 dark:bg-muted text-[10px] uppercase text-muted-foreground font-bold border-b border-slate-100">
               <TableRow>
-                <TableHead className="px-6 py-3 font-bold text-muted-foreground w-40">Waktu</TableHead>
-                <TableHead className="px-6 py-3 font-bold text-muted-foreground">Deskripsi / Kategori</TableHead>
-                <TableHead className="px-6 py-3 text-right font-bold text-muted-foreground">Nominal</TableHead>
-                <TableHead className="px-6 py-3 text-center font-bold text-muted-foreground w-24">Aksi</TableHead>
+                <TableHead className="px-3 lg:px-6 py-3 font-bold text-muted-foreground w-40">Waktu</TableHead>
+                <TableHead className="px-3 lg:px-6 py-3 font-bold text-muted-foreground">Deskripsi / Kategori</TableHead>
+                <TableHead className="px-3 lg:px-6 py-3 text-right font-bold text-muted-foreground">Nominal</TableHead>
+                <TableHead className="px-3 lg:px-6 py-3 text-center font-bold text-muted-foreground w-24">Aksi</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody data-state="loaded" className="divide-y divide-slate-100 text-sm">
@@ -340,11 +340,11 @@ export function CashFlowList({
 
                   return (
                     <TableRow key={tx.id} data-testid="tx-row" className="hover:bg-slate-50 dark:hover:bg-muted transition-colors group">
-                      <TableCell className="px-6 py-4 text-muted-foreground whitespace-nowrap align-top text-xs">
+                      <TableCell className="px-3 lg:px-6 py-4 text-muted-foreground lg:whitespace-nowrap whitespace-normal align-top text-xs">
                         {format(new Date(tx.date), "dd MMM yyyy, HH:mm")}
                       </TableCell>
-                      <TableCell className="px-6 py-4 font-medium text-foreground">
-                        <span data-testid="tx-desc" className="block mb-1 group-hover:text-indigo-600 transition-colors break-words leading-relaxed text-sm">
+                      <TableCell className="px-3 lg:px-6 py-4 font-medium text-foreground whitespace-normal">
+                        <span data-testid="tx-desc" className="block mb-1 group-hover:text-indigo-600 transition-colors [overflow-wrap:anywhere] leading-relaxed text-sm">
                           {tx.description || "Tanpa Deskripsi"}
                         </span>
                         <div className="flex items-center gap-2 flex-wrap mt-1.5">
@@ -382,15 +382,15 @@ export function CashFlowList({
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className={cn("px-6 py-4 text-right font-bold whitespace-nowrap align-top font-mono", positive ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400')}>
+                      <TableCell className={cn("px-3 lg:px-6 py-4 text-right font-bold whitespace-nowrap align-top font-mono", positive ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400')}>
                         <div className="flex items-center justify-end gap-1">
                           <span className="sr-only">{transactionAmount(tx).label}</span>
                           {positive ? <Plus className="w-3 h-3" aria-hidden="true" /> : <Minus className="w-3 h-3" aria-hidden="true" />}
                           {formatCurrency(amount)}
                         </div>
                       </TableCell>
-                      <TableCell className="px-6 py-4 text-center whitespace-nowrap align-top">
-                        <div className="flex items-center justify-center gap-3 opacity-100 lg:opacity-40 lg:group-hover:opacity-100 focus-within:opacity-100 transition-all duration-200">
+                      <TableCell className="px-3 lg:px-6 py-4 text-center whitespace-nowrap align-top">
+                        <div className="flex items-center justify-center gap-1 lg:gap-3 opacity-100 lg:opacity-40 lg:group-hover:opacity-100 focus-within:opacity-100 transition-all duration-200">
                           {importRecordId && (
                             <Button variant="ghost" size="icon" onClick={() => setEvidenceTarget({ cashFlowId: tx.id })} className="h-11 w-11 lg:h-8 lg:w-8 text-violet-700 hover:text-violet-800 hover:bg-violet-50 transition-colors" aria-label={`Lihat bukti ${tx.description || 'arus kas'}`}>
                               <Eye className="w-5 h-5 lg:w-4 lg:h-4" />
