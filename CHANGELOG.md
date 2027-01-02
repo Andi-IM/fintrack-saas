@@ -1,3 +1,10 @@
+## [1.40.4-rc.1](https://github.com/Andi-IM/fintrack-saas/compare/v1.40.3...v1.40.4-rc.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* **wallet-import:** scroll to the record detail when it opens ([e4ad35c](https://github.com/Andi-IM/fintrack-saas/commit/e4ad35c8ec4f4d32820e97a22ed4c1f203bb4c2e))
+
 ## [1.40.3](https://github.com/Andi-IM/fintrack-saas/compare/v1.40.2...v1.40.3) (2027-01-02)
 
 
