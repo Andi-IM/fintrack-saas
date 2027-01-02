@@ -140,6 +140,7 @@ describe('WalletImportRecordsPanel', () => {
     expect(scrolled).toHaveLength(1)
     expect(scrolled[0]).toContainElement(heading)
     expect(scrolled[0]).toHaveFocus()
+    expect(scrolled[0]).toBe(screen.getByRole('region', { name: 'Detail catatan Pembayaran VISA' }))
     spy.mockRestore()
   })
 
