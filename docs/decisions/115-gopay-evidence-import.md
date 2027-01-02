@@ -109,7 +109,24 @@ A candidate has the same account, direction and amount and a calendar date
 within one day (Asia/Jakarta). Linking always needs user confirmation. The
 statement row becomes the single cash row and the import-created row is
 removed. Replacing or deleting a statement detaches linked rows instead of
-deleting them, and an exact, unique replacement row takes the link over.
+deleting them.
+
+Replacement statement rows take the links over one-to-one (migration
+`20270102000004`). A group is the same user, account, income, expense and
+Asia/Jakarta calendar day. The old side is detached rows linked to an existing
+transaction; the new side is unlinked rows from the same uploaded bank
+statement only. Identical rows from other statements are never taken.
+Identical descriptions pair first, the remainder pairs in time order, and ties
+break on row id. The number of pairs is the smaller of the two sides: surplus
+old rows stay detached and surplus new rows stay unlinked. A statement row
+already linked to another import record is never taken. Each pair moves the
+link, categories, transfer fields and receipt to the new row and removes the
+old one.
+
+Accepted trade-off: identical rows may swap categories or receipts among
+themselves, and so may rows paired by time order when their descriptions
+differ. Amounts, day and account match, so balances and daily totals do not
+change.
 
 ## Alternatives Considered
 

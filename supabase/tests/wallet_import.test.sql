@@ -523,9 +523,12 @@ SELECT public.post_wallet_import_record(
   'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid,
   '{"source":"gopay","externalId":"EXTLINK2","raw":{"title":"Linked 2","nominal":-12345,"total":12345,"occurredAt":"2024-09-10T04:00:00Z","cancelled":false},
     "overrides":{},"occurredAt":"2024-09-10T04:00:00Z","status":"posted","reviewReasons":[]}'::jsonb,
-  '[{"key":"spend:1","kind":"spend","accountId":"60000000-0000-4000-8000-000000000002",
-     "direction":"out","amount":12345,"date":"2024-09-10T04:00:00Z","mainCategory":"Keinginan (Wants)","subCategory":"Hiburan","description":"Linked 2",
-     "linkCashFlowId":"81000000-0000-4000-8000-000000000001"}]'::jsonb
+  jsonb_set(
+    '[{"key":"spend:1","kind":"spend","accountId":"60000000-0000-4000-8000-000000000002",
+       "direction":"out","amount":12345,"date":"2024-09-10T04:00:00Z","mainCategory":"Keinginan (Wants)","subCategory":"Hiburan","description":"Linked 2"}]'::jsonb,
+    '{0,linkCashFlowId}',
+    (SELECT to_jsonb(id) FROM public.cash_flow WHERE source_item_id = '81000000-0000-4000-8000-000000000001')
+  )
 );
 SELECT is(
   (SELECT cf.id FROM public.cash_flow cf
@@ -606,9 +609,12 @@ SELECT public.post_wallet_import_record(
   'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid,
   '{"source":"gopay","externalId":"EXTRELINK2","raw":{"title":"Relink 2","nominal":-22222,"total":22222,"occurredAt":"2024-10-05T04:00:00Z","cancelled":false},
     "overrides":{},"occurredAt":"2024-10-05T04:00:00Z","status":"posted","reviewReasons":[]}'::jsonb,
-  '[{"key":"spend:1","kind":"spend","accountId":"60000000-0000-4000-8000-000000000002",
-     "direction":"out","amount":22222,"date":"2024-10-05T04:00:00Z","mainCategory":"Keinginan (Wants)","subCategory":"Hiburan","description":"Relink 2",
-     "linkCashFlowId":"81000000-0000-4000-8000-000000000002"}]'::jsonb
+  jsonb_set(
+    '[{"key":"spend:1","kind":"spend","accountId":"60000000-0000-4000-8000-000000000002",
+       "direction":"out","amount":22222,"date":"2024-10-05T04:00:00Z","mainCategory":"Keinginan (Wants)","subCategory":"Hiburan","description":"Relink 2"}]'::jsonb,
+    '{0,linkCashFlowId}',
+    (SELECT to_jsonb(id) FROM public.cash_flow WHERE source_item_id = '81000000-0000-4000-8000-000000000002')
+  )
 );
 
 DELETE FROM public.bank_statements WHERE id = '80000000-0000-4000-8000-000000000002';
@@ -659,6 +665,245 @@ SELECT is(
   )),
   1,
   'the earlier non-linked proof still exists'
+);
+
+-- Multiple identical rows. Replacement rows of one upload are inserted with
+-- constraints deferred, as the relink trigger sees them in a real transaction.
+
+-- Posts a GoPay proof linked to the statement row created from p_item_id.
+CREATE FUNCTION pg_temp.link_import(p_external_id text, p_amount numeric, p_day date, p_item_id uuid)
+RETURNS jsonb
+LANGUAGE sql
+AS $$
+  SELECT public.post_wallet_import_record(
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid,
+    jsonb_build_object(
+      'source', 'gopay', 'externalId', p_external_id,
+      'raw', jsonb_build_object(
+        'title', p_external_id, 'nominal', -p_amount, 'total', p_amount,
+        'occurredAt', p_day::text || 'T04:00:00Z', 'cancelled', false),
+      'overrides', '{}'::jsonb, 'occurredAt', p_day::text || 'T04:00:00Z',
+      'status', 'posted', 'reviewReasons', '[]'::jsonb),
+    jsonb_build_array(jsonb_build_object(
+      'key', 'spend:1', 'kind', 'spend', 'accountId', '60000000-0000-4000-8000-000000000002',
+      'direction', 'out', 'amount', p_amount, 'date', p_day::text || 'T04:00:00Z',
+      'description', p_external_id,
+      'linkCashFlowId', (SELECT id FROM public.cash_flow WHERE source_item_id = p_item_id)))
+  );
+$$;
+
+-- Statement item behind the row that an import is currently linked to
+-- (NULL when that row is detached).
+CREATE FUNCTION pg_temp.linked_item(p_external_id text)
+RETURNS uuid
+LANGUAGE sql
+AS $$
+  SELECT cf.source_item_id
+  FROM public.wallet_import_records r
+  JOIN public.wallet_import_links l ON l.record_id = r.id AND l.leg_key = 'spend:1'
+  JOIN public.cash_flow cf ON cf.id = l.cash_flow_id
+  WHERE r.external_id = p_external_id;
+$$;
+
+INSERT INTO public.bank_statements (
+  id, user_id, bank_name, statement_period, opening_balance, closing_balance, file_path
+) VALUES
+  ('80000000-0000-4000-8000-000000000011', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+   'Jago', '2023-01-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/twins.pdf'),
+  ('80000000-0000-4000-8000-000000000012', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+   'Jago', '2023-02-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/desc.pdf'),
+  ('80000000-0000-4000-8000-000000000013', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+   'Jago', '2023-03-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/surplus.pdf'),
+  ('80000000-0000-4000-8000-000000000014', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+   'Jago', '2023-04-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/taken.pdf');
+INSERT INTO public.bank_statement_items (
+  id, statement_id, date, description, amount, type
+) VALUES
+  ('81000000-0000-4000-8000-000000000011', '80000000-0000-4000-8000-000000000011',
+   '2023-01-10', 'Twin', 33333, 'expense'),
+  ('81000000-0000-4000-8000-000000000012', '80000000-0000-4000-8000-000000000011',
+   '2023-01-10', 'Twin', 33333, 'expense'),
+  ('81000000-0000-4000-8000-000000000021', '80000000-0000-4000-8000-000000000012',
+   '2023-02-10', 'Kopi', 44444, 'expense'),
+  ('81000000-0000-4000-8000-000000000022', '80000000-0000-4000-8000-000000000012',
+   '2023-02-10', 'Bensin', 44444, 'expense'),
+  ('81000000-0000-4000-8000-000000000031', '80000000-0000-4000-8000-000000000013',
+   '2023-03-10', 'Surplus', 55555, 'expense'),
+  ('81000000-0000-4000-8000-000000000032', '80000000-0000-4000-8000-000000000013',
+   '2023-03-10', 'Surplus', 55555, 'expense'),
+  ('81000000-0000-4000-8000-000000000041', '80000000-0000-4000-8000-000000000014',
+   '2023-04-10', 'Taken', 66666, 'expense');
+
+SELECT pg_temp.link_import('EXTTWIN1', 33333, '2023-01-10', '81000000-0000-4000-8000-000000000011');
+SELECT pg_temp.link_import('EXTTWIN2', 33333, '2023-01-10', '81000000-0000-4000-8000-000000000012');
+SELECT pg_temp.link_import('EXTKOPI', 44444, '2023-02-10', '81000000-0000-4000-8000-000000000021');
+SELECT pg_temp.link_import('EXTBENSIN', 44444, '2023-02-10', '81000000-0000-4000-8000-000000000022');
+SELECT pg_temp.link_import('EXTSURPLUS1', 55555, '2023-03-10', '81000000-0000-4000-8000-000000000031');
+SELECT pg_temp.link_import('EXTSURPLUS2', 55555, '2023-03-10', '81000000-0000-4000-8000-000000000032');
+SELECT pg_temp.link_import('EXTTAKEN1', 66666, '2023-04-10', '81000000-0000-4000-8000-000000000041');
+
+-- Old time order: Kopi, then Bensin. The replacements below reverse it.
+UPDATE public.cash_flow
+SET date = '2023-02-10T01:00:00Z', transaction_time = '2023-02-10T01:00:00Z'
+WHERE source_item_id = '81000000-0000-4000-8000-000000000021';
+UPDATE public.cash_flow
+SET date = '2023-02-10T02:00:00Z', transaction_time = '2023-02-10T02:00:00Z'
+WHERE source_item_id = '81000000-0000-4000-8000-000000000022';
+
+DELETE FROM public.bank_statements WHERE id IN (
+  '80000000-0000-4000-8000-000000000011',
+  '80000000-0000-4000-8000-000000000012',
+  '80000000-0000-4000-8000-000000000013',
+  '80000000-0000-4000-8000-000000000014'
+);
+
+SET CONSTRAINTS ALL DEFERRED;
+
+INSERT INTO public.bank_statements (
+  id, user_id, bank_name, statement_period, opening_balance, closing_balance, file_path
+) VALUES
+  ('80000000-0000-4000-8000-000000000015', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+   'Jago', '2023-01-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/twins-replacement.pdf'),
+  ('80000000-0000-4000-8000-000000000016', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+   'Jago', '2023-02-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/desc-replacement.pdf'),
+  ('80000000-0000-4000-8000-000000000017', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+   'Jago', '2023-03-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/surplus-replacement.pdf'),
+  ('80000000-0000-4000-8000-000000000018', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+   'Jago', '2023-04-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/taken-replacement.pdf');
+INSERT INTO public.bank_statement_items (
+  id, statement_id, date, description, amount, type
+) VALUES
+  ('81000000-0000-4000-8000-000000000013', '80000000-0000-4000-8000-000000000015',
+   '2023-01-10', 'Twin', 33333, 'expense'),
+  ('81000000-0000-4000-8000-000000000014', '80000000-0000-4000-8000-000000000015',
+   '2023-01-10', 'Twin', 33333, 'expense'),
+  ('81000000-0000-4000-8000-000000000023', '80000000-0000-4000-8000-000000000016',
+   '2023-02-10', 'Bensin', 44444, 'expense'),
+  ('81000000-0000-4000-8000-000000000024', '80000000-0000-4000-8000-000000000016',
+   '2023-02-10', 'Kopi', 44444, 'expense'),
+  ('81000000-0000-4000-8000-000000000033', '80000000-0000-4000-8000-000000000017',
+   '2023-03-10', 'Surplus', 55555, 'expense'),
+  ('81000000-0000-4000-8000-000000000042', '80000000-0000-4000-8000-000000000018',
+   '2023-04-10', 'Taken', 66666, 'expense');
+
+UPDATE public.cash_flow
+SET date = '2023-02-10T01:00:00Z', transaction_time = '2023-02-10T01:00:00Z'
+WHERE source_item_id = '81000000-0000-4000-8000-000000000023';
+UPDATE public.cash_flow
+SET date = '2023-02-10T02:00:00Z', transaction_time = '2023-02-10T02:00:00Z'
+WHERE source_item_id = '81000000-0000-4000-8000-000000000024';
+
+-- Another record claims the replacement row before the relink trigger runs.
+SELECT pg_temp.link_import('EXTTAKEN2', 66666, '2023-04-10', '81000000-0000-4000-8000-000000000042');
+
+SET CONSTRAINTS ALL IMMEDIATE;
+
+SELECT results_eq(
+  $$SELECT item FROM (VALUES
+      (pg_temp.linked_item('EXTTWIN1')), (pg_temp.linked_item('EXTTWIN2'))
+    ) AS t(item) ORDER BY item$$,
+  $$VALUES ('81000000-0000-4000-8000-000000000013'::uuid),
+           ('81000000-0000-4000-8000-000000000014'::uuid)$$,
+  'twin imports are relinked one-to-one to the two replacement rows'
+);
+SELECT is(
+  (SELECT count(*)::int FROM public.cash_flow
+   WHERE expense = 33333 AND source_item_id IS NULL),
+  0,
+  'twin replacement leaves no detached row'
+);
+SELECT is(
+  (SELECT sum(expense) FROM public.cash_flow WHERE expense = 33333),
+  66666::numeric,
+  'twin replacement does not duplicate the total'
+);
+
+SELECT is(
+  pg_temp.linked_item('EXTKOPI'),
+  '81000000-0000-4000-8000-000000000024'::uuid,
+  'identical description wins over time order (Kopi)'
+);
+SELECT is(
+  pg_temp.linked_item('EXTBENSIN'),
+  '81000000-0000-4000-8000-000000000023'::uuid,
+  'identical description wins over time order (Bensin)'
+);
+
+SELECT is(
+  num_nonnulls(pg_temp.linked_item('EXTSURPLUS1'), pg_temp.linked_item('EXTSURPLUS2')),
+  1,
+  '2 old and 1 new relinks exactly one import'
+);
+SELECT is(
+  (SELECT count(*)::int FROM public.cash_flow
+   WHERE expense = 55555 AND source_item_id IS NULL),
+  1,
+  '2 old and 1 new keeps exactly one detached row'
+);
+
+SELECT is(
+  pg_temp.linked_item('EXTTAKEN2'),
+  '81000000-0000-4000-8000-000000000042'::uuid,
+  'a replacement linked to another record stays with that record'
+);
+SELECT is(
+  (SELECT count(*)::int
+   FROM public.wallet_import_records r
+   JOIN public.wallet_import_links l ON l.record_id = r.id
+   JOIN public.cash_flow cf ON cf.id = l.cash_flow_id
+   WHERE r.external_id = 'EXTTAKEN1' AND cf.source_item_id IS NULL),
+  1,
+  'the detached import does not take an already linked replacement'
+);
+
+-- Replacements come only from the newly uploaded statement: an identical
+-- unlinked row of an earlier, different statement is not a candidate.
+INSERT INTO public.bank_statements (
+  id, user_id, bank_name, statement_period, opening_balance, closing_balance, file_path
+) VALUES
+  ('80000000-0000-4000-8000-000000000019', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+   'Jago', '2023-05-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/earlier.pdf'),
+  ('80000000-0000-4000-8000-000000000020', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+   'Jago', '2023-06-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/original.pdf');
+INSERT INTO public.bank_statement_items (
+  id, statement_id, date, description, amount, type
+) VALUES
+  ('81000000-0000-4000-8000-000000000051', '80000000-0000-4000-8000-000000000019',
+   '2023-05-10', 'Overlap', 77777, 'expense');
+INSERT INTO public.bank_statement_items (
+  id, statement_id, date, description, amount, type
+) VALUES
+  ('81000000-0000-4000-8000-000000000052', '80000000-0000-4000-8000-000000000020',
+   '2023-05-10', 'Overlap', 77777, 'expense');
+SELECT pg_temp.link_import('EXTOVERLAP', 77777, '2023-05-10', '81000000-0000-4000-8000-000000000052');
+
+DELETE FROM public.bank_statements WHERE id = '80000000-0000-4000-8000-000000000020';
+
+INSERT INTO public.bank_statements (
+  id, user_id, bank_name, statement_period, opening_balance, closing_balance, file_path
+) VALUES (
+  '80000000-0000-4000-8000-000000000021', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  'Jago', '2023-06-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/original-replacement.pdf'
+);
+INSERT INTO public.bank_statement_items (
+  id, statement_id, date, description, amount, type
+) VALUES (
+  '81000000-0000-4000-8000-000000000053', '80000000-0000-4000-8000-000000000021',
+  '2023-05-10', 'Overlap', 77777, 'expense'
+);
+
+SELECT is(
+  pg_temp.linked_item('EXTOVERLAP'),
+  '81000000-0000-4000-8000-000000000053'::uuid,
+  'the row of the new upload takes the link'
+);
+SELECT results_eq(
+  $$SELECT cf.main_category::text,
+      EXISTS (SELECT 1 FROM public.wallet_import_links l WHERE l.cash_flow_id = cf.id)
+    FROM public.cash_flow cf
+    WHERE cf.source_item_id = '81000000-0000-4000-8000-000000000051'$$,
+  $$VALUES ('Kebutuhan (Needs)'::text, false)$$,
+  'the earlier statement row stays unlinked and untouched'
 );
 
 -- ------------------------------------------------------------------------------
@@ -714,9 +959,10 @@ SELECT public.post_wallet_import_record(
   'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid,
   '{"source":"gopay","externalId":"EXTTRANSFERLINK","raw":{"title":"Linked transfer","nominal":-15000,"total":15000,"occurredAt":"2024-11-22T04:00:00Z","cancelled":false},
     "overrides":{},"occurredAt":"2024-11-22T04:00:00Z","status":"posted","reviewReasons":[]}'::jsonb,
-  '[{"key":"transfer_out","kind":"transfer","accountId":"60000000-0000-4000-8000-000000000002",
-     "direction":"out","amount":15000,"date":"2024-11-22T04:00:00Z","description":"Linked transfer",
-     "linkCashFlowId":"81000000-0000-4000-8000-000000000004"}]'::jsonb
+  jsonb_set('[{"key":"transfer_out","kind":"transfer","accountId":"60000000-0000-4000-8000-000000000002",
+     "direction":"out","amount":15000,"date":"2024-11-22T04:00:00Z","description":"Linked transfer"}]'::jsonb,
+    '{0,linkCashFlowId}',
+    (SELECT to_jsonb(id) FROM public.cash_flow WHERE source_item_id = '81000000-0000-4000-8000-000000000004'))
 );
 SELECT throws_ok(
   $$SELECT public.delete_account_transfer(
