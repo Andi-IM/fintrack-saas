@@ -11,6 +11,11 @@ if (!process.env.VERBOSE_TESTS) {
 // Mock window.alert to suppress jsdom warnings
 global.alert = vi.fn()
 
+// jsdom has no layout, so it does not implement scrollIntoView.
+if (typeof Element !== 'undefined') {
+  Element.prototype.scrollIntoView = () => {}
+}
+
 function createMockSupabaseClient() {
   const self = {
     auth: {
