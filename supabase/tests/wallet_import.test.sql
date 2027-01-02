@@ -635,6 +635,8 @@ INSERT INTO public.bank_statements (
   'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
   'Jago', '2024-10-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/statement-oct-replacement.pdf'
 );
+-- Deferred so the relink trigger runs after the statement item row exists.
+SET CONSTRAINTS ALL DEFERRED;
 INSERT INTO public.bank_statement_items (
   id, statement_id, date, description, amount, type
 ) VALUES (
@@ -642,6 +644,7 @@ INSERT INTO public.bank_statement_items (
   '80000000-0000-4000-8000-000000000003',
   '2024-10-05', 'Statement oct replacement', 22222, 'expense'
 );
+SET CONSTRAINTS ALL IMMEDIATE;
 
 SELECT is(
   (SELECT count(*)::int FROM public.cash_flow
@@ -885,12 +888,14 @@ INSERT INTO public.bank_statements (
   '80000000-0000-4000-8000-000000000021', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
   'Jago', '2023-06-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/original-replacement.pdf'
 );
+SET CONSTRAINTS ALL DEFERRED;
 INSERT INTO public.bank_statement_items (
   id, statement_id, date, description, amount, type
 ) VALUES (
   '81000000-0000-4000-8000-000000000053', '80000000-0000-4000-8000-000000000021',
   '2023-05-10', 'Overlap', 77777, 'expense'
 );
+SET CONSTRAINTS ALL IMMEDIATE;
 
 SELECT is(
   pg_temp.linked_item('EXTOVERLAP'),
