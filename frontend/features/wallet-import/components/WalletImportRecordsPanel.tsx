@@ -74,13 +74,16 @@ export function WalletImportRecordsPanel({
       : initialSelectedId
   })
   const requestIdRef = useRef(0)
-  const detailRef = useRef<HTMLDivElement>(null)
+  const detailRef = useRef<HTMLElement>(null)
   const selectedId = selectedRecord?.id ?? null
 
   // The detail renders below the whole list, so bring it into view once per
   // selection (button or ?record= link). Saving keeps the id, so no re-scroll.
+  // Focus moves too, so the next Tab continues inside the detail, not the list.
   useEffect(() => {
-    if (selectedId) detailRef.current?.scrollIntoView({ block: 'start' })
+    if (!selectedId) return
+    detailRef.current?.scrollIntoView({ block: 'start' })
+    detailRef.current?.focus({ preventScroll: true })
   }, [selectedId])
 
   const [syncedInitial, setSyncedInitial] = useState(initialRecords)
@@ -397,14 +400,19 @@ export function WalletImportRecordsPanel({
         )}
 
         {selectedRecord && (
-          <div ref={detailRef} className="border-t border-slate-100 pt-6">
+          <section
+            ref={detailRef}
+            tabIndex={-1}
+            aria-label={`Detail catatan ${selectedRecord.raw.title || 'Tanpa judul'}`}
+            className="border-t border-slate-100 pt-6"
+          >
             <ImportRecordDetail
               key={`${selectedRecord.id}:${selectedRecord.revision}`}
               record={selectedRecord}
               accounts={accounts}
               onUpdated={handleDetailUpdated}
             />
-          </div>
+          </section>
         )}
       </CardContent>
     </Card>
