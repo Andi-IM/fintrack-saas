@@ -1,3 +1,10 @@
+## [1.40.3](https://github.com/Andi-IM/fintrack-saas/compare/v1.40.2...v1.40.3) (2027-01-02)
+
+
+### Bug Fixes
+
+* **wallet-import:** keep evidence when a commit fails ([a14bcd2](https://github.com/Andi-IM/fintrack-saas/commit/a14bcd2a67075d3a1b5c1a191f46bd24f1040e11))
+
 ## [1.40.3-rc.1](https://github.com/Andi-IM/fintrack-saas/compare/v1.40.2...v1.40.3-rc.1) (2027-01-02)
 
 
