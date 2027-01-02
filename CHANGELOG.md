@@ -1,3 +1,10 @@
+# [1.40.0-rc.4](https://github.com/Andi-IM/fintrack-saas/compare/v1.40.0-rc.3...v1.40.0-rc.4) (2027-01-02)
+
+
+### Bug Fixes
+
+* guard refund edits in MCP and keep wallet mappings consistent ([7efe4db](https://github.com/Andi-IM/fintrack-saas/commit/7efe4db819cc0b68a160194f6e06c3be60be6cfc))
+
 # [1.40.0-rc.3](https://github.com/Andi-IM/fintrack-saas/compare/v1.40.0-rc.2...v1.40.0-rc.3) (2027-01-02)
 
 
