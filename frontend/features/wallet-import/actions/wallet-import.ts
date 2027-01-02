@@ -30,6 +30,7 @@ import type {
   ListWalletImportRecordsInput,
   ListWalletImportRecordsResult,
   Mapping,
+  MappingKind,
   MatchCandidate,
   Overrides,
   PreviewCounts,
@@ -84,6 +85,13 @@ const FETCH_PAGE_SIZE = 500
 const UNIT_LEDGER_PAGE_SIZE = 100
 const MAX_COMMIT_PAYLOAD_CHARS = 1_000_000
 const CASH_FLOW_READ_BATCH = 50
+
+const deleteMappingInputSchema = z
+  .object({
+    kind: z.enum(['account', 'topup_source', 'merchant_category']),
+    key: z.string().trim().min(1).max(200),
+  })
+  .strict()
 
 function validationError(error: z.ZodError): ActionResponse<never> {
   return {
@@ -189,6 +197,34 @@ function rawConflicts(existingRaw: PreviewItem['raw'], incomingRaw: PreviewItem[
 
 function hasOwn<T extends object>(value: T, key: PropertyKey): boolean {
   return Object.prototype.hasOwnProperty.call(value, key)
+}
+
+/**
+ * An exact re-commit of an owned record must reach the RPC so it reports
+ * `replayed` even when statement candidates now exist. Changed content stays
+ * behind the statement-match guard.
+ */
+async function isExactReplay(
+  userId: string | null,
+  raw: PreviewItem['raw'],
+  overrides: Overrides,
+  fileSha256: string | null
+): Promise<boolean> {
+  const externalId = raw.externalId?.trim() || null
+  const sha = fileSha256?.trim().toLowerCase() || null
+  if (!externalId && !sha) return false
+  const records = await getWalletImportRepository().listAllRecords(userId)
+  const matches = records.filter(
+    (record) =>
+      (externalId !== null && record.externalId === externalId) ||
+      (sha !== null && record.fileSha256 === sha)
+  )
+  if (matches.length !== 1) return false
+  const existing = matches[0]
+  return (
+    stableStringify(existing.raw) === stableStringify(raw) &&
+    stableStringify(existing.overrides) === stableStringify(overrides)
+  )
 }
 
 /**
@@ -947,6 +983,35 @@ export async function previewWalletImport(
   }
 }
 
+export async function listWalletMappings(): Promise<ActionResponse<Mapping[]>> {
+  const userId = await resolveUserId()
+  if (userId === undefined) return sessionError()
+  try {
+    const mappings = await getWalletImportRepository().listMappings(userId)
+    return { success: true, data: mappings }
+  } catch (error) {
+    logError('Error fetching wallet import mappings:', error)
+    return { success: false, error: 'Gagal memuat pemetaan' }
+  }
+}
+
+export async function deleteWalletMapping(input: {
+  kind: MappingKind
+  key: string
+}): Promise<ActionResponse<void>> {
+  const parsed = deleteMappingInputSchema.safeParse(input)
+  if (!parsed.success) return validationError(parsed.error)
+  const userId = await resolveUserId()
+  if (userId === undefined) return sessionError()
+  try {
+    await getWalletImportRepository().deleteMapping(userId, parsed.data)
+    return { success: true }
+  } catch (error) {
+    logError('Error deleting wallet import mapping:', error)
+    return { success: false, error: 'Gagal menghapus pemetaan' }
+  }
+}
+
 export async function saveWalletMappings(
   mappings: Mapping[]
 ): Promise<ActionResponse<SaveWalletMappingsResult>> {
@@ -1071,7 +1136,10 @@ export async function commitWalletImportRecord(
       return { success: false, error: 'unmapped_account' }
     }
 
-    if (hasUnresolvedStatementMatch(classification, effectiveLinks, statementRows)) {
+    if (
+      hasUnresolvedStatementMatch(classification, effectiveLinks, statementRows) &&
+      !(await isExactReplay(userId, raw, effectiveOverrides, fileSha256))
+    ) {
       return { success: false, error: 'ambiguous_match' }
     }
 

@@ -3,6 +3,8 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import { WalletImportScreen } from '@/features/wallet-import/components/WalletImportScreen'
 import {
   commitWalletImportRecord,
+  deleteWalletMapping,
+  listWalletMappings,
   previewWalletImport,
   saveWalletMappings,
 } from '@/features/wallet-import/actions/wallet-import'
@@ -20,6 +22,8 @@ vi.mock('@/features/wallet-import/actions/wallet-import', () => ({
   saveWalletMappings: vi.fn(),
   commitWalletImportRecord: vi.fn(),
   getWalletEvidenceUrl: vi.fn(),
+  listWalletMappings: vi.fn(),
+  deleteWalletMapping: vi.fn(),
 }))
 
 const accounts: Account[] = [
@@ -155,6 +159,24 @@ function tsvFile(name: string, content: string): File {
   return file
 }
 
+async function previewWithSavedMapping() {
+  vi.mocked(listWalletMappings).mockResolvedValue({
+    success: true,
+    data: [{ kind: 'account', key: 'jago', accountId: 'acc-gopay' }],
+  })
+  render(<WalletImportScreen accounts={accounts} />)
+  fireEvent.change(screen.getByLabelText('index.tsv'), {
+    target: { files: [tsvFile('index.tsv', 'idx\tfile\n1\t1.png')] },
+  })
+  fireEvent.change(screen.getByLabelText('jenis_pembayaran_bukti.tsv'), {
+    target: { files: [tsvFile('jenis_pembayaran_bukti.tsv', 'idx\tteks\n1\tx')] },
+  })
+  fireEvent.click(screen.getByRole('button', { name: /Buat pratinjau/ }))
+  const select = await screen.findByLabelText<HTMLSelectElement>('Jago')
+  await waitFor(() => expect(select).toHaveValue('acc-gopay'))
+  return select
+}
+
 describe('WalletImportScreen', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -163,6 +185,7 @@ describe('WalletImportScreen', () => {
       data: previewResult(),
     })
     vi.mocked(saveWalletMappings).mockResolvedValue({ success: true, data: [] })
+    vi.mocked(listWalletMappings).mockResolvedValue({ success: true, data: [] })
     vi.mocked(commitWalletImportRecord).mockResolvedValue({
       success: true,
       data: { recordId: 'rec-1', status: 'posted', result: 'created', revision: 1 },
@@ -219,5 +242,46 @@ describe('WalletImportScreen', () => {
     expect(
       await screen.findByText(/Semua 3 bukti selesai diproses/)
     ).toBeInTheDocument()
+  })
+
+  it('deletes a removed saved mapping and refreshes the preview without it', async () => {
+    vi.mocked(deleteWalletMapping).mockResolvedValue({ success: true })
+    const select = await previewWithSavedMapping()
+    vi.mocked(previewWalletImport).mockClear()
+    vi.mocked(listWalletMappings).mockResolvedValue({ success: true, data: [] })
+
+    fireEvent.change(select, { target: { value: '' } })
+
+    await waitFor(() =>
+      expect(deleteWalletMapping).toHaveBeenCalledWith({ kind: 'account', key: 'jago' })
+    )
+    await waitFor(
+      () =>
+        expect(previewWalletImport).toHaveBeenLastCalledWith(
+          expect.objectContaining({ mappings: [] })
+        ),
+      { timeout: 2000 }
+    )
+    expect(select).toHaveValue('')
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Konfirmasi impor 3 bukti/ })).toBeEnabled()
+    )
+  })
+
+  it('keeps the mapping and blocks confirm when deleting it fails', async () => {
+    vi.mocked(deleteWalletMapping).mockResolvedValue({
+      success: false,
+      error: 'Gagal menghapus pemetaan',
+    })
+    const select = await previewWithSavedMapping()
+
+    fireEvent.change(select, { target: { value: '' } })
+
+    expect(await screen.findByText(/Gagal menghapus pemetaan/)).toBeInTheDocument()
+    expect(select).toHaveValue('acc-gopay')
+    const confirm = screen.getByRole('button', { name: /Konfirmasi impor 3 bukti/ })
+    expect(confirm).toBeDisabled()
+    fireEvent.click(confirm)
+    expect(commitWalletImportRecord).not.toHaveBeenCalled()
   })
 })

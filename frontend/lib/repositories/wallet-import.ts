@@ -87,6 +87,10 @@ export interface WalletImportRpcResponse {
 export interface WalletImportRepository {
   listMappings(userId: string | null): Promise<Mapping[]>
   saveMappings(userId: string | null, mappings: Mapping[]): Promise<Mapping[]>
+  deleteMapping(
+    userId: string | null,
+    target: { kind: MappingKind; key: string }
+  ): Promise<void>
   listAllRecords(userId: string | null): Promise<WalletImportRecordRow[]>
   listRecordsPage(
     userId: string | null,
@@ -220,6 +224,23 @@ export class SupabaseWalletImportRepository implements WalletImportRepository {
       .select('source, kind, key, account_id, main_category, sub_category')
     if (error) throw new Error(error.message)
     return (data ?? []).map(mapMappingRow)
+  }
+
+  async deleteMapping(
+    userId: string | null,
+    target: { kind: MappingKind; key: string }
+  ): Promise<void> {
+    const ownerId = this.requireUserId(userId)
+    const key = normalizeMappingKey(target.key)
+    if (!key) return
+    const supabase = await createClient()
+    const { error } = await supabase
+      .from('wallet_import_mappings')
+      .delete()
+      .eq('user_id', ownerId)
+      .eq('kind', target.kind)
+      .eq('key', key)
+    if (error) throw new Error(error.message)
   }
 
   async listAllRecords(userId: string | null): Promise<WalletImportRecordRow[]> {

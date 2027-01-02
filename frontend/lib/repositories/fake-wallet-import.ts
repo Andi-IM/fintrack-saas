@@ -2,6 +2,7 @@ import type { Json, Tables } from '@/lib/database.types'
 import type {
   LegKey,
   Mapping,
+  MappingKind,
   Overrides,
   PreviewLeg,
   RawRow,
@@ -293,6 +294,23 @@ export class FakeWalletImportRepository implements WalletImportRepository {
     }
     writeDB(db)
     return saved
+  }
+
+  async deleteMapping(
+    userId: string | null,
+    target: { kind: MappingKind; key: string }
+  ): Promise<void> {
+    if (!userId) throw new Error('Unauthorized')
+    const key = normalizeMappingKey(target.key)
+    if (!key) return
+    const db = readDB()
+    const mappings = db.walletImportMappings ?? []
+    const remaining = mappings.filter(
+      (row) => !(row.user_id === userId && row.kind === target.kind && row.key === key)
+    )
+    if (remaining.length === mappings.length) return
+    db.walletImportMappings = remaining
+    writeDB(db)
   }
 
   async listAllRecords(userId: string | null): Promise<WalletImportRecordRow[]> {

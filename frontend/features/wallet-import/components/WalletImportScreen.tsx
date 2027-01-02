@@ -18,6 +18,10 @@ import type {
 import { useEvidenceFileSelection } from '@/features/wallet-import/hooks/use-file-hash'
 import { useWalletImportPreview } from '@/features/wallet-import/hooks/use-wallet-import-preview'
 import { useWalletImportCommit, type CommitTask } from '@/features/wallet-import/hooks/use-wallet-import-commit'
+import {
+  deleteWalletMapping,
+  listWalletMappings,
+} from '@/features/wallet-import/actions/wallet-import'
 import { ImportFilePicker } from './ImportFilePicker'
 import { ImportSummary } from './ImportSummary'
 import { ImportMappingPanel } from './ImportMappingPanel'
@@ -49,6 +53,8 @@ export function WalletImportScreen({ accounts }: WalletImportScreenProps) {
   const [phase, setPhase] = useState<'setup' | 'preview'>('setup')
   const [setupError, setSetupError] = useState<string | null>(null)
   const [mappings, setMappings] = useState<Mapping[]>([])
+  const [mappingError, setMappingError] = useState<string | null>(null)
+  const [mappingBusy, setMappingBusy] = useState(false)
   const [overrides, setOverrides] = useState<Record<string, Overrides>>({})
   const [activeOutcome, setActiveOutcome] = useState<PreviewOutcome | 'all'>('all')
   const [selectedRowKeys, setSelectedRowKeys] = useState<Set<string>>(new Set())
@@ -66,7 +72,39 @@ export function WalletImportScreen({ accounts }: WalletImportScreenProps) {
     setDirtyToken((value) => value + 1)
   }
 
-  const previewStale = dirtyToken > 0 || Boolean(previewHook.error)
+  const previewStale =
+    dirtyToken > 0 || Boolean(previewHook.error) || mappingBusy || Boolean(mappingError)
+
+  useEffect(() => {
+    let cancelled = false
+    void listWalletMappings()
+      .then((response) => {
+        if (cancelled) return
+        if (!response.success) {
+          setMappingError(response.error || 'Gagal memuat pemetaan tersimpan.')
+          return
+        }
+        const saved = response.data ?? []
+        if (saved.length === 0) return
+        setMappings((previous) => {
+          if (previous.length === 0) return saved
+          const merged = new Map(
+            previous.map((mapping) => [`${mapping.kind}:${mapping.key}`, mapping])
+          )
+          for (const mapping of saved) {
+            const mapKey = `${mapping.kind}:${mapping.key}`
+            if (!merged.has(mapKey)) merged.set(mapKey, mapping)
+          }
+          return [...merged.values()]
+        })
+      })
+      .catch(() => {
+        if (!cancelled) setMappingError('Gagal memuat pemetaan tersimpan.')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const buildPreviewInput = () => {
     if (!tsvCache) return null
@@ -168,6 +206,7 @@ export function WalletImportScreen({ accounts }: WalletImportScreenProps) {
   const handleRefreshPreview = async () => {
     const input = buildPreviewInput()
     if (!input) return
+    setMappingError(null)
     const token = dirtyToken
     const result = await previewHook.run(input)
     if (result) {
@@ -176,6 +215,7 @@ export function WalletImportScreen({ accounts }: WalletImportScreenProps) {
   }
 
   const upsertMapping = (mapping: Mapping) => {
+    setMappingError(null)
     setMappings((previous) => {
       const index = previous.findIndex(
         (item) => item.kind === mapping.kind && item.key === mapping.key
@@ -188,11 +228,27 @@ export function WalletImportScreen({ accounts }: WalletImportScreenProps) {
     setDirtyToken((value) => value + 1)
   }
 
-  const removeMapping = (kind: MappingKind, key: string) => {
-    setMappings((previous) =>
-      previous.filter((item) => !(item.kind === kind && item.key === key))
-    )
-    setDirtyToken((value) => value + 1)
+  const removeMapping = async (kind: MappingKind, key: string) => {
+    if (mappingBusy) return
+    setMappingError(null)
+    setMappingBusy(true)
+    try {
+      const response = await deleteWalletMapping({ kind, key })
+      if (!response.success) {
+        setMappingError(response.error || 'Gagal menghapus pemetaan.')
+        setDirtyToken((value) => value + 1)
+        return
+      }
+      setMappings((previous) =>
+        previous.filter((item) => !(item.kind === kind && item.key === key))
+      )
+      setDirtyToken((value) => value + 1)
+    } catch {
+      setMappingError('Gagal menghapus pemetaan. Coba lagi.')
+      setDirtyToken((value) => value + 1)
+    } finally {
+      setMappingBusy(false)
+    }
   }
 
   const updateOverride = (rowKey: string, next: Overrides | null) => {
@@ -440,9 +496,12 @@ export function WalletImportScreen({ accounts }: WalletImportScreenProps) {
             accounts={accounts}
             titles={titles}
             viaSources={viaSources}
-            disabled={disabled}
+            disabled={disabled || mappingBusy}
+            error={mappingError}
             onUpsert={upsertMapping}
-            onRemove={removeMapping}
+            onRemove={(kind, key) => {
+              void removeMapping(kind, key)
+            }}
           />
 
           <Card className="rounded-xl border-slate-200 bg-card shadow-sm">

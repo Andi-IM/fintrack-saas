@@ -40,11 +40,13 @@ vi.mock('@/lib/supabase/server', () => ({
 import {
   changeWalletMapping,
   commitWalletImportRecord,
+  deleteWalletMapping,
   getUnitAccounts,
   getWalletEvidenceUrl,
   getWalletImportLinksForCashFlows,
   listUnitLedger,
   listWalletImportRecords,
+  listWalletMappings,
   previewWalletImport,
   saveWalletMappings,
   updateWalletImportRecord,
@@ -726,7 +728,7 @@ describe('wallet import server actions', () => {
     expect(db().cashFlows).toHaveLength(1)
   })
 
-  it('does not create another cash flow when re-committing a posted record while candidates exist', async () => {
+  it('replays an exact re-commit of a posted record even when candidates now exist', async () => {
     await saveWalletMappings(testMappings())
     const raw105 = rawByNo.get(105)!
     const created = await commitWalletImportRecord(makeCommitForm(raw105))
@@ -742,12 +744,78 @@ describe('wallet import server actions', () => {
       })
     )
 
+    const linkCount = db().walletImportLinks.length
+    const unitEntryCount = db().unitLedgerEntries.length
+
     const recommitted = await commitWalletImportRecord(makeCommitForm(raw105))
-    expect(recommitted.success).toBe(false)
-    if (!recommitted.success) expect(recommitted.error).toBe('ambiguous_match')
+    if (!recommitted.success) throw new Error(recommitted.error)
+    expect(recommitted.data).toMatchObject({
+      recordId: created.data.recordId,
+      result: 'replayed',
+      revision: 1,
+    })
     expect(db().cashFlows).toHaveLength(3)
     expect(db().cashFlows.filter((row) => row.id === importRowId)).toHaveLength(1)
     expect(db().walletImportRecords).toHaveLength(1)
+    expect(db().walletImportLinks).toHaveLength(linkCount)
+    expect(db().unitLedgerEntries).toHaveLength(unitEntryCount)
+  })
+
+  it('stops applying a deleted mapping to preview and commit', async () => {
+    await saveWalletMappings(testMappings())
+    const preview = () =>
+      previewWalletImport({
+        indexTsv: fixture.indexTsv,
+        methodTsv: fixture.methodTsv,
+        files: fixture.files,
+        mappings: [],
+      })
+    const before = await preview()
+    if (!before.success) throw new Error(before.error)
+    expect(before.data.items.find((item) => item.rowKey === '73')?.outcome).toBe('post')
+
+    const deleted = await deleteWalletMapping({ kind: 'account', key: 'gopay_saldo' })
+    expect(deleted.success).toBe(true)
+
+    const listed = await listWalletMappings()
+    if (!listed.success) throw new Error(listed.error)
+    expect(listed.data.map((mapping) => mapping.key).sort()).toEqual([
+      'jago',
+      'kas',
+      'tabungan_by_jago',
+    ])
+
+    const after = await preview()
+    if (!after.success) throw new Error(after.error)
+    expect(after.data.items.find((item) => item.rowKey === '73')).toMatchObject({
+      outcome: 'needs_review',
+      reasons: ['unmapped_account'],
+    })
+
+    const committed = await commitWalletImportRecord(makeCommitForm(rawByNo.get(73)!))
+    if (!committed.success) throw new Error(committed.error)
+    expect(committed.data.status).toBe('needs_review')
+    expect(db().cashFlows).toHaveLength(0)
+  })
+
+  it('drops only the cash review reason when kas is mapped for an unmapped withdrawal', async () => {
+    const committed = await commitWalletImportRecord(makeCommitForm(rawByNo.get(261)!))
+    if (!committed.success) throw new Error(committed.error)
+    expect(db().walletImportRecords[0].review_reasons).toEqual([
+      'unmapped_account',
+      'unmapped_cash_account',
+    ])
+
+    const changed = await changeWalletMapping({
+      mapping: { kind: 'account', key: 'kas', accountId: TEST_ACCOUNT_IDS.kas },
+    })
+    if (!changed.success) throw new Error(changed.error)
+    expect(changed.data.failed).toEqual([])
+
+    const listed = await listWalletImportRecords({ status: 'needs_review' })
+    if (!listed.success) throw new Error(listed.error)
+    expect(listed.data.items.map((item) => item.reviewReasons)).toEqual([['unmapped_account']])
+    expect(db().cashFlows).toHaveLength(0)
   })
 
   it('keeps a linked statement row when another matching candidate exists and links are resent', async () => {

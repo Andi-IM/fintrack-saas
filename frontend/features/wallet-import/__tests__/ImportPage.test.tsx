@@ -17,6 +17,8 @@ vi.mock('@/features/wallet-import/actions/wallet-import', () => ({
   listWalletImportRecords: vi.fn(),
   updateWalletImportRecord: vi.fn(),
   getWalletEvidenceUrl: vi.fn(),
+  listWalletMappings: vi.fn(async () => ({ success: true, data: [] })),
+  deleteWalletMapping: vi.fn(async () => ({ success: true })),
 }))
 
 vi.mock('sonner', () => ({

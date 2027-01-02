@@ -17,6 +17,7 @@ export interface ImportMappingPanelProps {
   titles: { title: string; count: number }[]
   viaSources: string[]
   disabled?: boolean
+  error?: string | null
   onUpsert: (mapping: Mapping) => void
   onRemove: (kind: MappingKind, key: string) => void
 }
@@ -106,6 +107,7 @@ export function ImportMappingPanel({
   titles,
   viaSources,
   disabled = false,
+  error,
   onUpsert,
   onRemove,
 }: ImportMappingPanelProps) {
@@ -157,6 +159,11 @@ export function ImportMappingPanel({
       </CardHeader>
 
       <CardContent className="space-y-6 pt-6">
+        {error && (
+          <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm font-semibold text-rose-700">
+            {error}
+          </p>
+        )}
         <section className="space-y-3" aria-labelledby="import-account-mapping-heading">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 id="import-account-mapping-heading" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
