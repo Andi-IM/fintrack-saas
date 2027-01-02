@@ -8,6 +8,8 @@ import type { ActionResponse } from '@/lib/actions/types'
 import { createClient } from '@/lib/supabase/server'
 import { isE2EMode } from '@/lib/e2e-mode'
 import { getAccountRepository } from '@/lib/repositories/accounts'
+import { getCashFlowRepository } from '@/lib/repositories/cash_flow'
+import type { Tables } from '@/lib/database.types'
 import { MOCK_USER_ID } from '@/lib/repositories/fs-mock-db'
 import {
   getWalletImportRepository,
@@ -81,6 +83,7 @@ const CACHE_PATHS = ['/', '/accounts', '/transactions', '/import', '/add']
 const FETCH_PAGE_SIZE = 500
 const UNIT_LEDGER_PAGE_SIZE = 100
 const MAX_COMMIT_PAYLOAD_CHARS = 1_000_000
+const CASH_FLOW_READ_BATCH = 50
 
 function validationError(error: z.ZodError): ActionResponse<never> {
   return {
@@ -302,6 +305,64 @@ function balanceLinksForLegs(
     }
   }
   return result
+}
+
+async function loadLinkedCashFlows(
+  links: WalletImportLinkRow[]
+): Promise<Map<string, Tables<'cash_flow'>>> {
+  const repo = getCashFlowRepository()
+  const rows = new Map<string, Tables<'cash_flow'>>()
+  for (let offset = 0; offset < links.length; offset += CASH_FLOW_READ_BATCH) {
+    const batch = await Promise.all(
+      links.slice(offset, offset + CASH_FLOW_READ_BATCH).map((link) => repo.findById(link.cashFlowId))
+    )
+    for (const row of batch) {
+      if (row) rows.set(row.id, row)
+    }
+  }
+  return rows
+}
+
+/**
+ * Saved mappings can be ahead of what a record has posted, so the accounts of
+ * already-posted legs come from their cash flow rows, not from the mappings.
+ */
+function withPostedAccounts(
+  classification: ClassifyResult,
+  recordLinks: WalletImportLinkRow[],
+  rows: Map<string, Tables<'cash_flow'>>
+): ClassifyResult {
+  return {
+    ...classification,
+    legs: classification.legs.map((leg) => {
+      const link = recordLinks.find((item) => item.legKey === leg.key)
+      return link ? { ...leg, accountId: rows.get(link.cashFlowId)?.account_id ?? null } : leg
+    }),
+  }
+}
+
+function postedStateDiffers(
+  record: WalletImportRecordRow,
+  target: ClassifyResult,
+  recordLinks: WalletImportLinkRow[],
+  rows: Map<string, Tables<'cash_flow'>>
+): boolean {
+  if (record.status !== target.status) return true
+  if (target.status !== 'posted') {
+    return stableStringify([...record.reviewReasons].sort()) !== stableStringify([...target.reasons].sort())
+  }
+  const legs = target.legs.filter((leg) => leg.unit === 'IDR')
+  if (legs.length !== recordLinks.length) return true
+  return legs.some((leg) => {
+    const link = recordLinks.find((item) => item.legKey === leg.key)
+    const row = link ? rows.get(link.cashFlowId) : undefined
+    return (
+      !row ||
+      row.account_id !== leg.accountId ||
+      (leg.mainCategoryExplicit && row.main_category !== leg.mainCategory) ||
+      (leg.subCategoryExplicit && row.sub_category !== leg.subCategory)
+    )
+  })
 }
 
 async function classifyWithUnitAccount(
@@ -1167,11 +1228,15 @@ export async function updateWalletImportRecord(
     ) {
       return { success: false, error: 'unmapped_account' }
     }
-    const previousClassification = classifyGopayRow(record.raw, {
-      mappings,
-      overrides: record.overrides,
-      unitAccountId: unitAccount?.id ?? null,
-    })
+    const previousClassification = withPostedAccounts(
+      classifyGopayRow(record.raw, {
+        mappings,
+        overrides: record.overrides,
+        unitAccountId: unitAccount?.id ?? null,
+      }),
+      existingLinks,
+      await loadLinkedCashFlows(existingLinks)
+    )
     const balanceLinks = balanceLinksForLegs(
       overrides.links,
       existingLinks,
@@ -1272,18 +1337,36 @@ export async function changeWalletMapping(
     const existingUnit = units.find((unit) => unit.unitCode === 'GOPAY_COIN') ?? null
     const result: ChangeWalletMappingResult = { affected: 0, updated: 0, failed: [] }
 
-    for (const record of records) {
-      const before = classifyGopayRow(record.raw, {
-        mappings: oldMappings,
-        overrides: record.overrides,
-        unitAccountId: existingUnit?.id ?? null,
-      })
-      const after = classifyGopayRow(record.raw, {
-        mappings: newMappings,
-        overrides: record.overrides,
-        unitAccountId: existingUnit?.id ?? null,
-      })
-      if (classificationPlanKey(before) === classificationPlanKey(after)) continue
+    // A record depends on this change if the old mappings, or the new ones without
+    // the incoming keys, plan it differently. The latter still finds the record when
+    // the same change is re-run after its mapping has already been saved.
+    const incomingKeys = new Set(incomingMappings.map((mapping) => `${mapping.kind}:${mapping.key}`))
+    const otherMappings = newMappings.filter(
+      (mapping) => !incomingKeys.has(`${mapping.kind}:${mapping.key}`)
+    )
+    const candidates = records.flatMap((record) => {
+      const classify = (mappings: Mapping[]) =>
+        classifyGopayRow(record.raw, {
+          mappings,
+          overrides: record.overrides,
+          unitAccountId: existingUnit?.id ?? null,
+        })
+      const after = classify(newMappings)
+      const afterKey = classificationPlanKey(after)
+      const depends =
+        classificationPlanKey(classify(oldMappings)) !== afterKey ||
+        classificationPlanKey(classify(otherMappings)) !== afterKey
+      return depends
+        ? [{ record, after, recordLinks: links.filter((link) => link.recordId === record.id) }]
+        : []
+    })
+    const postedRows = await loadLinkedCashFlows(candidates.flatMap((item) => item.recordLinks))
+    // Saved before applying so later edits use the new mappings; records that fail
+    // below stay behind their posted state and are picked up by a re-run.
+    if (incomingMappings.length > 0) await repo.saveMappings(userId, incomingMappings)
+
+    for (const { record, after, recordLinks } of candidates) {
+      if (!postedStateDiffers(record, after, recordLinks, postedRows)) continue
       result.affected += 1
       try {
         if (
@@ -1293,7 +1376,7 @@ export async function changeWalletMapping(
           result.failed.push({ recordId: record.id, error: 'unmapped_account' })
           continue
         }
-        const recordLinks = links.filter((link) => link.recordId === record.id)
+        const before = withPostedAccounts(after, recordLinks, postedRows)
         const balanceLinks = balanceLinksForLegs(
           record.overrides.links,
           recordLinks,
@@ -1345,10 +1428,6 @@ export async function changeWalletMapping(
         const mapped = mapRpcError(error)
         result.failed.push({ recordId: record.id, error: mapped.message })
       }
-    }
-    // Save only after every affected record applied so a failed application can be retried with the same mapping.
-    if (result.failed.length === 0 && incomingMappings.length > 0) {
-      await repo.saveMappings(userId, incomingMappings)
     }
     if (result.updated > 0) invalidateCache(CACHE_PATHS)
     return { success: true, data: result }

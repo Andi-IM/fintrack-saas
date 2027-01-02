@@ -53,6 +53,8 @@ import { setWalletImportRepository } from '@/lib/repositories/wallet-import'
 import { FakeWalletImportRepository } from '@/lib/repositories/fake-wallet-import'
 import { setAccountRepository } from '@/lib/repositories/accounts'
 import { FakeAccountRepository } from '@/lib/repositories/fake-accounts'
+import { setCashFlowRepository } from '@/lib/repositories/cash_flow'
+import { FakeCashFlowRepository } from '@/lib/repositories/fake-cash-flow'
 import {
   deleteTransfer,
   insertAccount,
@@ -184,6 +186,7 @@ describe('wallet import server actions', () => {
     seedDb()
     setWalletImportRepository(new FakeWalletImportRepository())
     setAccountRepository(new FakeAccountRepository())
+    setCashFlowRepository(new FakeCashFlowRepository())
   })
 
   it('previews the 342-row package without writing anything', async () => {
@@ -932,6 +935,71 @@ describe('wallet import server actions', () => {
     if (!repeat.success) return
     expect(repeat.data).toMatchObject({ affected: 0, updated: 0, failed: [] })
     expect(db().cashFlows).toHaveLength(2)
+  })
+
+  it('keeps a partially applied mapping change on edit and retries the failed record', async () => {
+    await saveWalletMappings(testMappings())
+    const topup = rawRows.find((row) => row.title === 'GoPay Top Up')!
+    const occurredAt = topup.occurredAt!
+    const laterTopup: RawRow = {
+      ...topup,
+      externalId: `${topup.externalId}-later`,
+      occurredAt: new Date(Date.parse(occurredAt) + 30 * 86_400_000).toISOString(),
+    }
+    const recordIds: string[] = []
+    for (const raw of [topup, laterTopup]) {
+      const form = new FormData()
+      form.set(
+        'payload',
+        JSON.stringify({ raw, overrides: { viaSource: 'Flip' }, fileSha256: null })
+      )
+      const committed = await commitWalletImportRecord(form)
+      if (!committed.success) throw new Error(committed.error)
+      recordIds.push(committed.data.recordId)
+    }
+    const [blockedId, succeededId] = recordIds
+
+    // An unlinked statement row matching only the first top-up makes its re-post ambiguous.
+    const statementId = 'c3333333-3333-4333-8333-333333333333'
+    db().cashFlows.push(
+      makeStatementRow(statementId, {
+        account_id: TEST_ACCOUNT_IDS.flip,
+        expense: 10_000,
+        date: occurredAt,
+        transaction_time: occurredAt,
+        created_at: occurredAt,
+        payment_method: 'Flip',
+        description: 'Flip topup',
+        source_item_id: 'item-topup',
+      })
+    )
+    const mapping = { kind: 'topup_source', key: 'Flip', accountId: TEST_ACCOUNT_IDS.flip } as const
+    const importedFlipRows = () =>
+      db().cashFlows.filter(
+        (row) => row.account_id === TEST_ACCOUNT_IDS.flip && row.id !== statementId
+      )
+
+    const partial = await changeWalletMapping({ mapping })
+    if (!partial.success) throw new Error(partial.error)
+    expect(partial.data).toMatchObject({
+      updated: 1,
+      failed: [{ recordId: blockedId, error: 'ambiguous_match' }],
+    })
+    expect(importedFlipRows()).toHaveLength(1)
+
+    const edited = await updateWalletImportRecord({
+      recordId: succeededId,
+      expectedRevision: 2,
+      overrides: { viaSource: 'Flip' },
+    })
+    expect(edited.success).toBe(true)
+    expect(importedFlipRows()).toEqual([expect.objectContaining({ expense: 10_000 })])
+
+    db().cashFlows = db().cashFlows.filter((row) => row.id !== statementId)
+    const retried = await changeWalletMapping({ mapping })
+    if (!retried.success) throw new Error(retried.error)
+    expect(retried.data).toMatchObject({ updated: 1, failed: [] })
+    expect(importedFlipRows()).toHaveLength(2)
   })
 
   it('stores opening-balance-unset in metadata and maps the import transfer guard', async () => {
