@@ -1,3 +1,17 @@
+## [1.40.1-rc.1](https://github.com/Andi-IM/fintrack-saas/compare/v1.40.0...v1.40.1-rc.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* relink twin rows when a bank statement is re-uploaded ([51359d0](https://github.com/Andi-IM/fintrack-saas/commit/51359d005aa9dcf66a8b6b7877b1fd531e992f07))
+
+# [1.40.0-rc.9](https://github.com/Andi-IM/fintrack-saas/compare/v1.40.0-rc.8...v1.40.0-rc.9) (2027-01-02)
+
+
+### Bug Fixes
+
+* relink twin rows when a bank statement is re-uploaded ([51359d0](https://github.com/Andi-IM/fintrack-saas/commit/51359d005aa9dcf66a8b6b7877b1fd531e992f07))
+
 # [1.40.0](https://github.com/Andi-IM/fintrack-saas/compare/v1.39.5...v1.40.0) (2027-01-02)
 
 
