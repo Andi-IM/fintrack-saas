@@ -49,6 +49,8 @@ SELECT set_config('request.jwt.claims', '{"role":"service_role"}', true);
 SELECT set_config('request.jwt.claim.sub', '', true);
 
 -- Force deferred constraint triggers to run inside this test transaction.
+-- Every bank_statement_items insert must switch back to DEFERRED: the sync
+-- trigger creates the cash_flow row before the item row exists.
 SET CONSTRAINTS ALL IMMEDIATE;
 
 -- ------------------------------------------------------------------------------
@@ -500,12 +502,13 @@ SELECT public.post_wallet_import_record(
 );
 
 INSERT INTO public.bank_statements (
-  id, user_id, bank_name, statement_period, opening_balance, closing_balance, file_path
+  id, user_id, account_id, bank_name, statement_period, opening_balance, closing_balance, file_path
 ) VALUES (
   '80000000-0000-4000-8000-000000000001',
   'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-  'Jago', '2024-09-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/statement.pdf'
+  '60000000-0000-4000-8000-000000000002', 'Jago', '2024-09-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/statement.pdf'
 );
+SET CONSTRAINTS ALL DEFERRED;
 INSERT INTO public.bank_statement_items (
   id, statement_id, date, description, amount, type
 ) VALUES (
@@ -513,6 +516,7 @@ INSERT INTO public.bank_statement_items (
   '80000000-0000-4000-8000-000000000001',
   '2024-09-10', 'Statement linked row', 12345, 'expense'
 );
+SET CONSTRAINTS ALL IMMEDIATE;
 SELECT is(
   (SELECT cf.main_category FROM public.cash_flow cf WHERE cf.source_item_id = '81000000-0000-4000-8000-000000000001'),
   'Kebutuhan (Needs)',
@@ -592,12 +596,13 @@ SELECT public.post_wallet_import_record(
 );
 
 INSERT INTO public.bank_statements (
-  id, user_id, bank_name, statement_period, opening_balance, closing_balance, file_path
+  id, user_id, account_id, bank_name, statement_period, opening_balance, closing_balance, file_path
 ) VALUES (
   '80000000-0000-4000-8000-000000000002',
   'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-  'Jago', '2024-10-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/statement-oct.pdf'
+  '60000000-0000-4000-8000-000000000002', 'Jago', '2024-10-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/statement-oct.pdf'
 );
+SET CONSTRAINTS ALL DEFERRED;
 INSERT INTO public.bank_statement_items (
   id, statement_id, date, description, amount, type
 ) VALUES (
@@ -605,6 +610,7 @@ INSERT INTO public.bank_statement_items (
   '80000000-0000-4000-8000-000000000002',
   '2024-10-05', 'Statement oct row', 22222, 'expense'
 );
+SET CONSTRAINTS ALL IMMEDIATE;
 SELECT public.post_wallet_import_record(
   'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid,
   '{"source":"gopay","externalId":"EXTRELINK2","raw":{"title":"Relink 2","nominal":-22222,"total":22222,"occurredAt":"2024-10-05T04:00:00Z","cancelled":false},
@@ -629,11 +635,11 @@ SELECT is(
 );
 
 INSERT INTO public.bank_statements (
-  id, user_id, bank_name, statement_period, opening_balance, closing_balance, file_path
+  id, user_id, account_id, bank_name, statement_period, opening_balance, closing_balance, file_path
 ) VALUES (
   '80000000-0000-4000-8000-000000000003',
   'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-  'Jago', '2024-10-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/statement-oct-replacement.pdf'
+  '60000000-0000-4000-8000-000000000002', 'Jago', '2024-10-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/statement-oct-replacement.pdf'
 );
 -- Deferred so the relink trigger runs after the statement item row exists.
 SET CONSTRAINTS ALL DEFERRED;
@@ -709,16 +715,17 @@ AS $$
 $$;
 
 INSERT INTO public.bank_statements (
-  id, user_id, bank_name, statement_period, opening_balance, closing_balance, file_path
+  id, user_id, account_id, bank_name, statement_period, opening_balance, closing_balance, file_path
 ) VALUES
   ('80000000-0000-4000-8000-000000000011', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-   'Jago', '2023-01-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/twins.pdf'),
+   '60000000-0000-4000-8000-000000000002', 'Jago', '2023-01-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/twins.pdf'),
   ('80000000-0000-4000-8000-000000000012', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-   'Jago', '2023-02-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/desc.pdf'),
+   '60000000-0000-4000-8000-000000000002', 'Jago', '2023-02-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/desc.pdf'),
   ('80000000-0000-4000-8000-000000000013', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-   'Jago', '2023-03-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/surplus.pdf'),
+   '60000000-0000-4000-8000-000000000002', 'Jago', '2023-03-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/surplus.pdf'),
   ('80000000-0000-4000-8000-000000000014', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-   'Jago', '2023-04-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/taken.pdf');
+   '60000000-0000-4000-8000-000000000002', 'Jago', '2023-04-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/taken.pdf');
+SET CONSTRAINTS ALL DEFERRED;
 INSERT INTO public.bank_statement_items (
   id, statement_id, date, description, amount, type
 ) VALUES
@@ -736,6 +743,7 @@ INSERT INTO public.bank_statement_items (
    '2023-03-10', 'Surplus', 55555, 'expense'),
   ('81000000-0000-4000-8000-000000000041', '80000000-0000-4000-8000-000000000014',
    '2023-04-10', 'Taken', 66666, 'expense');
+SET CONSTRAINTS ALL IMMEDIATE;
 
 SELECT pg_temp.link_import('EXTTWIN1', 33333, '2023-01-10', '81000000-0000-4000-8000-000000000011');
 SELECT pg_temp.link_import('EXTTWIN2', 33333, '2023-01-10', '81000000-0000-4000-8000-000000000012');
@@ -763,16 +771,16 @@ DELETE FROM public.bank_statements WHERE id IN (
 SET CONSTRAINTS ALL DEFERRED;
 
 INSERT INTO public.bank_statements (
-  id, user_id, bank_name, statement_period, opening_balance, closing_balance, file_path
+  id, user_id, account_id, bank_name, statement_period, opening_balance, closing_balance, file_path
 ) VALUES
   ('80000000-0000-4000-8000-000000000015', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-   'Jago', '2023-01-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/twins-replacement.pdf'),
+   '60000000-0000-4000-8000-000000000002', 'Jago', '2023-01-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/twins-replacement.pdf'),
   ('80000000-0000-4000-8000-000000000016', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-   'Jago', '2023-02-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/desc-replacement.pdf'),
+   '60000000-0000-4000-8000-000000000002', 'Jago', '2023-02-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/desc-replacement.pdf'),
   ('80000000-0000-4000-8000-000000000017', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-   'Jago', '2023-03-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/surplus-replacement.pdf'),
+   '60000000-0000-4000-8000-000000000002', 'Jago', '2023-03-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/surplus-replacement.pdf'),
   ('80000000-0000-4000-8000-000000000018', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-   'Jago', '2023-04-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/taken-replacement.pdf');
+   '60000000-0000-4000-8000-000000000002', 'Jago', '2023-04-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/taken-replacement.pdf');
 INSERT INTO public.bank_statement_items (
   id, statement_id, date, description, amount, type
 ) VALUES
@@ -862,12 +870,13 @@ SELECT is(
 -- Replacements come only from the newly uploaded statement: an identical
 -- unlinked row of an earlier, different statement is not a candidate.
 INSERT INTO public.bank_statements (
-  id, user_id, bank_name, statement_period, opening_balance, closing_balance, file_path
+  id, user_id, account_id, bank_name, statement_period, opening_balance, closing_balance, file_path
 ) VALUES
   ('80000000-0000-4000-8000-000000000019', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-   'Jago', '2023-05-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/earlier.pdf'),
+   '60000000-0000-4000-8000-000000000002', 'Jago', '2023-05-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/earlier.pdf'),
   ('80000000-0000-4000-8000-000000000020', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-   'Jago', '2023-06-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/original.pdf');
+   '60000000-0000-4000-8000-000000000002', 'Jago', '2023-06-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/original.pdf');
+SET CONSTRAINTS ALL DEFERRED;
 INSERT INTO public.bank_statement_items (
   id, statement_id, date, description, amount, type
 ) VALUES
@@ -878,15 +887,16 @@ INSERT INTO public.bank_statement_items (
 ) VALUES
   ('81000000-0000-4000-8000-000000000052', '80000000-0000-4000-8000-000000000020',
    '2023-05-10', 'Overlap', 77777, 'expense');
+SET CONSTRAINTS ALL IMMEDIATE;
 SELECT pg_temp.link_import('EXTOVERLAP', 77777, '2023-05-10', '81000000-0000-4000-8000-000000000052');
 
 DELETE FROM public.bank_statements WHERE id = '80000000-0000-4000-8000-000000000020';
 
 INSERT INTO public.bank_statements (
-  id, user_id, bank_name, statement_period, opening_balance, closing_balance, file_path
+  id, user_id, account_id, bank_name, statement_period, opening_balance, closing_balance, file_path
 ) VALUES (
   '80000000-0000-4000-8000-000000000021', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-  'Jago', '2023-06-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/original-replacement.pdf'
+  '60000000-0000-4000-8000-000000000002', 'Jago', '2023-06-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/original-replacement.pdf'
 );
 SET CONSTRAINTS ALL DEFERRED;
 INSERT INTO public.bank_statement_items (
@@ -947,12 +957,13 @@ SELECT is(
 
 -- Delete guard for a group containing linked_existing rows.
 INSERT INTO public.bank_statements (
-  id, user_id, bank_name, statement_period, opening_balance, closing_balance, file_path
+  id, user_id, account_id, bank_name, statement_period, opening_balance, closing_balance, file_path
 ) VALUES (
   '80000000-0000-4000-8000-000000000004',
   'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-  'Jago', '2024-11-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/statement-nov.pdf'
+  '60000000-0000-4000-8000-000000000002', 'Jago', '2024-11-01', 0, 0, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/statement-nov.pdf'
 );
+SET CONSTRAINTS ALL DEFERRED;
 INSERT INTO public.bank_statement_items (
   id, statement_id, date, description, amount, type
 ) VALUES (
@@ -960,6 +971,7 @@ INSERT INTO public.bank_statement_items (
   '80000000-0000-4000-8000-000000000004',
   '2024-11-22', 'Statement transfer leg', 15000, 'expense'
 );
+SET CONSTRAINTS ALL IMMEDIATE;
 SELECT public.post_wallet_import_record(
   'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid,
   '{"source":"gopay","externalId":"EXTTRANSFERLINK","raw":{"title":"Linked transfer","nominal":-15000,"total":15000,"occurredAt":"2024-11-22T04:00:00Z","cancelled":false},
@@ -1142,6 +1154,8 @@ SELECT is(
 );
 
 -- Referenced path cannot be deleted; unreferenced path can.
+-- Newer Storage schemas block direct DELETEs unless this is set; RLS still applies.
+SELECT set_config('storage.allow_delete_query', 'true', true);
 DELETE FROM storage.objects
 WHERE bucket_id = 'wallet-evidence'
   AND name = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/gopay/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png';
