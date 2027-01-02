@@ -242,6 +242,24 @@ describe('cash_flow server actions', () => {
       expect(mockRepo.create).not.toHaveBeenCalled()
     })
 
+    it('refuses to edit an imported refund row with negative expense', async () => {
+      mockRepo.findById = vi.fn().mockResolvedValue({
+        id: 'tx-1',
+        income: 0,
+        expense: -605,
+        transfer_group_id: null,
+      })
+      mockRepo.update = vi.fn()
+
+      const result = await updateCashFlow('tx-1', validArgs)
+
+      expect(result.success).toBe(false)
+      if (!result.success) {
+        expect(result.error).toContain('Pengembalian dana')
+      }
+      expect(mockRepo.update).not.toHaveBeenCalled()
+    })
+
     it('returns error response on DB update failure', async () => {
       mockRepo.update = vi.fn().mockRejectedValue(new Error('Not Found'))
       const result = await updateCashFlow('tx-1', validArgs)

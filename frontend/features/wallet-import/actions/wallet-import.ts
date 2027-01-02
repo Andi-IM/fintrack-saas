@@ -186,6 +186,41 @@ function hasOwn<T extends object>(value: T, key: PropertyKey): boolean {
   return Object.prototype.hasOwnProperty.call(value, key)
 }
 
+/**
+ * A posted row that matches an existing bank statement row must resolve each
+ * IDR leg explicitly: either link to a matching candidate or choose null to
+ * create a separate row. Unresolved candidates stay in review and never post
+ * as duplicates through a stale or direct action call.
+ */
+function hasUnresolvedStatementMatch(
+  classification: ClassifyResult,
+  links: Overrides['links'],
+  statementRows: MatchableCashFlow[],
+  existingLinks: WalletImportLinkRow[] = []
+): boolean {
+  if (classification.status !== 'posted') return false
+  const candidatesByLeg = collectLegCandidates(classification.legs, statementRows)
+  for (const leg of classification.legs) {
+    if (leg.key === 'coins' || leg.unit !== 'IDR') continue
+    const candidates = candidatesByLeg[leg.key] ?? []
+    const hasIncomingChoice = links !== undefined && hasOwn(links, leg.key)
+    let choice: string | null | undefined
+    if (hasIncomingChoice) {
+      choice = links?.[leg.key] ?? null
+    } else {
+      const existing = existingLinks.find(
+        (link) => link.legKey === leg.key && link.linkedExisting
+      )
+      choice = existing?.cashFlowId
+    }
+    if (choice === null) continue
+    if (candidates.length === 0) continue
+    if (choice === undefined) return true
+    if (!candidates.some((candidate) => candidate.cashFlowId === choice)) return true
+  }
+  return false
+}
+
 function buildRpcLegs(classification: ClassifyResult, overridesLinks: Overrides['links']): WalletImportRpcLeg[] {
   if (classification.status !== 'posted') return []
   const result: WalletImportRpcLeg[] = []
@@ -880,7 +915,13 @@ export async function commitWalletImportRecord(
     }
   }
 
-  const fileSha256 = computedSha ?? payload.fileSha256 ?? null
+  if (!file && payload.fileSha256) {
+    return {
+      success: false,
+      error: 'File bukti wajib disertakan untuk memverifikasi sidik jari',
+    }
+  }
+  const fileSha256 = computedSha
   const raw = payload.raw
   if (!raw.externalId && !fileSha256) {
     return { success: false, error: 'Bukti tidak memiliki ID transaksi atau file screenshot' }
@@ -892,7 +933,11 @@ export async function commitWalletImportRecord(
   const repo = getWalletImportRepository()
 
   try {
-    const mappings = normalizeMappings(await repo.listMappings(userId))
+    const [savedMappings, statementRows] = await Promise.all([
+      repo.listMappings(userId),
+      repo.listStatementCashFlows(userId),
+    ])
+    const mappings = normalizeMappings(savedMappings)
     const overridesLinks = payload.overrides.links
     const effectiveLinks: Overrides['links'] = {
       ...(payload.links ?? {}),
@@ -916,6 +961,10 @@ export async function commitWalletImportRecord(
       classification.legs.some((leg) => leg.unit === 'IDR' && !leg.accountId)
     ) {
       return { success: false, error: 'unmapped_account' }
+    }
+
+    if (hasUnresolvedStatementMatch(classification, effectiveLinks, statementRows)) {
+      return { success: false, error: 'ambiguous_match' }
     }
 
     const balanceLinks = balanceLinksForLegs(effectiveLinks)
@@ -1076,7 +1125,12 @@ export async function updateWalletImportRecord(
   try {
     const record = await repo.getRecordById(userId, recordId)
     if (!record) return { success: false, error: 'Catatan impor tidak ditemukan' }
-    const mappings = normalizeMappings(await repo.listMappings(userId))
+    const [savedMappings, statementRows, existingLinks] = await Promise.all([
+      repo.listMappings(userId),
+      repo.listStatementCashFlows(userId),
+      repo.listLinksForRecords(userId, [recordId]),
+    ])
+    const mappings = normalizeMappings(savedMappings)
     const { classification, unitAccount } = await classifyWithUnitAccount(
       userId,
       record.raw,
@@ -1090,7 +1144,9 @@ export async function updateWalletImportRecord(
     ) {
       return { success: false, error: 'unmapped_account' }
     }
-    const existingLinks = await repo.listLinksForRecords(userId, [recordId])
+    if (hasUnresolvedStatementMatch(classification, overrides.links, statementRows, existingLinks)) {
+      return { success: false, error: 'ambiguous_match' }
+    }
     const balanceLinks = balanceLinksForLegs(overrides.links, existingLinks)
     if (await isHistoryBlocked(classification, balanceLinks, unitAccount)) {
       return { success: false, error: WALLET_IMPORT_ERROR_CODES.historyChangesBalance }
@@ -1153,10 +1209,11 @@ export async function changeWalletMapping(
     const newMappings = normalizeMappings(await repo.listMappings(userId))
     const records = await repo.listAllRecords(userId)
     const ids = records.map((record) => record.id)
-    const [links, units, accounts] = await Promise.all([
+    const [links, units, accounts, statementRows] = await Promise.all([
       repo.listLinksForRecords(userId, ids),
       repo.listUnitAccounts(userId),
       getAccountRepository().findAllWithBalance({ status: 'all' }),
+      repo.listStatementCashFlows(userId),
     ])
     const mappedAccounts = accounts.map((account) =>
       balanceAccountFromRow({
@@ -1192,6 +1249,17 @@ export async function changeWalletMapping(
           continue
         }
         const recordLinks = links.filter((link) => link.recordId === record.id)
+        if (
+          hasUnresolvedStatementMatch(
+            after,
+            record.overrides.links,
+            statementRows,
+            recordLinks
+          )
+        ) {
+          result.failed.push({ recordId: record.id, error: 'ambiguous_match' })
+          continue
+        }
         const balanceLinks = balanceLinksForLegs(record.overrides.links, recordLinks)
         const blocked = await isHistoryBlocked(
           after,

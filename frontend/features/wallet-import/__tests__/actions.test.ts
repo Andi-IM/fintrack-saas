@@ -145,6 +145,28 @@ function makeCommitForm(raw: RawRow, overrides = {}, links?: Record<string, stri
   return form
 }
 
+function makeStatementRow(id: string, overrides: Record<string, unknown> = {}) {
+  return {
+    id,
+    created_at: '2024-08-05T05:00:00.000Z',
+    date: '2024-08-05T05:00:00.000Z',
+    transaction_time: '2024-08-05T05:00:00.000Z',
+    income: 0,
+    expense: 30_950,
+    main_category: 'Kebutuhan (Needs)',
+    sub_category: 'Lainnya',
+    description: 'Transfer Jago',
+    payment_method: 'Jago',
+    account_id: TEST_ACCOUNT_IDS.jago,
+    counterpart_account_id: null,
+    transfer_group_id: null,
+    receipt_id: null,
+    source_item_id: 'item-1',
+    user_id: USER_ID,
+    ...overrides,
+  }
+}
+
 const db = () => mockState.db as Record<string, unknown> & {
   cashFlows: Record<string, unknown>[]
   walletImportRecords: Record<string, unknown>[]
@@ -515,6 +537,237 @@ describe('wallet import server actions', () => {
       sub_category: 'Lainnya',
     })
     expect(db().cashFlows).toHaveLength(2)
+  })
+
+  it('blocks committing a posted row when statement matches are ambiguous and unresolved', async () => {
+    seedDb({
+      cashFlows: [
+        makeStatementRow('c1111111-1111-4111-8111-111111111111'),
+        makeStatementRow('c2222222-2222-4222-8222-222222222222', {
+          source_item_id: 'item-2',
+        }),
+      ],
+    })
+    await saveWalletMappings(testMappings())
+    const raw105 = rawByNo.get(105)!
+
+    const result = await commitWalletImportRecord(makeCommitForm(raw105))
+    expect(result.success).toBe(false)
+    if (!result.success) expect(result.error).toBe('ambiguous_match')
+    expect(db().walletImportRecords).toHaveLength(0)
+    expect(db().cashFlows).toHaveLength(2)
+    expect(db().walletEvidenceObjects).toEqual({})
+  })
+
+  it('links the chosen candidate when multiple statement matches exist', async () => {
+    const linkedId = 'c1111111-1111-4111-8111-111111111111'
+    const otherId = 'c2222222-2222-4222-8222-222222222222'
+    seedDb({
+      cashFlows: [
+        makeStatementRow(linkedId),
+        makeStatementRow(otherId, { source_item_id: 'item-2' }),
+      ],
+    })
+    await saveWalletMappings(testMappings())
+    const raw105 = rawByNo.get(105)!
+
+    const result = await commitWalletImportRecord(
+      makeCommitForm(raw105, {}, { 'spend:1': linkedId })
+    )
+    expect(result.success).toBe(true)
+    if (!result.success) return
+    expect(result.data.status).toBe('posted')
+    expect(db().cashFlows).toHaveLength(2)
+    expect(db().cashFlows.every((row) => row.id === linkedId || row.id === otherId)).toBe(true)
+    expect(db().walletImportLinks.find((link) => link.leg_key === 'spend:1')).toMatchObject({
+      linked_existing: true,
+      cash_flow_id: linkedId,
+    })
+  })
+
+  it('creates a separate row when ambiguous matches are explicitly dismissed with null', async () => {
+    const firstId = 'c1111111-1111-4111-8111-111111111111'
+    const secondId = 'c2222222-2222-4222-8222-222222222222'
+    seedDb({
+      cashFlows: [
+        makeStatementRow(firstId),
+        makeStatementRow(secondId, { source_item_id: 'item-2' }),
+      ],
+    })
+    await saveWalletMappings(testMappings())
+    const raw105 = rawByNo.get(105)!
+
+    const result = await commitWalletImportRecord(
+      makeCommitForm(raw105, {}, { 'spend:1': null })
+    )
+    expect(result.success).toBe(true)
+    if (!result.success) return
+    expect(result.data.status).toBe('posted')
+    expect(db().cashFlows).toHaveLength(3)
+    const importedRow = db().cashFlows.find((row) => row.id !== firstId && row.id !== secondId)
+    expect(importedRow).toMatchObject({
+      account_id: TEST_ACCOUNT_IDS.jago,
+      expense: 30_950,
+    })
+    expect(db().walletImportLinks.find((link) => link.leg_key === 'spend:1')).toMatchObject({
+      linked_existing: false,
+      cash_flow_id: importedRow?.id,
+    })
+  })
+
+  it('rejects updating a record when its posted row has unresolved statement candidates', async () => {
+    await saveWalletMappings(testMappings())
+    const raw105 = rawByNo.get(105)!
+    const created = await commitWalletImportRecord(makeCommitForm(raw105))
+    expect(created.success).toBe(true)
+    if (!created.success) return
+    expect(db().cashFlows).toHaveLength(1)
+
+    db().cashFlows.push(
+      makeStatementRow('c1111111-1111-4111-8111-111111111111'),
+      makeStatementRow('c2222222-2222-4222-8222-222222222222', {
+        source_item_id: 'item-2',
+      })
+    )
+
+    const updated = await updateWalletImportRecord({
+      recordId: created.data.recordId,
+      expectedRevision: 1,
+      overrides: { mainCategory: 'Keinginan (Wants)' },
+    })
+    expect(updated.success).toBe(false)
+    if (!updated.success) expect(updated.error).toBe('ambiguous_match')
+    expect(db().walletImportRecords[0]).toMatchObject({ status: 'posted', revision: 1 })
+    expect(db().cashFlows).toHaveLength(3)
+  })
+
+  it('preserves an existing linked statement row when updating without incoming links', async () => {
+    const linkedId = 'c1111111-1111-4111-8111-111111111111'
+    seedDb({ cashFlows: [makeStatementRow(linkedId)] })
+    await saveWalletMappings(testMappings())
+    const raw105 = rawByNo.get(105)!
+    const committed = await commitWalletImportRecord(
+      makeCommitForm(raw105, {}, { 'spend:1': linkedId })
+    )
+    expect(committed.success).toBe(true)
+    if (!committed.success) return
+
+    const updated = await updateWalletImportRecord({
+      recordId: committed.data.recordId,
+      expectedRevision: 1,
+      overrides: { mainCategory: 'Keinginan (Wants)', subCategory: 'Hiburan' },
+    })
+    expect(updated.success).toBe(true)
+    if (!updated.success) return
+    expect(updated.data).toMatchObject({ status: 'posted', revision: 2, result: 'replaced' })
+    expect(db().cashFlows).toHaveLength(1)
+    expect(db().cashFlows[0]).toMatchObject({
+      id: linkedId,
+      main_category: 'Keinginan (Wants)',
+      sub_category: 'Hiburan',
+    })
+    expect(db().walletImportLinks.find((link) => link.leg_key === 'spend:1')).toMatchObject({
+      linked_existing: true,
+      cash_flow_id: linkedId,
+    })
+  })
+
+  it('rejects a mapping change that would post an unresolved statement candidate', async () => {
+    await saveWalletMappings(testMappings())
+    const topup = rawRows.find((row) => row.title === 'GoPay Top Up')!
+    const committed = await commitWalletImportRecord(
+      makeCommitForm(topup, { viaSource: 'Flip' })
+    )
+    expect(committed.success).toBe(true)
+    if (!committed.success) return
+    expect(db().cashFlows).toHaveLength(1)
+
+    const statementId = 'c3333333-3333-4333-8333-333333333333'
+    const occurredAt = topup.occurredAt ?? '2024-02-01T01:00:00.000Z'
+    db().cashFlows.push(
+      makeStatementRow(statementId, {
+        account_id: TEST_ACCOUNT_IDS.flip,
+        expense: 10_000,
+        income: 0,
+        date: occurredAt,
+        transaction_time: occurredAt,
+        created_at: occurredAt,
+        payment_method: 'Flip',
+        description: 'Flip topup',
+        source_item_id: 'item-topup',
+      })
+    )
+
+    const changed = await changeWalletMapping({
+      mapping: { kind: 'topup_source', key: 'Flip', accountId: TEST_ACCOUNT_IDS.flip },
+    })
+    expect(changed.success).toBe(true)
+    if (!changed.success) return
+    expect(changed.data.affected).toBe(1)
+    expect(changed.data.updated).toBe(0)
+    expect(changed.data.failed).toEqual([
+      { recordId: committed.data.recordId, error: 'ambiguous_match' },
+    ])
+    expect(db().cashFlows).toHaveLength(2)
+    expect(db().walletImportRecords[0]).toMatchObject({ status: 'posted', revision: 1 })
+  })
+
+  it('rejects a client-supplied evidence hash when no file is uploaded', async () => {
+    await saveWalletMappings(testMappings())
+    const raw73 = rawByNo.get(73)!
+
+    const noExternalIdForm = new FormData()
+    noExternalIdForm.set(
+      'payload',
+      JSON.stringify({
+        raw: { ...raw73, externalId: null },
+        overrides: {},
+        fileSha256: PNG_SHA,
+      })
+    )
+    const rejected = await commitWalletImportRecord(noExternalIdForm)
+    expect(rejected.success).toBe(false)
+    if (!rejected.success) {
+      expect(rejected.error).toBe('File bukti wajib disertakan untuk memverifikasi sidik jari')
+    }
+
+    const fabricatedForm = new FormData()
+    fabricatedForm.set(
+      'payload',
+      JSON.stringify({
+        raw: raw73,
+        overrides: {},
+        fileSha256: 'f'.repeat(64),
+      })
+    )
+    const fabricated = await commitWalletImportRecord(fabricatedForm)
+    expect(fabricated.success).toBe(false)
+    if (!fabricated.success) {
+      expect(fabricated.error).toBe('File bukti wajib disertakan untuk memverifikasi sidik jari')
+    }
+    expect(db().walletImportRecords).toHaveLength(0)
+    expect(db().cashFlows).toHaveLength(0)
+    expect(db().walletEvidenceObjects).toEqual({})
+  })
+
+  it('commits proof without a screenshot when raw has externalId and no file hash', async () => {
+    await saveWalletMappings(testMappings())
+    const raw73 = rawByNo.get(73)!
+    const form = new FormData()
+    form.set(
+      'payload',
+      JSON.stringify({ raw: raw73, overrides: {}, fileSha256: null })
+    )
+
+    const result = await commitWalletImportRecord(form)
+    expect(result.success).toBe(true)
+    if (!result.success) return
+    expect(db().walletImportRecords).toHaveLength(1)
+    expect(db().walletImportRecords[0]).toMatchObject({
+      file_sha256: null,
+      evidence_path: null,
+    })
+    expect(db().walletEvidenceObjects).toEqual({})
   })
 
   it('changes a mapping from one-sided to two-sided transfer without duplicate rows', async () => {

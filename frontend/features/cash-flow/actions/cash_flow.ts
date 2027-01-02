@@ -115,6 +115,13 @@ export async function updateCashFlow(
   try {
     const repo = getCashFlowRepository()
     const existingRow = await repo.findById(id)
+    if (existingRow && Number(existingRow.expense) < 0) {
+      return {
+        success: false,
+        error:
+          'Pengembalian dana tidak dapat diedit lewat formulir arus kas manual. Kelola dari catatan impor atau hapus transaksi.',
+      }
+    }
     if (existingRow?.transfer_group_id) {
       return {
         success: false,
