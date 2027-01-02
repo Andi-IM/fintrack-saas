@@ -114,20 +114,18 @@ export function WalletImportScreen({ accounts }: WalletImportScreenProps) {
     }
   }, [])
 
-  const reloadMappings = async (): Promise<Mapping[] | null> => {
+  const reloadMappings = async (): Promise<void> => {
     try {
       const response = await listWalletMappings()
       if (!response.success) {
         setMappingLoadError(response.error || 'Gagal memuat pemetaan tersimpan.')
-        return null
+        return
       }
-      const merged = mergeMappings(mappings, response.data ?? [])
-      setMappings(merged)
+      const saved = response.data ?? []
+      setMappings((previous) => mergeMappings(previous, saved))
       setMappingLoadError(null)
-      return merged
     } catch {
       setMappingLoadError('Gagal memuat pemetaan tersimpan.')
-      return null
     }
   }
 
@@ -232,12 +230,13 @@ export function WalletImportScreen({ accounts }: WalletImportScreenProps) {
     const input = buildPreviewInput()
     if (!input) return
     setMappingError(null)
-    const loadedMappings = await reloadMappings()
+    if (mappingLoadError) {
+      await reloadMappings()
+      setDirtyToken((value) => value + 1)
+      return
+    }
     const token = dirtyToken
-    const result = await previewHook.run({
-      ...input,
-      mappings: loadedMappings ?? input.mappings,
-    })
+    const result = await previewHook.run(input)
     if (result) {
       setDirtyToken((current) => (current === token ? 0 : current))
     }

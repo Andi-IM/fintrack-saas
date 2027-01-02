@@ -12,7 +12,9 @@ import type {
   Account,
 } from '@/lib/repositories/types'
 import type {
+  Mapping,
   PreviewItem,
+  WalletImportActionResponse,
   PreviewResult,
   RawRow,
 } from '@/features/wallet-import/types'
@@ -303,6 +305,54 @@ describe('WalletImportScreen', () => {
 
     await waitFor(() => expect(confirm).toBeEnabled())
     expect(screen.queryByText(/Gagal memuat pemetaan tersimpan/)).not.toBeInTheDocument()
+  })
+
+  it('previews with edits made while the refresh was still reloading mappings', async () => {
+    vi.mocked(listWalletMappings).mockResolvedValue({
+      success: false,
+      error: 'Gagal memuat pemetaan tersimpan.',
+    })
+    render(<WalletImportScreen accounts={accounts} />)
+    fireEvent.change(screen.getByLabelText('index.tsv'), {
+      target: { files: [tsvFile('index.tsv', 'idx\tfile\n1\t1.png')] },
+    })
+    fireEvent.change(screen.getByLabelText('jenis_pembayaran_bukti.tsv'), {
+      target: { files: [tsvFile('jenis_pembayaran_bukti.tsv', 'idx\tteks\n1\tx')] },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /Buat pratinjau/ }))
+    const select = await screen.findByLabelText<HTMLSelectElement>('Jago')
+
+    const reload = Promise.withResolvers<WalletImportActionResponse<Mapping[]>>()
+    vi.mocked(listWalletMappings).mockReturnValue(reload.promise)
+    vi.mocked(previewWalletImport).mockClear()
+    fireEvent.click(screen.getByRole('button', { name: /Perbarui pratinjau/ }))
+
+    fireEvent.change(select, { target: { value: 'acc-gopay' } })
+    const row = within(screen.getByRole('list', { name: 'Daftar bukti pratinjau' }))
+      .getByText('Reward Belanja')
+      .closest('li')!
+    fireEvent.click(within(row).getByRole('button', { name: /Koreksi/ }))
+    fireEvent.change(screen.getByLabelText('Klasifikasi'), {
+      target: { value: 'evidence_only' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan koreksi' }))
+
+    // Outlast the 700ms debounce, so a late refresh cannot be hidden by a later re-preview.
+    await new Promise((resolve) => setTimeout(resolve, 900))
+    reload.resolve({ success: true, data: [] })
+
+    await waitFor(
+      () =>
+        expect(screen.getByRole('button', { name: /Konfirmasi impor 3 bukti/ })).toBeEnabled(),
+      { timeout: 2000 }
+    )
+    expect(previewWalletImport).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        mappings: [{ kind: 'account', key: 'jago', accountId: 'acc-gopay' }],
+        overrides: { 'row:009': { disposition: 'evidence_only' } },
+      })
+    )
+    expect(select).toHaveValue('acc-gopay')
   })
 
   it('keeps the mapping and blocks confirm when deleting it fails', async () => {
