@@ -74,7 +74,14 @@ export function WalletImportRecordsPanel({
       : initialSelectedId
   })
   const requestIdRef = useRef(0)
+  const detailRef = useRef<HTMLDivElement>(null)
   const selectedId = selectedRecord?.id ?? null
+
+  // The detail renders below the whole list, so bring it into view once per
+  // selection (button or ?record= link). Saving keeps the id, so no re-scroll.
+  useEffect(() => {
+    if (selectedId) detailRef.current?.scrollIntoView({ block: 'start' })
+  }, [selectedId])
 
   const [syncedInitial, setSyncedInitial] = useState(initialRecords)
   if (syncedInitial !== initialRecords) {
@@ -390,7 +397,7 @@ export function WalletImportRecordsPanel({
         )}
 
         {selectedRecord && (
-          <div className="border-t border-slate-100 pt-6">
+          <div ref={detailRef} className="border-t border-slate-100 pt-6">
             <ImportRecordDetail
               key={`${selectedRecord.id}:${selectedRecord.revision}`}
               record={selectedRecord}
