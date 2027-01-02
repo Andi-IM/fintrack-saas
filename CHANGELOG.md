@@ -1,3 +1,10 @@
+# [1.40.0-rc.5](https://github.com/Andi-IM/fintrack-saas/compare/v1.40.0-rc.4...v1.40.0-rc.5) (2027-01-02)
+
+
+### Bug Fixes
+
+* address second CodeRabbit review on wallet import ([29bb2da](https://github.com/Andi-IM/fintrack-saas/commit/29bb2daf3a27326ced40d160e63bfa401f12a873))
+
 # [1.40.0-rc.4](https://github.com/Andi-IM/fintrack-saas/compare/v1.40.0-rc.3...v1.40.0-rc.4) (2027-01-02)
 
 
