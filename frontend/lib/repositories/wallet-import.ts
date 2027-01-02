@@ -125,14 +125,14 @@ export interface WalletImportRepository {
     unitEntry: WalletImportRpcUnitEntry | null,
     expectedRevision?: number | null
   ): Promise<WalletImportRpcResponse>
+  // Evidence objects are content-addressed and never deleted automatically, so an
+  // already-existing object is a successful upload.
   uploadEvidence(
     userId: string | null,
     path: string,
     bytes: Buffer,
     contentType: string
-  ): Promise<{ created: boolean }>
-  removeEvidence(userId: string | null, path: string): Promise<void>
-  countRecordsByEvidencePath(userId: string | null, path: string): Promise<number>
+  ): Promise<void>
   createEvidenceSignedUrl(userId: string | null, path: string): Promise<string>
 }
 
@@ -583,40 +583,21 @@ export class SupabaseWalletImportRepository implements WalletImportRepository {
     path: string,
     bytes: Buffer,
     contentType: string
-  ): Promise<{ created: boolean }> {
+  ): Promise<void> {
     this.requireUserId(userId)
     const supabase = await createClient()
     const { error } = await supabase.storage
       .from(WALLET_EVIDENCE_BUCKET)
       .upload(path, bytes, { contentType, upsert: false, duplex: 'half' })
-    if (!error) return { created: true }
+    if (!error) return
     const statusCode = (error as unknown as { statusCode?: string | number }).statusCode
     const alreadyExists =
       statusCode === '409' ||
       statusCode === 409 ||
       /already exists|duplicate/i.test(error.message ?? '')
-    if (alreadyExists) return { created: false }
+    if (alreadyExists) return
     logError('Error uploading wallet evidence:', error)
     throw new Error(`Failed to upload evidence: ${error.message}`)
-  }
-
-  async removeEvidence(userId: string | null, path: string): Promise<void> {
-    this.requireUserId(userId)
-    const supabase = await createClient()
-    const { error } = await supabase.storage.from(WALLET_EVIDENCE_BUCKET).remove([path])
-    if (error) throw new Error(`Failed to remove evidence: ${error.message}`)
-  }
-
-  async countRecordsByEvidencePath(userId: string | null, path: string): Promise<number> {
-    const ownerId = this.requireUserId(userId)
-    const supabase = await createClient()
-    const { count, error } = await supabase
-      .from('wallet_import_records')
-      .select('id', { count: 'exact', head: true })
-      .eq('user_id', ownerId)
-      .eq('evidence_path', path)
-    if (error) throw new Error(error.message)
-    return count ?? 0
   }
 
   async createEvidenceSignedUrl(userId: string | null, path: string): Promise<string> {

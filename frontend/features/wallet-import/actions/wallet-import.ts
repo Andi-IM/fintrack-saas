@@ -1153,16 +1153,10 @@ export async function commitWalletImportRecord(
     const rpcUnitEntry = buildRpcUnitEntry(classification)
 
     let evidencePath: string | null = null
-    let uploadedCreated = false
     if (file && fileBytes && detectedMime && computedSha) {
       evidencePath = `${ownerId}/gopay/${computedSha}.${extensionForMime(detectedMime)}`
-      const upload = await repo.uploadEvidence(
-        userId,
-        evidencePath,
-        fileBytes,
-        detectedMime
-      )
-      uploadedCreated = upload.created
+      // Evidence is never deleted automatically: the content-addressed path may be shared by another commit.
+      await repo.uploadEvidence(userId, evidencePath, fileBytes, detectedMime)
     }
 
     const rpcRecord = buildRpcRecord(
@@ -1179,14 +1173,6 @@ export async function commitWalletImportRecord(
       response = await repo.postRecord(userId, rpcRecord, rpcLegs, rpcUnitEntry, null)
     } catch (error) {
       const mapped = mapRpcError(error)
-      if (mapped.rolledBack && uploadedCreated && evidencePath) {
-        try {
-          const referenced = await repo.countRecordsByEvidencePath(userId, evidencePath)
-          if (referenced === 0) await repo.removeEvidence(userId, evidencePath)
-        } catch (cleanupError) {
-          logError('Error cleaning up wallet evidence after failed commit:', cleanupError)
-        }
-      }
       if (!mapped.rolledBack) {
         return {
           success: false,
