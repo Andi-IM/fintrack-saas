@@ -1,3 +1,10 @@
+# [1.40.0-rc.8](https://github.com/Andi-IM/fintrack-saas/compare/v1.40.0-rc.7...v1.40.0-rc.8) (2027-01-02)
+
+
+### Bug Fixes
+
+* keep refresh from showing a stale wallet preview ([176e0b0](https://github.com/Andi-IM/fintrack-saas/commit/176e0b09422804a38c50a48aa3b7542e90cc6272))
+
 # [1.40.0-rc.7](https://github.com/Andi-IM/fintrack-saas/compare/v1.40.0-rc.6...v1.40.0-rc.7) (2027-01-02)
 
 
